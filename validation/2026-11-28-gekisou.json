@@ -1,0 +1,204 @@
+{
+ "_about": "使用者 2026-11-28 實打「激奏舞台」（5 人連線）的結算與演出紀錄畫面，由使用者提供截圖（validation/2026-11-28-gekisou/1~5.webp），Fable 抄錄。截圖字小，數字可能有抄錯，請對照原圖。",
+ "song": {
+  "title": "顏",
+  "band": "Ave Mujica",
+  "difficulty": "expert",
+  "level": 24
+ },
+ "you": {
+  "name": "Linthmwan",
+  "rank": 2,
+  "totalScore": 20800060,
+  "gekisouBonus": 12924142,
+  "totalMinusBonus": 7875918,
+  "combo": 767,
+  "fullCombo": true,
+  "judgements": {
+   "perfect": 765,
+   "great": 2,
+   "good": 0,
+   "bad": 0,
+   "miss": 0
+  },
+  "leaderSkillLabel": "Ave Mujica&演出技能【判定】技巧值UP",
+  "slotsAsShown": [
+   {
+    "cardLv": 70,
+    "snapLv": 90
+   },
+   {
+    "cardLv": 90,
+    "snapLv": 80
+   },
+   {
+    "cardLv": 90,
+    "snapLv": 90,
+    "leader": true
+   },
+   {
+    "cardLv": 70,
+    "snapLv": 60
+   },
+   {
+    "cardLv": 90,
+    "snapLv": 90
+   }
+  ],
+  "individualScoresAsListed": [
+   2640968,
+   2332016,
+   1317272,
+   1243695,
+   335876
+  ],
+  "individualScoresSum": 7869827,
+  "note": "個別分數合計 7,869,827，比 總分−激奏BONUS 的 7,875,918 少 6,091，原因未知。個別分數列是由高到低排，不是站位順序；每列左邊有卡片與快照縮圖，可對照原圖判斷是哪一格。",
+  "bestPerformer": [
+   {
+    "category": "COMBO",
+    "pt": 1136
+   },
+   {
+    "category": "COMBO",
+    "pt": 1192
+   },
+   {
+    "category": "COMBO",
+    "pt": 1832
+   }
+  ],
+  "teamIdentified": {
+   "teamName": "母雞卡combo",
+   "confidence": "高：5 格卡片縮圖、卡片 Lv（70/90/90/70/90）、快照 Lv（90/80/90/60/90）、隊長技能文字「Ave Mujica&演出技能【判定】技巧值UP」都和 validation/2026-11-28-all-teams.json 的「母雞卡combo」一致（Opus 5.5 核對原圖 2.webp）",
+   "userConfirmed": "使用者確認（經另一個 session 轉達，2026-11-28）：「對都是Combo 我是使用Avemujica Combo隊 只有Avemujica隊員」→ 三段激奏都是 COMBO；隊伍是 Ave Mujica 的 Combo 隊（母雞卡combo）。"
+  },
+  "individualScoresMapping": {
+   "note": "依縮圖（卡片＋快照）對應，推測",
+   "2640968": "豐川祥子［君臨樂園的女神］＋及時行樂的饗宴（隊長）",
+   "2332016": "若葉睦［指尖回應的旋律］＋不為人知的軟弱",
+   "1317272": "三角初華［永無止境的渴望］＋總算能說出口的「我回來了」",
+   "1243695": "八幡海鈴［堅若磐石的低音］＋我們才是主角",
+   "335876": "祐天寺若麥［以玩心串聯節拍］＋只為迎接圓滿結局"
+  }
+ },
+ "others": [
+  {
+   "name": "Freddy、棋",
+   "rank": 1,
+   "totalScore": 21040556,
+   "gekisouBonus": 10994080,
+   "combo": 767,
+   "fullCombo": true,
+   "leaderSkillLabel": "Ave Mujica形象值UP",
+   "individualScoresAsListed": [
+    3434949,
+    2322274,
+    2156375,
+    1339809,
+    786457
+   ]
+  },
+  {
+   "name": "玩家",
+   "rank": 3,
+   "totalScore": 19154624,
+   "gekisouBonus": 10919503,
+   "combo": 767,
+   "fullCombo": true,
+   "leaderSkillLabel": "Ave Mujica所有能力值UP",
+   "individualScoresAsListed": [
+    2081053,
+    1863226,
+    1539485,
+    1387436,
+    1357730
+   ]
+  },
+  {
+   "name": "有里湊",
+   "rank": 4,
+   "totalScore": 15673931,
+   "gekisouBonus": 6983126,
+   "combo": 767,
+   "fullCombo": true,
+   "leaderSkillLabel": "Ave Mujica所有能力值UP",
+   "individualScoresAsListed": [
+    2352159,
+    2195443,
+    1808746,
+    1241904,
+    1086263
+   ]
+  },
+  {
+   "name": "想成為神人",
+   "rank": 5,
+   "totalScore": 9490734,
+   "gekisouBonus": 3831452,
+   "comboShown": 121,
+   "fullCombo": false,
+   "leaderSkillLabel": "Ave Mujica所有能力值UP",
+   "individualScoresAsListed": [
+    1618487,
+    1507476,
+    1449576,
+    565787,
+    511960
+   ]
+  }
+ ],
+ "resultScreenColumns": {
+  "note": "結算畫面 5 欄判定，第 1 欄是使用者；其餘 4 欄對應哪位玩家未確認（推測最後一欄 MISS 2、COMBO 632 是第 5 名）。",
+  "columns": [
+   {
+    "perfect": 765,
+    "great": 2,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "combo": 767
+   },
+   {
+    "perfect": 755,
+    "great": 12,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "combo": 767
+   },
+   {
+    "perfect": 754,
+    "great": 13,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "combo": 767
+   },
+   {
+    "perfect": 763,
+    "great": 4,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "combo": 767
+   },
+   {
+    "perfect": 756,
+    "great": 9,
+    "good": 0,
+    "bad": 0,
+    "miss": 2,
+    "combo": 632
+   }
+  ]
+ },
+ "timeline": "演出紀錄下方時間軸有 3 個激奏區間（菱形標記），區間顏色顯示該段由誰領先。",
+ "unknown": [
+  "使用者這隊是哪 5 張卡與快照（需對照縮圖與持有資料；不是先前抄過的母雞卡綜合力隊，隊長技能是「判定」技巧值UP）",
+  "激奏區間內 JUST 判定數（畫面未顯示）",
+  "激奏BONUS 的計算方式、BEST PERFORMER pt 與分數的關係"
+ ],
+ "gekisouTypes": "三個激奏區間都是 COMBO（BEST PERFORMER 三項都是 COMBO，且都是 Linthmwan＝區間第 1 名）",
+ "_checkedBy": "Opus 5.5 核對 2.webp、5.webp：判定、總分、BONUS、個別分數抄錄無誤。"
+}

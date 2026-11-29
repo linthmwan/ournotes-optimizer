@@ -1,0 +1,34 @@
+{
+ "_about": "使用者 2026-11-28 再打一次一般模式〈KiLLKiSS〉EXPERT（推定仍是「母雞卡 綜合力」隊，未再確認）。沒有截圖，數字為使用者在對話中口述，Fable 記錄。",
+ "source": "使用者口述（無截圖）：「我在打了一次 分數6563552 最大combo 722 perfect 743 great 4 miss 2」",
+ "song": { "id": 100027, "title": "KiLLKiSS", "difficulty": "expert" },
+ "result": {
+  "score": 6563552,
+  "judgements": { "perfect": 743, "great": 4, "good": 0, "bad": 0, "miss": 2 },
+  "judgementsNote": "743+4+2 = 749 = 譜面判定總數；GOOD／BAD 為 0 是由此推得。",
+  "maxCombo": 722,
+  "maxComboNote": "749 顆扣掉 2 顆 MISS 剩 747；最長一段 722，另外兩段合計 25。所以兩個 MISS 都在開頭 26 顆內、都在結尾 26 顆內，或頭尾各一。"
+ },
+ "team": {
+  "name": "母雞卡 綜合力",
+  "slots": [
+   { "cardId": 60, "snapId": 26 },
+   { "cardId": 57, "snapId": 72 },
+   { "cardId": 58, "snapId": 55, "leader": true },
+   { "cardId": 56, "snapId": 49 },
+   { "cardId": 34, "snapId": 56 }
+  ],
+  "confirmed": true,
+  "powerInGame": 1261853,
+  "confirmedNote": "使用者確認（口述，2026-11-28，經 Fable 轉達）：隊伍與記錄一致，樂團確認畫面綜合力 1,261,853＝引擎。",
+  "note": "假設與上一場（killkiss-expert-avemujica-power-1.json）同隊；使用者未明說。"
+ },
+ "prediction": {
+  "source": "Fable 粗估：引擎 743~744P/4G 無 MISS 的平均 6,679,986（範圍 6,637,081～6,744,739）乘上 MISS 造成的比例；技能加成當作全曲均勻。",
+  "missResetsCombo": { "ratio": "0.9874～0.9892（視兩個 MISS 的位置）", "mean": "6,595,749～6,607,931", "rangeWithSkillOrder": "6,553,386～6,671,986" },
+  "missOnlyLosesNote": { "ratio": "0.9967～0.9975", "mean": "6,658,150～6,663,021", "rangeWithSkillOrder": "6,615,385～6,727,610" }
+ },
+ "comparison": {
+  "verdict": "實際 6,563,552：在「MISS 使連擊歸零重算」的範圍內（靠下限，比該假設的平均低約 0.5～0.7%）；比「MISS 只少一顆、不影響連擊」的下限低 0.78%。兩場合看（上一場 1 MISS 少 4.1%）支持一般模式斷連擊會影響分數，但這是 Fable 的粗估，待 Opus 以引擎正式實作後重算。"
+ }
+}

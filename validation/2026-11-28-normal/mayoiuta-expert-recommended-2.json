@@ -1,0 +1,29 @@
+{
+ "_about": "使用者 2026-11-28 實打一般模式〈迷星叫〉EXPERT，使用網頁工具在初華 Lv3 補正後的新推薦隊。沒有截圖，數字為使用者在對話中口述，Fable 記錄。",
+ "source": "使用者口述（無截圖）：「分數是9530113 Pefect 768 Fast 189 slow 256」",
+ "song": { "title": "迷星叫", "difficulty": "expert", "level": 25 },
+ "result": {
+  "score": 9530113,
+  "judgements": { "perfect": 768, "great": 0, "good": 0, "bad": 0, "miss": 0 },
+  "judgementsNote": "PERFECT 768 = 全部音符，其餘判定為 0 是由此推得；FAST 189 / SLOW 256 是 PERFECT 內偏早／偏晚的數量。",
+  "perfectFast": 189,
+  "perfectSlow": 256
+ },
+ "team": {
+  "intended": "1 長崎爽世［編織於晚霞的軌跡］+ 野乃花&都子&由乃［夜海、營火與青春］；2 千早愛音［RESTART MELODY♪］+ 夢限大MewType［夢想交疊，夢限大！］；3（隊長）椎名立希［今晚，為魔法所囚］+ MyGO!!!!!［在迷失中，一生相隨］；4 要樂奈［雨後天晴，指動琴鳴］+ Ave Mujica［及時行樂的饗宴］；5 四宮寧月［邂逅之旅］+ 須賀蕾葉［為了珍愛之人，守護珍愛之所］",
+  "confirmed": false,
+  "note": "沒有「樂團確認」畫面；實際編成與遊戲內綜合力未確認。"
+ },
+ "prediction": {
+  "source": "網頁工具（全 PERFECT），Opus 2026-11-28 回報",
+  "mean": 9518874,
+  "min": 9377354,
+  "max": 9639739,
+  "teamPower": 1412491
+ },
+ "comparison": {
+  "actualMinusMean": 11239,
+  "actualVsMeanPct": 0.12,
+  "verdict": "落在預估範圍內。"
+ }
+}

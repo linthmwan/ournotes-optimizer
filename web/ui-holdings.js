@@ -1,0 +1,134 @@
+import * as E from '../src/engine/index.js';
+import { h, debounce } from './ui-util.js';
+
+// 持有資料編輯（帳號資料抽屜裡）。state 直接改在 A.state 上，改完呼叫 onChange。
+export function buildHoldings({ idx, game, A, onChange, holdWrap }) {
+  let built = false;
+  let q = '';
+  const cardRows = new Map(); // id -> {tr, inputs}
+  const snapRows = new Map();
+  const accInputs = [];
+
+  const setCard = (id, k, v) => { (A.state.cards[id] ??= {})[k] = v; };
+  const setSnapF = (id, k, v) => { (A.state.snaps[id] ??= {})[k] = v; };
+
+  function num(val, min, max, onSet) {
+    const inp = h('input', { type: 'number', min, max, step: 1, value: val });
+    inp.addEventListener('change', () => {
+      let v = Math.round(Number(inp.value));
+      if (!Number.isFinite(v)) v = min;
+      v = Math.max(min, Math.min(Number(inp.max), v));
+      inp.value = v;
+      onSet(v);
+    });
+    return inp;
+  }
+
+  function refreshCardRow(id) {
+    const r = cardRows.get(id); if (!r) return;
+    const rc = E.resolveCard(idx, A.state, id);
+    r.own.checked = rc.owned;
+    r.lv.max = E.levelLimit(idx, rc.card, rc.awake); r.lv.value = rc.level;
+    r.aw.value = rc.awake; r.rk.value = rc.rank; r.sk.value = rc.liveSkillLevel;
+  }
+  function refreshSnapRow(id) {
+    const r = snapRows.get(id); if (!r) return;
+    const rs = E.resolveSnap(idx, A.state, id);
+    r.own.checked = rs.owned;
+    r.lv.max = E.snapLevelLimit(idx, rs.snap, rs.rank); r.lv.value = rs.level;
+    r.rk.value = rs.rank;
+  }
+
+  function cardRow(c) {
+    const rc = E.resolveCard(idx, A.state, c.id);
+    const own = h('input', { type: 'checkbox', checked: rc.owned, onchange: (e) => { setCard(c.id, 'owned', e.target.checked); onChange(); } });
+    const lv = num(rc.level, 1, E.levelLimit(idx, c, rc.awake), (v) => { setCard(c.id, 'level', v); onChange(); });
+    const aw = num(rc.awake, 1, E.maxAwake(), (v) => { setCard(c.id, 'awake', v); refreshCardRow(c.id); onChange(); });
+    const rk = num(rc.rank, 1, E.maxRank(idx, c), (v) => { setCard(c.id, 'rank', v); onChange(); });
+    const sk = num(rc.liveSkillLevel, 1, 5, (v) => { setCard(c.id, 'liveSkillLevel', v); onChange(); });
+    const tr = h('tr', {}, h('td', {}, own), h('td', { class: 'l' }, h('span', { class: 'rar ' + c.rarity }, c.rarity), ' ', E.cardLabel(idx, c)),
+      h('td', {}, lv), h('td', {}, aw), h('td', {}, rk), h('td', {}, sk));
+    tr.dataset.s = (E.cardLabel(idx, c) + c.rarity).toLowerCase();
+    cardRows.set(c.id, { tr, own, lv, aw, rk, sk });
+    return tr;
+  }
+  function snapRow(s) {
+    const rs = E.resolveSnap(idx, A.state, s.id);
+    const own = h('input', { type: 'checkbox', checked: rs.owned, onchange: (e) => { setSnapF(s.id, 'owned', e.target.checked); onChange(); } });
+    const lv = num(rs.level, 1, E.snapLevelLimit(idx, s, rs.rank), (v) => { setSnapF(s.id, 'level', v); onChange(); });
+    const rk = num(rs.rank, 1, E.maxSnapRank(idx, s), (v) => { setSnapF(s.id, 'rank', v); refreshSnapRow(s.id); onChange(); });
+    const tr = h('tr', {}, h('td', {}, own), h('td', { class: 'l' }, h('span', { class: 'rar ' + s.rarity }, s.rarity), ' ', E.snapLabel(idx, s)), h('td', {}, lv), h('td', {}, rk));
+    tr.dataset.s = (E.snapLabel(idx, s) + s.rarity).toLowerCase();
+    snapRows.set(s.id, { tr, own, lv, rk });
+    return tr;
+  }
+
+  function bulk(kind, mode) {
+    if (kind === 'card') {
+      if (mode === 'owned' || mode === 'none') { A.state.defaults.cardsOwned = mode === 'owned'; for (const k of Object.keys(A.state.cards)) delete A.state.cards[k].owned; }
+      if (mode === 'max') for (const k of Object.keys(A.state.cards)) { const o = A.state.cards[k]; delete o.level; delete o.awake; delete o.rank; }
+      for (const id of cardRows.keys()) refreshCardRow(id);
+    } else {
+      if (mode === 'owned' || mode === 'none') { A.state.defaults.snapsOwned = mode === 'owned'; for (const k of Object.keys(A.state.snaps)) delete A.state.snaps[k].owned; }
+      if (mode === 'max') for (const k of Object.keys(A.state.snaps)) { const o = A.state.snaps[k]; delete o.level; delete o.rank; }
+      for (const id of snapRows.keys()) refreshSnapRow(id);
+    }
+    onChange();
+  }
+  const btns = (kind) => h('div', { class: 'actions', style: 'margin:4px 0' },
+    h('button', { onclick: () => bulk(kind, 'owned') }, '全部持有'), h('button', { onclick: () => bulk(kind, 'none') }, '全部未持有'), h('button', { onclick: () => bulk(kind, 'max') }, '全部滿等'));
+
+  function filterRows() {
+    for (const m of [cardRows, snapRows]) for (const r of m.values()) r.tr.style.display = !q || r.tr.dataset.s.includes(q) ? '' : 'none';
+  }
+
+  function accountSection() {
+    const acc = A.state.account;
+    const kids = [h('h2', {}, '帳號加成'), h('div', { class: 'note' }, '預設：樂團道具 0 級、角色等級 1、T.G.W CARD 0（無加成）。')];
+    for (const b of game.bands) {
+      kids.push(h('h3', {}, b.name));
+      const g = h('div', { class: 'grid2' });
+      for (const it of game.account.bandItems.filter((x) => x.bandId === b.id)) {
+        const inp = num(acc.bandItemLevels[it.id] ?? 0, 0, it.maxLevel, (v) => { acc.bandItemLevels[it.id] = v; onChange(); });
+        accInputs.push({ inp, get: () => acc.bandItemLevels[it.id] ?? 0 });
+        g.append(h('label', {}, h('span', {}, `${it.name}（0–${it.maxLevel}）`), inp));
+      }
+      kids.push(g);
+    }
+    kids.push(h('h3', {}, `角色等級（1–${game.account.characterRankMax}）`));
+    const g = h('div', { class: 'grid2' });
+    for (const ch of game.characters) {
+      const inp = num(acc.characterRanks[ch.id] ?? 1, 1, game.account.characterRankMax, (v) => { acc.characterRanks[ch.id] = v; onChange(); });
+      accInputs.push({ inp, get: () => acc.characterRanks[ch.id] ?? 1 });
+      g.append(h('label', {}, h('span', {}, ch.name), inp));
+    }
+    kids.push(g);
+    const tg = num(acc.tgwCardRank ?? 0, 0, game.account.tgwCardRankMax, (v) => { acc.tgwCardRank = v; onChange(); });
+    accInputs.push({ inp: tg, get: () => acc.tgwCardRank ?? 0 });
+    kids.push(h('h3', {}, `T.G.W CARD 等級（0–${game.account.tgwCardRankMax}）`), tg);
+    return h('div', { class: 'panel' }, kids);
+  }
+
+  function build() {
+    cardRows.clear(); snapRows.clear(); accInputs.length = 0;
+    const th = (...t) => h('thead', {}, h('tr', {}, t.map((x, i) => h('th', { class: i === 1 ? 'l' : '' }, x))));
+    const searchIn = h('input', { type: 'search', placeholder: '搜尋卡片／Snap', oninput: debounce((e) => { q = e.target.value.trim().toLowerCase(); filterRows(); }, 150) });
+    holdWrap.replaceChildren(h('div', { class: 'hold' },
+      h('div', { class: 'panel' }, h('h2', {}, '持有資料'), h('div', { class: 'note' }, '沒有勾選／填寫的項目一律視為「持有、滿等、滿特訓、滿覺醒、技能 Lv.5」。修改後會自動儲存。特訓（1～5）會改變等級上限；覺醒階 = 隊長技能等級（紫色星 = 5；金色星涵蓋 2～4，請看卡片的隊長技能等級來填）。'), h('div', { class: 'filters', style: 'margin-top:6px' }, searchIn)),
+      h('div', { class: 'panel' }, h('h2', {}, `卡片（${game.cards.length}）`), btns('card'),
+        h('div', { class: 'tbl' }, h('table', {}, th('持有', '卡片', '等級', '特訓', '覺醒（星）', 'Live 技能 Lv'), h('tbody', {}, game.cards.map(cardRow))))),
+      h('div', { class: 'panel' }, h('h2', {}, `Snap（${game.snaps.length}）`), btns('snap'),
+        h('div', { class: 'tbl' }, h('table', {}, th('持有', 'Snap', '等級', '突破'), h('tbody', {}, game.snaps.map(snapRow))))),
+      accountSection()));
+    built = true;
+    filterRows();
+  }
+
+  return {
+    render() {
+      if (!built) build();
+      else { for (const id of cardRows.keys()) refreshCardRow(id); for (const id of snapRows.keys()) refreshSnapRow(id); for (const a of accInputs) a.inp.value = a.get(); }
+    },
+    invalidate() { built = false; if (A.drawerOpen) build(); },
+  };
+}

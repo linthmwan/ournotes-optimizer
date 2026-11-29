@@ -1,0 +1,37 @@
+{
+ "_about": "使用者 2026-11-28 實打一般模式〈KiLLKiSS〉EXPERT，使用原本的「母雞卡 綜合力」隊，作為工具推薦隊（同曲 AP 8,590,165）的對照組。沒有截圖，數字為使用者在對話中口述，Fable 記錄。",
+ "source": "使用者口述（無截圖）：「分數6406406 Perfect 744 great 4 miss 1」",
+ "song": { "id": 100027, "title": "KiLLKiSS", "difficulty": "expert" },
+ "result": {
+  "score": 6406406,
+  "judgements": { "perfect": 744, "great": 4, "good": 0, "bad": 0, "miss": 1 },
+  "judgementsNote": "744+4+1 = 749 = 譜面判定總數；GOOD／BAD 為 0 是由此推得。",
+  "maxCombo": null,
+  "maxComboNote": "未提供。MISS 發生在第幾個音符不明，這會決定連擊加成損失多少。"
+ },
+ "team": {
+  "name": "母雞卡 綜合力",
+  "slots": [
+   { "cardId": 60, "snapId": 26 },
+   { "cardId": 57, "snapId": 72 },
+   { "cardId": 58, "snapId": 55, "leader": true },
+   { "cardId": 56, "snapId": 49 },
+   { "cardId": 34, "snapId": 56 }
+  ],
+  "confirmed": true,
+  "powerInGame": 1261853,
+  "confirmedNote": "使用者確認（口述，2026-11-28，經 Fable 轉達）：隊伍與記錄一致，樂團確認畫面綜合力 1,261,853＝引擎。",
+  "note": "隊伍內容取自 2026-11-28 早上抄錄的「母雞卡 綜合力」；使用者實際打的編成是否仍相同未確認。"
+ },
+ "prediction": {
+  "source": "Fable 直接呼叫引擎 evaluateTeam（帳號現況、orderRange）",
+  "power": 1261853,
+  "allPerfect": { "mean": 6685861, "min": 6642961, "max": 6750648 },
+  "p744g4_noMiss": { "mean": 6679986, "min": 6637081, "max": 6744739 }
+ },
+ "comparison": {
+  "raw": "實際 6,406,406 比「744P/4G、無 MISS」的預估平均低 4.10%，比下限低 3.48%。",
+  "missEffect": "引擎目前沒有 MISS／斷連擊的模型。Fable 的粗估（假設：MISS 該音符 0 分、連擊數歸零後依 master data 連擊表重新累計、技能加成在全曲均勻）：一個 MISS 依發生位置會少 0～6.6%（最多是在第 354 個音符附近）。實際的 −4.10% 落在這個範圍內，對應 MISS 發生在第 132～643 個音符之間的某些位置（最吻合約第 612 個）。這只是相容性檢查，不是驗證；需要最大 COMBO 才能定位。",
+  "vsRecommended": "同曲工具推薦隊 AP 實打 8,590,165。即使拿這隊的全 PERFECT 預估 6,685,861 來比，推薦隊仍高約 190 萬（約 +28%）。"
+ }
+}

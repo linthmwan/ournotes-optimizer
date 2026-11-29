@@ -1,0 +1,103 @@
+{
+ "_about": "使用者 2026-11-28 實打一般模式〈春日影(MyGO!!!!! ver.)〉EXPERT（原本為了檢驗「guide 節點」假說而排的〈春日影〉；遊戲裡有兩個版本，見 songIdentification）。沒有截圖，數字為使用者在對話中口述，Fable 記錄；版本由使用者確認後 Opus 更正。",
+ "source": "使用者口述（無截圖）：「春日影 AP 分數 7399685 是使用Mygo 綜合力隊伍 不是推薦的喔」",
+ "song": {
+  "id": 100007,
+  "title": "春日影(MyGO!!!!! ver.)",
+  "difficulty": "expert",
+  "level": 20,
+  "displayLevel": 20.5,
+  "notes": 610,
+  "chartJudgements": 613,
+  "chartNote": "chartdb 譜面 613 個判定，遊戲 610（判定數不符 +3，影響約 0.1%）"
+ },
+ "result": {
+  "score": 7399685,
+  "judgements": "ALL PERFECT（口述；610 顆全 PERFECT 為推得）",
+  "fullCombo": true
+ },
+ "team": {
+  "name": "Mygo 綜合力",
+  "slots": [
+   {
+    "cardId": 54,
+    "snapId": 51
+   },
+   {
+    "cardId": 51,
+    "snapId": 27
+   },
+   {
+    "cardId": 72,
+    "snapId": 42,
+    "leader": true
+   },
+   {
+    "cardId": 52,
+    "snapId": 57
+   },
+   {
+    "cardId": 53,
+    "snapId": 31
+   }
+  ],
+  "confirmed": true,
+  "powerNoSongInGame": 1290117,
+  "confirmedNote": "使用者後續口述：卡片快照與所列一致；在編隊畫面（未選歌）看到綜合力 1,290,117＝引擎不帶歌曲的綜合力。〈春日影〉樂團確認畫面的綜合力（引擎 1,344,503，含樂曲屬性加成 54,386）沒有遊戲畫面對照。",
+  "note": "隊名是使用者說的；五格內容取自 2026-11-28 早上抄錄的「Mygo 綜合力」（爽世＋在迷失中、燈＋GREAT IDEA!!!!!、立希隊長＋不讓勝負就此結束、愛音＋只為迎接圓滿結局、樂奈＋戀星少女的謊言）。今天之後是否改過未確認；樂團確認畫面綜合力應為 1,344,503。"
+ },
+ "songIdentification": {
+  "versions": "遊戲裡有兩首〈春日影〉：100007「春日影(MyGO!!!!! ver.)」（MyGO、tag 1、紫苑、EXPERT Lv20.5、610 顆）與 100091「春日影」（CRYCHIC、無樂團／tag、琉金、EXPERT Lv22.5、628 顆）。使用者口述只說「春日影」。",
+  "bandConfirmPower": {
+   "100007": 1451433,
+   "100091": 1344503
+  },
+  "bandConfirmPowerSource": "使用者口述（2026-11-28，直接回覆 Opus）：「是1451433 但是!!!這是Mygo version 如果是另一首春日影 是1344503」。兩個數字都＝引擎（100007：含拿手樂曲 130,814＋屬性 30,502；100091：屬性 54,386、無拿手）。",
+  "confirmedPlayed": "使用者確認（2026-11-28，經 Fable 轉達）：7,399,685 那場打的是「春日影(MyGO!!!!! ver.)」（100007）。",
+  "history": "Fable 一開始依口述「春日影」記成 100091（CRYCHIC 版），引擎預估因此偏離 +5.76%（D18 前）／+5.16%（D18 後）。Opus 提出「沒有 tag 的歌改看演唱角色給拿手樂曲」的假說，使用者看兩個版本的樂團確認畫面綜合力後推翻（CRYCHIC 版 1,344,503＝無拿手，與引擎相同），並指出打的是 MyGO ver.。",
+  "originalRecord": {
+   "song": {
+    "id": 100091,
+    "title": "春日影",
+    "difficulty": "expert",
+    "level": 22,
+    "displayLevel": 22.5,
+    "notes": 628,
+    "guideNodes": 62
+   },
+   "result": {
+    "score": 7399685,
+    "judgements": "ALL PERFECT（口述；628 顆全 PERFECT 為推得）",
+    "fullCombo": true
+   },
+   "prediction": {
+    "source": "Fable 直接呼叫引擎 evaluateTeam（帳號現況、全 PERFECT、orderRange）",
+    "power": 1344503,
+    "mean": 6996691,
+    "min": 6916644,
+    "max": 7056350,
+    "divisor": 557
+   },
+   "comparison": {
+    "verdict": "實際 7,399,685 比平均高 5.76%，高於全部 120 種順序（比上限高 4.87%）。",
+    "note": "方向與 Opus 預期的相反（guide 假說原本預期這首會偏低）。這首 guide 節點 62 個，偏差是目前最大的一筆，而且是偏高。若隊伍無誤，表示 guide 節點的處理確實有問題，但效果不是單向的：取決於那些節點落在技能時段／高連擊段與否，以及分母怎麼算。"
+   }
+  }
+ },
+ "prediction": {
+  "source": "Opus 用引擎 estimateScore（帳號現況、全 PERFECT、orderRange；D18 判定權重修正後）",
+  "power": 1451433,
+  "powerBreakdownSongBonus": {
+   "musicType": 30502,
+   "musicTag": 130814
+  },
+  "mean": 7455840,
+  "min": 7388141,
+  "max": 7541403,
+  "divisor": 464
+ },
+ "comparison": {
+  "verdict": "實際 7,399,685 比平均低 0.75%，落在 120 種順序的範圍內（贏過 6／120）。",
+  "powerCheck": "樂團確認畫面 1,451,433＝引擎（拿手樂曲 MyGO 全員 130,814＋紫苑屬性 30,502）。"
+ }
+}

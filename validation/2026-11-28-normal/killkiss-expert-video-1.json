@@ -1,0 +1,65 @@
+{
+ "_about": "使用者 2026-11-28 提供的一般模式〈KiLLKiSS〉EXPERT 整場錄影（validation/2026-11-28-normal/video/play-1.mp4，118.4 秒，1044×720）。Fable 用瀏覽器抽畫面（同資料夾 frames1/）人工判讀。數字是從縮圖讀的，個別位數可能讀錯，關鍵處請對照原片。",
+ "song": { "id": 100027, "title": "KiLLKiSS", "difficulty": "expert", "level": 28 },
+ "result": {
+  "score": 6284167,
+  "judgements": { "perfect": 746, "great": 2, "good": 0, "bad": 0, "miss": 1 },
+  "maxCombo": 517,
+  "highScoreShown": 8590165,
+  "source": "結算畫面（frames1/f1179.jpg）"
+ },
+ "team": {
+  "name": "母雞卡 綜合力（推定）",
+  "slots": [
+   { "cardId": 60, "snapId": 26 },
+   { "cardId": 57, "snapId": 72 },
+   { "cardId": 58, "snapId": 55, "leader": true },
+   { "cardId": 56, "snapId": 49 },
+   { "cardId": 34, "snapId": 56 }
+  ],
+  "confirmed": true,
+  "powerInGame": 1261853,
+  "confirmedNote": "Opus 放大影片約 2.0 秒的樂團確認畫面核對（2026-11-28）：隊伍名「母雞卡 綜合力」、綜合力 1261853；五張卡依序 祥子 Lv90、睦 Lv90、海鈴 Lv90（LEADER）、初華 Lv80、若麥 Lv80，快照 Lv80／60／90／80／90，與記錄相符。",
+  "note": "影片 2.0 秒處有編成畫面但縮圖太小沒有判讀；依技能倍率與時長（見下）與母雞卡 綜合力五人相符。待使用者確認或放大該畫面核對。"
+ },
+ "sync": {
+  "videoMinusChartSec": "約 12.27（由多個時間點的 COMBO 數對照譜面判定時間得出，誤差約 ±0.1）",
+  "missAt": "第 518 顆（索引 517，譜面時間 67.65 秒）；影片約 80.0→80.5 秒 COMBO 由 517 歸零"
+ },
+ "skillActivations": {
+  "method": "每 0.1 秒抽一格，看分數旁的單顆加分（+N）何時變倍、COMBO 是多少；結束時間用每 0.5 秒的格子判讀。",
+  "list": [
+   { "k": 1, "chartMs": 12150, "firstBoostedNote": 80, "startWithinMs": [12000, 12150], "multiplier": "×1.5（7157→約 1073x）", "endVideoSec": [32.0, 32.5], "durationSec": "約 7.5～8.0", "member": "祐天寺若麥（SIMPLE 50%，模型 7.5 秒）", "banner": "「演出技能延長」影片約 25.0 秒" },
+   { "k": 2, "chartMs": 24150, "firstBoostedNote": 184, "startWithinMs": [24000, 24150], "multiplier": "×2.0（7625→約 15251；縮圖上 5／6 難分）", "endVideoSec": [43.5, 44.5], "durationSec": "約 7～8", "member": "八幡海鈴（SIMPLE 100%，模型 7.5 秒）", "banner": "影片約 37.0 秒" },
+   { "k": 3, "chartMs": 38400, "firstBoostedNote": 278, "startWithinMs": [38475, 38550], "multiplier": "×2.1（7926→16646）", "endVideoSec": [55.5, 56.0], "durationSec": "約 4.6～5.1", "member": "若葉睦（LIFE 110%，模型 5 秒）", "banner": "「LIFE回復」影片約 51.0 秒" },
+   { "k": 4, "chartMs": 52650, "firstBoostedNote": "375～377（雙押，375–376 那一對沒看到數字）", "startWithinMs": [52500, 52687], "multiplier": "×2.1（雙押 16522→34686）", "endVideoSec": [70.0, 70.5], "durationSec": "約 5.0～5.5", "member": "豐川祥子（判定 110%，模型 5 秒）", "banner": "影片約 65.5 秒" },
+   { "k": 5, "chartMs": 74100, "firstBoostedNote": 576, "startWithinMs": [74175, 74250], "multiplier": "×2.0（7023→14047）", "endVideoSec": [91.5, 92.0], "durationSec": "約 5.0～5.45", "member": "三角初華［讓思念迴響於剎那間］（判定 100%，模型 5 秒）", "banner": "影片約 87.0 秒" }
+  ],
+  "conclusions": [
+   "五個人各發動一次（D2 直接觀察到一場）。",
+   "技能開始時間與 chartdb 的 skillTimesMs 相差 0～0.15 秒（判讀誤差約一顆音符），「技能時間點錯好幾拍」的假說不成立。",
+   "倍率與時長都與模型相符。"
+  ]
+ },
+ "perNoteScore": {
+  "observed": [
+   { "combo": "1～9", "plus": 6689 },
+   { "combo": "20～29", "plus": 6823 },
+   { "combo": "40～49", "plus": 6956 },
+   { "combo": "60～69", "plus": 7090 },
+   { "combo": "70～79", "plus": 7157 },
+   { "combo": "180～189", "plus": 7625 },
+   { "combo": "270～279", "plus": 7926 },
+   { "combo": "370～379", "plus": 8261, "note": "由雙押 16522 ÷ 2" },
+   { "combo": "MISS 之後的 50～59", "plus": 7023 }
+  ],
+  "comboTableCheck": "6689 × (1.02, 1.04, 1.06, 1.07, 1.14, 1.185, 1.235, 1.05) = 6823, 6957, 7090, 7157, 7625, 7926, 8261, 7023 → 與 master data 連擊表逐點相符；MISS 之後 COMBO 50 多時是 ×1.05，直接證實 MISS 讓連擊加成歸零重算。",
+  "baseMismatch": "無連擊加成時一顆 100% 音符 PERFECT 是 6689；引擎對這隊算的是 6434.3（綜合力 1,261,853、等級係數 1.115、換算音符數 656）。遊戲高 3.96%。其他條件不變時，這代表遊戲實際的換算音符數是 631（656 ÷ 1.0396 = 631.0），不是 656。若只有 100% 與 10% 兩種，749 顆中應是 617 顆 100% ＋ 132 顆 10%（Σ=630.2→ceil 631）；我們的譜面是 645 ＋ 104。也就是約 28 顆被我們當成 100% 的判定，遊戲裡其實只算 10%（或有其他百分比的音符種類）。"
+ },
+ "modelVsActual": {
+  "engineBase_thisOrder_missAt517": 6348655,
+  "actual": 6284167,
+  "diffPct": -1.02,
+  "note": "用引擎的單顆基礎分與我們的音符權重、影片量到的技能順序與 MISS 位置重建（未扣 2 個 GREAT，約 −0.05%）。若把單顆基礎分換成遊戲的 6689 但權重不變，會變成 6,599,969（+5.0%），所以權重一定有錯；被高估的那些判定若落在技能時段內，技能加成也會一起被高估。"
+ }
+}

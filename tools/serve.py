@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""本機伺服器：提供專案的靜態檔（不快取），以及一個只收圖片／影片的上傳端點。
+
+用法：python tools/serve.py [--port 8000]（start.bat 會幫你執行）
+安全設計（tests/serve.test.mjs 逐項測試）：
+  1. 只聽 127.0.0.1：同一個網路的其他裝置連不到。
+  2. 只接受 Host 為 127.0.0.1:<port> 或 localhost:<port> 的請求（防 DNS rebinding）。
+  3. 上傳需要 Origin＝本站，以及伺服器啟動時產生的隨機 token（頁面從同源的 /api/token 取得；別的網站讀不到）。
+  4. 只收 png／jpg／webp／mp4／mov／webm：副檔名、Content-Type、檔頭 magic bytes 三者都要對。
+  5. 單檔大小上限、import/ 總量上限。
+  6. 檔名消毒：只留檔名本身、去掉路徑與控制字元、限制長度、不覆蓋；最後確認寫入位置在 import/ 裡。
+  7. 只寫不讀：不提供列出或下載 import/ 的方法；伺服器不執行任何上傳的內容。
+只用 Python 標準函式庫。
+"""
+import argparse
+import http.server
+import json
+import os
+import re
+import secrets
+import socketserver
+import sys
+import time
+import unicodedata
+import urllib.parse
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# 副檔名 → (允許的 Content-Type, 檔頭檢查)
+def _png(b): return b.startswith(b'\x89PNG\r\n\x1a\n')
+def _jpg(b): return b.startswith(b'\xff\xd8\xff')
+def _webp(b): return len(b) >= 12 and b[:4] == b'RIFF' and b[8:12] == b'WEBP'
+def _mp4(b): return len(b) >= 12 and b[4:8] == b'ftyp'
+def _mov(b): return len(b) >= 12 and b[4:8] in (b'ftyp', b'moov', b'mdat', b'wide', b'free', b'skip', b'pnot')
+def _webm(b): return b.startswith(b'\x1a\x45\xdf\xa3')
+
+ALLOWED = {
+    '.png': ({'image/png'}, _png),
+    '.jpg': ({'image/jpeg'}, _jpg),
+    '.jpeg': ({'image/jpeg'}, _jpg),
+    '.webp': ({'image/webp'}, _webp),
+    '.mp4': ({'video/mp4'}, _mp4),
+    '.mov': ({'video/quicktime'}, _mov),
+    '.webm': ({'video/webm'}, _webm),
+}
+WINDOWS_RESERVED = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}
+
+
+def sanitize_filename(raw: str):
+    """回傳 (安全的檔名主體, 小寫副檔名)。不合法時丟 ValueError。"""
+    name = urllib.parse.unquote(raw or '')
+    name = re.split(r'[\\/]', name)[-1]  # 只留檔名本身
+    name = unicodedata.normalize('NFKC', name)
+    name = ''.join(ch for ch in name if unicodedata.category(ch)[0] != 'C')  # 去掉控制字元
+    stem, dot, ext = name.rpartition('.')
+    if not dot:
+        raise ValueError('沒有副檔名')
+    ext = '.' + ext.lower()
+    stem = re.sub(r'[^\w\-. ()（）]', '_', stem).strip(' .')
+    stem = re.sub(r'\.{2,}', '.', stem)[:80] or 'upload'
+    if stem.upper() in WINDOWS_RESERVED:
+        stem = '_' + stem
+    return stem, ext
+
+
+def dir_size(p: Path) -> int:
+    total = 0
+    for root, _dirs, files in os.walk(p):
+        for f in files:
+            try:
+                total += (Path(root) / f).stat().st_size
+            except OSError:
+                pass
+    return total
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    server_version = 'OurNotesLocal/1.0'
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, directory=str(ROOT), **kw)
+
+    # ---- 共用 ----
+    def log_message(self, fmt, *args):
+        if not self.server.quiet:
+            super().log_message(fmt, *args)
+
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-cache')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        super().end_headers()
+
+    def _json(self, code, obj):
+        body = json.dumps(obj, ensure_ascii=False).encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _host_ok(self):
+        port = self.server.server_address[1]
+        return self.headers.get('Host', '') in (f'127.0.0.1:{port}', f'localhost:{port}')
+
+    def _origin_ok(self, required):
+        port = self.server.server_address[1]
+        origin = self.headers.get('Origin')
+        if origin is None:
+            return not required
+        return origin in (f'http://127.0.0.1:{port}', f'http://localhost:{port}')
+
+    # ---- GET：靜態檔與 token ----
+    def do_GET(self):
+        if not self._host_ok():
+            return self._json(403, {'error': 'Host 不允許'})
+        path = urllib.parse.urlparse(self.path).path
+        if path == '/api/token':
+            if not self._origin_ok(required=False):
+                return self._json(403, {'error': 'Origin 不允許'})
+            return self._json(200, {'token': self.server.token, 'maxFileBytes': self.server.max_file, 'maxTotalBytes': self.server.max_total})
+        rel = urllib.parse.unquote(path).lstrip('/').split('/')[0].lower()
+        if rel in ('import', '.git'):  # 只寫不讀：上傳資料夾不提供讀取
+            return self._json(404, {'error': '找不到'})
+        return super().do_GET()
+
+    def do_HEAD(self):
+        if not self._host_ok():
+            return self._json(403, {'error': 'Host 不允許'})
+        path = urllib.parse.urlparse(self.path).path
+        if urllib.parse.unquote(path).lstrip('/').split('/')[0].lower() in ('import', '.git'):
+            return self._json(404, {'error': '找不到'})
+        return super().do_HEAD()
+
+    def do_OPTIONS(self):
+        # 不回應任何 CORS 預檢 → 別的網站帶自訂標頭的跨站請求會被瀏覽器擋下
+        self._json(405, {'error': '不支援'})
+
+    def do_PUT(self):
+        self._json(405, {'error': '不支援'})
+
+    do_DELETE = do_PUT
+    do_PATCH = do_PUT
+
+    # ---- POST /api/upload ----
+    def do_POST(self):
+        if not self._host_ok():
+            return self._json(403, {'error': 'Host 不允許'})
+        if urllib.parse.urlparse(self.path).path != '/api/upload':
+            return self._json(404, {'error': '找不到'})
+        if not self._origin_ok(required=True):
+            return self._json(403, {'error': 'Origin 不允許'})
+        if not secrets.compare_digest(self.headers.get('X-Upload-Token', ''), self.server.token):
+            return self._json(403, {'error': 'token 不對'})
+        try:
+            length = int(self.headers.get('Content-Length', ''))
+        except ValueError:
+            return self._json(411, {'error': '需要 Content-Length'})
+        if length <= 0:
+            return self._json(400, {'error': '檔案是空的'})
+        if length > self.server.max_file:
+            return self._json(413, {'error': f'檔案太大（上限 {self.server.max_file} bytes）'})
+        try:
+            stem, ext = sanitize_filename(self.headers.get('X-Filename', ''))
+        except ValueError as e:
+            return self._json(400, {'error': str(e)})
+        if ext not in ALLOWED:
+            return self._json(415, {'error': f'不接受 {ext}（只收 png、jpg、webp、mp4、mov、webm）'})
+        mimes, magic = ALLOWED[ext]
+        ctype = (self.headers.get('Content-Type') or '').split(';')[0].strip().lower()
+        if ctype not in mimes:
+            return self._json(415, {'error': f'Content-Type {ctype or "（無）"} 與副檔名 {ext} 不符'})
+        imp = self.server.import_dir
+        imp.mkdir(parents=True, exist_ok=True)
+        if dir_size(imp) + length > self.server.max_total:
+            return self._json(507, {'error': f'import/ 資料夾已達總量上限（{self.server.max_total} bytes）'})
+        day = imp / time.strftime('%Y-%m-%d')
+        day.mkdir(exist_ok=True)
+        tmp = day / f'.part-{secrets.token_hex(8)}'
+        ok = False
+        try:
+            remaining = length
+            head = b''
+            with open(tmp, 'wb') as f:
+                while remaining > 0:
+                    chunk = self.rfile.read(min(1 << 20, remaining))
+                    if not chunk:
+                        break
+                    if len(head) < 16:
+                        head += chunk[:16 - len(head)]
+                    f.write(chunk)
+                    remaining -= len(chunk)
+            if remaining:
+                return self._json(400, {'error': '上傳不完整'})
+            if not magic(head):
+                return self._json(415, {'error': f'檔案內容不是 {ext}（檔頭不符）'})
+            base = f"{time.strftime('%H%M%S')}_{stem}"
+            dest = day / f'{base}{ext}'
+            n = 1
+            while dest.exists():
+                dest = day / f'{base}-{n}{ext}'
+                n += 1
+            if imp.resolve() not in dest.resolve().parents:
+                return self._json(400, {'error': '檔名不合法'})
+            os.replace(tmp, dest)
+            ok = True
+            return self._json(200, {'ok': True, 'saved': str(dest.relative_to(ROOT if self.server.import_dir_is_default else imp)).replace('\\', '/'), 'bytes': length})
+        finally:
+            if not ok and tmp.exists():
+                tmp.unlink()
+
+
+class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description='Our Notes 組隊工具的本機伺服器')
+    ap.add_argument('--port', type=int, default=8000)
+    ap.add_argument('--import-dir', default=None, help='上傳寫入的資料夾（預設：專案的 import/）')
+    ap.add_argument('--max-file-mb', type=float, default=500)
+    ap.add_argument('--max-total-mb', type=float, default=5000)
+    ap.add_argument('--quiet', action='store_true')
+    a = ap.parse_args(argv)
+    srv = Server(('127.0.0.1', a.port), Handler)
+    srv.token = secrets.token_urlsafe(32)
+    srv.import_dir = Path(a.import_dir).resolve() if a.import_dir else ROOT / 'import'
+    srv.import_dir_is_default = a.import_dir is None
+    srv.max_file = int(a.max_file_mb * 1024 * 1024)
+    srv.max_total = int(a.max_total_mb * 1024 * 1024)
+    srv.quiet = a.quiet
+    host, port = srv.server_address[:2]
+    print(f'SERVING http://{host}:{port}/web/', flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,931 @@
+{
+ "_about": "Transcription of 39 frames in validation/2026-11-28-gekisou/frames2 (f0000.jpg ... f3525.jpg; the folder holds 39 files, not ~31). Transcribed by subagent from images only; unverified. Skill Lv numbers under skill icons are tiny and marked approximate. Thumbnail descriptions are visual impressions only (no character identification attempted beyond hair/hat).",
+ "song": {
+  "title": "Ave Mujica",
+  "difficulty": "expert",
+  "level": 27
+ },
+ "resultScreen": {
+  "rank": "S",
+  "rankBarLabels": "C B A S SS",
+  "columns": [
+   {
+    "position": 1,
+    "perfect": 1015,
+    "great": 2,
+    "good": 0,
+    "bad": 0,
+    "miss": 1,
+    "combo": 951,
+    "fullCombo": false,
+    "noteSum": 1018,
+    "playerIfKnown": "Linthmwan (1st, shown with large character art and '1st')"
+   },
+   {
+    "position": 2,
+    "perfect": 758,
+    "great": 6,
+    "good": 1,
+    "bad": 0,
+    "miss": 1,
+    "combo": 588,
+    "fullCombo": false,
+    "noteSum": 766,
+    "playerIfKnown": "probably 2nd 星烛/星燃 (HARD) - inferred from column order and note count 766 = HARD chart; not labeled on screen"
+   },
+   {
+    "position": 3,
+    "perfect": 722,
+    "great": 43,
+    "good": 1,
+    "bad": 0,
+    "miss": 0,
+    "combo": 766,
+    "fullCombo": true,
+    "noteSum": 766,
+    "playerIfKnown": "probably 3rd 不知道怎么起名的屑 (HARD, FULL COMBO, 演出紀錄 COMBO 766) - inferred"
+   },
+   {
+    "position": 4,
+    "perfect": 1013,
+    "great": 5,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "combo": 1018,
+    "fullCombo": true,
+    "noteSum": 1018,
+    "playerIfKnown": "probably 4th (name read as 勞鵬, uncertain; FULL COMBO badge on ranking screen; 1018 notes = EXPERT) - inferred"
+   },
+   {
+    "position": 5,
+    "perfect": 720,
+    "great": 35,
+    "good": 2,
+    "bad": 2,
+    "miss": 7,
+    "combo": 411,
+    "fullCombo": false,
+    "noteSum": 766,
+    "playerIfKnown": "probably 5th (name read as 賭蛇祥子, uncertain; 766 notes = HARD) - inferred"
+   }
+  ],
+  "rankingScreen_f0275": [
+   {
+    "rank": 1,
+    "name": "Linthmwan",
+    "total": 19327576,
+    "crowns": 3
+   },
+   {
+    "rank": 2,
+    "name": "星烛 (glyph looks like 烛/燭; teammate wrote 星燃 - uncertain)",
+    "total": 16510889,
+    "fullComboBadge": false
+   },
+   {
+    "rank": 3,
+    "name": "不知道怎么起名的屑",
+    "total": 15304671,
+    "fullComboBadge": true,
+    "note": "演出紀錄 shows 15304672 for this player (f2625-f3350). Frames disagree by 1; recorded both."
+   },
+   {
+    "rank": 4,
+    "name": "勞鵬 (small text, uncertain)",
+    "total": 11454686,
+    "fullComboBadge": true
+   },
+   {
+    "rank": 5,
+    "name": "賭蛇祥子 (small text, uncertain)",
+    "total": 6458107,
+    "fullComboBadge": false
+   }
+  ]
+ },
+ "bestPerformer": [
+  {
+   "section": 1,
+   "category": "COMBO",
+   "player": "Linthmwan",
+   "points": 1136
+  },
+  {
+   "section": 2,
+   "category": "COMBO",
+   "player": "Linthmwan",
+   "points": 920
+  },
+  {
+   "section": 3,
+   "category": "COMBO",
+   "player": "Linthmwan",
+   "points": 2716
+  }
+ ],
+ "players": [
+  {
+   "rank": 1,
+   "name": "Linthmwan",
+   "difficulty": "EXPERT",
+   "totalScore": 19327576,
+   "gekisouBonus": 11849884,
+   "crowns": 3,
+   "combo": 66,
+   "comboNote": "演出紀錄 COMBO shows 66, not max combo 951. 1018 notes - 951 - 1 miss = 66, so this looks like the combo at the end of the song (timeline cursor is at the far right).",
+   "fullCombo": false,
+   "leaderSkillLabel": "Ave Mujica＆演出技能【判定】技巧值UP",
+   "cards": [
+    {
+     "slot": 1,
+     "cardLv": 70,
+     "snapLv": 90,
+     "leader": false,
+     "cardDescription": "grey/lavender-haired girl, light background"
+    },
+    {
+     "slot": 2,
+     "cardLv": 90,
+     "snapLv": 80,
+     "leader": false,
+     "cardDescription": "teal/green-haired girl with dark hat"
+    },
+    {
+     "slot": 3,
+     "cardLv": 90,
+     "snapLv": 90,
+     "leader": true,
+     "cardDescription": "blue-haired girl, LEADER tag"
+    },
+    {
+     "slot": 4,
+     "cardLv": 70,
+     "snapLv": 60,
+     "leader": false,
+     "cardDescription": "teal-haired girl, green background"
+    },
+    {
+     "slot": 5,
+     "cardLv": 90,
+     "snapLv": 90,
+     "leader": false,
+     "cardDescription": "lavender/white-haired girl, purple background"
+    }
+   ],
+   "individualRows": [
+    {
+     "listedScore": 2921226,
+     "slot": 3,
+     "thumbnailDescription": "blue-haired girl + group snap",
+     "expanded": true,
+     "card": {
+      "score": 1922760,
+      "skills": [
+       "分數UP（PERFECT）",
+       "JUST獲得量UP"
+      ],
+      "skillLvApprox": [
+       3,
+       4
+      ]
+     },
+     "snap": {
+      "score": 998466,
+      "skills": [
+       "演出技能延長（Ave Mujica加成）",
+       "激奏COMBO分數UP（Ave Mujica加成）"
+      ],
+      "skillLvApprox": [
+       5,
+       5
+      ]
+     },
+     "sumCheck": "ok",
+     "framesSeen": [
+      "f1600.jpg"
+     ]
+    },
+    {
+     "listedScore": 1890047,
+     "slot": 2,
+     "thumbnailDescription": "teal-haired girl with hat + pink-haired snap",
+     "expanded": true,
+     "card": {
+      "score": null,
+      "readAs": "122662? (last digit covered by sparkle)",
+      "impliedBySubtraction": 1226629,
+      "skills": [
+       "分數UP（LIFE加成）",
+       "COMBO激奏數獲得量UP（LIFE加成）"
+      ],
+      "skillLvApprox": [
+       4,
+       4
+      ]
+     },
+     "snap": {
+      "score": 663418,
+      "skills": [
+       "演出技能延長（Ave Mujica加成）",
+       "激奏COMBO分數UP（Ave Mujica加成）"
+      ],
+      "skillLvApprox": [
+       5,
+       5
+      ]
+     },
+     "sumCheck": "n.a.",
+     "uncertain": "card score last digit obscured in only expanded frame",
+     "framesSeen": [
+      "f1825.jpg"
+     ]
+    },
+    {
+     "listedScore": 1272490,
+     "slot": 5,
+     "thumbnailDescription": "purple-toned girl + colorful snap",
+     "expanded": true,
+     "card": {
+      "score": 1096805,
+      "skills": [
+       "分數UP（LIFE加成）",
+       "COMBO激奏數獲得量UP（LIFE加成）"
+      ],
+      "skillLvApprox": [
+       3,
+       4
+      ]
+     },
+     "snap": {
+      "score": 175685,
+      "skills": [
+       "LIFE回復（一家Dumb Rock!加成）",
+       "激奏COMBO支援（一家Dumb Rock!加成）"
+      ],
+      "skillLvApprox": [
+       5,
+       5
+      ]
+     },
+     "sumCheck": "ok",
+     "framesSeen": [
+      "f2050.jpg"
+     ]
+    },
+    {
+     "listedScore": 1073246,
+     "slot": 4,
+     "thumbnailDescription": "teal-haired girl + dark snap",
+     "expanded": true,
+     "card": {
+      "score": 604294,
+      "skills": [
+       "分數UP",
+       "COMBO激奏數獲得量UP"
+      ],
+      "skillLvApprox": [
+       3,
+       5
+      ]
+     },
+     "snap": {
+      "score": 468952,
+      "skills": [
+       "演出技能延長（millsage加成）",
+       "激奏COMBO分數UP（millsage加成）"
+      ],
+      "skillLvApprox": [
+       2,
+       2
+      ]
+     },
+     "sumCheck": "ok",
+     "framesSeen": [
+      "f2225.jpg"
+     ]
+    },
+    {
+     "listedScore": 312424,
+     "slot": 1,
+     "thumbnailDescription": "grey/lavender-haired girl + white-haired snap",
+     "expanded": true,
+     "card": {
+      "score": 266632,
+      "skills": [
+       "分數UP",
+       "COMBO激奏數獲得量UP"
+      ],
+      "skillLvApprox": [
+       1,
+       5
+      ]
+     },
+     "snap": {
+      "score": 45792,
+      "skills": [
+       "LIFE回復（millsage加成）",
+       "激奏COMBO支援（millsage加成）"
+      ],
+      "skillLvApprox": [
+       5,
+       5
+      ]
+     },
+     "sumCheck": "ok",
+     "framesSeen": [
+      "f2400.jpg"
+     ]
+    }
+   ],
+   "rowsPlusBonusCheck": "rows sum 7,469,433 + bonus 11,849,884 = 19,319,317; displayed total 19,327,576; gap 8,259 (not explained on screen)",
+   "framesSeen": [
+    "f0475.jpg - f3350.jpg (bottom block in every 演出紀錄 frame)"
+   ]
+  },
+  {
+   "rank": 2,
+   "name": "星烛 (glyph rendered small; could be 星燭; teammate wrote 星燃 - uncertain)",
+   "difficulty": "HARD",
+   "totalScore": 16510889,
+   "gekisouBonus": 8268359,
+   "crowns": 0,
+   "combo": 589,
+   "comboNote": "演出紀錄 COMBO 589, but result column 2 (presumed this player) shows max COMBO 588. If column 2 is this player, the two disagree; either the column mapping or the meaning of 演出紀錄 COMBO is off.",
+   "fullCombo": false,
+   "leaderSkillLabel": "Ave Mujica所有能力值UP",
+   "cards": [
+    {
+     "slot": 1,
+     "cardLv": 80,
+     "snapLv": 50,
+     "leader": false,
+     "cardDescription": "blue-haired girl, dark/blue background"
+    },
+    {
+     "slot": 2,
+     "cardLv": 90,
+     "snapLv": 60,
+     "leader": false,
+     "cardDescription": "lavender/purple-haired girl"
+    },
+    {
+     "slot": 3,
+     "cardLv": 90,
+     "snapLv": 80,
+     "leader": true,
+     "cardDescription": "teal-haired girl with dark hat, LEADER tag"
+    },
+    {
+     "slot": 4,
+     "cardLv": 80,
+     "snapLv": 70,
+     "leader": false,
+     "cardDescription": "dark-haired girl, dark background"
+    },
+    {
+     "slot": 5,
+     "cardLv": 80,
+     "snapLv": 70,
+     "leader": false,
+     "cardDescription": "brown-haired girl, warm background"
+    }
+   ],
+   "individualRows": [
+    {
+     "listedScore": 2135559,
+     "slot": 3,
+     "thumbnailDescription": "teal-haired girl with hat + group snap",
+     "expanded": true,
+     "card": {
+      "score": 1394990,
+      "skills": [
+       "分數UP（LIFE加成）",
+       "COMBO激奏數獲得量UP（LIFE加成）"
+      ],
+      "skillLvApprox": [
+       5,
+       5
+      ]
+     },
+     "snap": {
+      "score": 740569,
+      "skills": [
+       "演出技能延長（Ave Mujica加成）",
+       "激奏COMBO分數UP（Ave Mujica加成）"
+      ],
+      "skillLvApprox": [
+       4,
+       4
+      ]
+     },
+     "sumCheck": "ok",
+     "framesSeen": [
+      "f0625.jpg"
+     ]
+    },
+    {
+     "listedScore": 1698742,
+     "slot": 1,
+     "thumbnailDescription": "blue-haired girl + lavender snap",
+     "expanded": true,
+     "card": {
+      "score": 1393034,
+      "skills": [
+       "分數UP（PERFECT）",
+       "JUST獲得量UP"
+      ],
+      "skillLvApprox": [
+       4,
+       3
+      ]
+     },
+     "snap": {
+      "score": 305708,
+      "skills": [
+       "演出技能延長（Ave Mujica加成）",
+       "激奏COMBO分數UP（Ave Mujica加成）"
+      ],
+      "skillLvApprox": [
+       2,
+       2
+      ]
+     },
+     "sumCheck": "ok",
+     "framesSeen": [
+      "f0800.jpg"
+     ]
+    },
+    {
+     "listedScore": 1495248,
+     "slot": 5,
+     "thumbnailDescription": "brown-haired girl + grey snap",
+     "expanded": true,
+     "card": {
+      "score": 1140892,
+      "skills": [
+       "分數UP（LIFE加成）",
+       "LUCK抽選量條累積量UP（LIFE加成）"
+      ],
+      "skillLvApprox": [
+       4,
+       4
+      ]
+     },
+     "snap": {
+      "score": 354356,
+      "skills": [
+       "演出技能延長（Ave Mujica加成）",
+       "激奏COMBO分數UP（Ave Mujica加成）"
+      ],
+      "skillLvApprox": [
+       5,
+       5
+      ]
+     },
+     "sumCheck": "ok",
+     "uncertain": "snap last digit partly under sparkle; read 354356, consistent with subtraction",
+     "framesSeen": [
+      "f0975.jpg"
+     ]
+    },
+    {
+     "listedScore": 1468911,
+     "slot": 2,
+     "thumbnailDescription": "lavender/purple-haired girl + dark snap",
+     "expanded": true,
+     "card": {
+      "score": 939801,
+      "skills": [
+       "分數UP（LIFE加成）",
+       "COMBO激奏數獲得量UP（LIFE加成）"
+      ],
+      "skillLvApprox": [
+       4,
+       3
+      ]
+     },
+     "snap": {
+      "score": 529110,
+      "skills": [
+       "演出技能延長（millsage加成）",
+       "激奏COMBO分數UP（millsage加成）"
+      ],
+      "skillLvApprox": [
+       2,
+       2
+      ]
+     },
+     "sumCheck": "ok",
+     "framesSeen": [
+      "f1200.jpg"
+     ]
+    },
+    {
+     "listedScore": 1437669,
+     "slot": 4,
+     "thumbnailDescription": "dark-haired girl + blonde snap",
+     "expanded": true,
+     "card": {
+      "score": 1082826,
+      "skills": [
+       "分數UP",
+       "LUCK抽選量條累積量UP"
+      ],
+      "skillLvApprox": [
+       3,
+       4
+      ]
+     },
+     "snap": {
+      "score": 354843,
+      "skills": [
+       "演出技能延長（Ave Mujica加成）",
+       "激奏COMBO分數UP（Ave Mujica加成）"
+      ],
+      "skillLvApprox": [
+       5,
+       5
+      ]
+     },
+     "sumCheck": "ok",
+     "framesSeen": [
+      "f1375.jpg"
+     ]
+    }
+   ],
+   "rowsPlusBonusCheck": "rows sum 8,236,129 + bonus 8,268,359 = 16,504,488; displayed total 16,510,889; gap 6,401",
+   "framesSeen": [
+    "f0475.jpg",
+    "f0625.jpg",
+    "f0725.jpg",
+    "f0800.jpg",
+    "f0900.jpg",
+    "f0975.jpg",
+    "f1100.jpg",
+    "f1200.jpg",
+    "f1275.jpg",
+    "f1375.jpg",
+    "f1500.jpg",
+    "f1600.jpg",
+    "f1750.jpg",
+    "f1825.jpg",
+    "f1975.jpg",
+    "f2050.jpg",
+    "f2150.jpg",
+    "f2225.jpg",
+    "f2325.jpg",
+    "f2400.jpg",
+    "f2525.jpg"
+   ]
+  },
+  {
+   "rank": 3,
+   "name": "不知道怎么起名的屑",
+   "difficulty": "HARD",
+   "totalScore": 15304672,
+   "totalScoreAlt": {
+    "value": 15304671,
+    "frame": "f0275.jpg (ranking screen)"
+   },
+   "gekisouBonus": 5956898,
+   "crowns": 0,
+   "combo": 766,
+   "fullCombo": true,
+   "leaderSkillLabel": "Ave Mujica＆演出技能【判定】技巧值UP",
+   "cards": [
+    {
+     "slot": 1,
+     "cardLv": 90,
+     "snapLv": 70,
+     "leader": false,
+     "cardDescription": "dark-haired girl, dark background"
+    },
+    {
+     "slot": 2,
+     "cardLv": 90,
+     "snapLv": 70,
+     "leader": false,
+     "cardDescription": "blonde/orange-haired girl"
+    },
+    {
+     "slot": 3,
+     "cardLv": 90,
+     "snapLv": 50,
+     "leader": true,
+     "cardDescription": "blue-haired girl, LEADER tag"
+    },
+    {
+     "slot": 4,
+     "cardLv": 90,
+     "snapLv": 80,
+     "leader": false,
+     "cardDescription": "magenta/pink-haired girl with dark hat"
+    },
+    {
+     "slot": 5,
+     "cardLv": 90,
+     "snapLv": 80,
+     "leader": false,
+     "cardDescription": "teal-haired girl with hat"
+    }
+   ],
+   "individualRows": [
+    {
+     "listedScore": 2568991,
+     "slot": 3,
+     "thumbnailDescription": "blue-haired girl + group snap",
+     "expanded": true,
+     "card": {
+      "score": 2083595,
+      "skills": [
+       "分數UP（PERFECT）",
+       "JUST獲得量UP"
+      ],
+      "skillLvApprox": [
+       5,
+       5
+      ]
+     },
+     "snap": {
+      "score": 485396,
+      "skills": [
+       "演出技能延長（Ave Mujica加成）",
+       "激奏COMBO分數UP（Ave Mujica加成）"
+      ],
+      "skillLvApprox": [
+       1,
+       1
+      ]
+     },
+     "sumCheck": "ok",
+     "framesSeen": [
+      "f2700.jpg"
+     ]
+    },
+    {
+     "listedScore": 2074138,
+     "slot": 5,
+     "thumbnailDescription": "teal-haired girl with hat + pink snap",
+     "expanded": true,
+     "card": {
+      "score": null,
+      "readAs": "136786? (last digit under sparkle; looks like 2)",
+      "impliedBySubtraction": 1367862,
+      "skills": [
+       "分數UP（LIFE加成）",
+       "COMBO激奏數獲得量UP（LIFE加成）"
+      ],
+      "skillLvApprox": [
+       4,
+       4
+      ]
+     },
+     "snap": {
+      "score": 706276,
+      "skills": [
+       "演出技能延長（Ave Mujica加成）",
+       "激奏COMBO分數UP（Ave Mujica加成）"
+      ],
+      "skillLvApprox": [
+       5,
+       5
+      ]
+     },
+     "sumCheck": "n.a.",
+     "uncertain": "card score last digit obscured",
+     "framesSeen": [
+      "f2825.jpg"
+     ]
+    },
+    {
+     "listedScore": 1781160,
+     "slot": 4,
+     "thumbnailDescription": "magenta-haired girl with hat + light snap",
+     "expanded": true,
+     "card": {
+      "score": 1089551,
+      "skills": [
+       "分數UP",
+       "COMBO激奏數獲得量UP"
+      ],
+      "skillLvApprox": [
+       4,
+       4
+      ]
+     },
+     "snap": {
+      "score": null,
+      "readAs": "6916?9 (5th digit under sparkle)",
+      "impliedBySubtraction": 691609,
+      "skills": [
+       "演出技能延長（millsage加成）",
+       "激奏COMBO分數UP（millsage加成）"
+      ],
+      "skillLvApprox": [
+       5,
+       5
+      ]
+     },
+     "sumCheck": "n.a.",
+     "uncertain": "snap score digit obscured",
+     "framesSeen": [
+      "f2975.jpg"
+     ]
+    },
+    {
+     "listedScore": 1518156,
+     "slot": 2,
+     "thumbnailDescription": "blonde/orange-haired girl + dark snap",
+     "expanded": true,
+     "card": {
+      "score": 1136191,
+      "skills": [
+       "分數UP（PERFECT）",
+       "JUST獲得量UP"
+      ],
+      "skillLvApprox": [
+       4,
+       4
+      ]
+     },
+     "snap": {
+      "score": 381965,
+      "skills": [
+       "演出技能延長（Ave Mujica加成）",
+       "激奏COMBO分數UP（Ave Mujica加成）"
+      ],
+      "skillLvApprox": [
+       5,
+       5
+      ]
+     },
+     "sumCheck": "ok",
+     "framesSeen": [
+      "f3125.jpg"
+     ]
+    },
+    {
+     "listedScore": 1398903,
+     "slot": 1,
+     "thumbnailDescription": "dark-haired girl + grey snap",
+     "expanded": true,
+     "card": {
+      "score": 1018336,
+      "skills": [
+       "分數UP",
+       "LUCK抽選量條累積量UP"
+      ],
+      "skillLvApprox": [
+       4,
+       4
+      ]
+     },
+     "snap": {
+      "score": 380567,
+      "skills": [
+       "演出技能延長（Ave Mujica加成）",
+       "激奏COMBO分數UP（Ave Mujica加成）"
+      ],
+      "skillLvApprox": [
+       5,
+       5
+      ]
+     },
+     "sumCheck": "ok",
+     "framesSeen": [
+      "f3275.jpg"
+     ]
+    }
+   ],
+   "rowsPlusBonusCheck": "rows sum 9,341,348 + bonus 5,956,898 = 15,298,246; displayed total 15,304,672; gap 6,426",
+   "framesSeen": [
+    "f2625.jpg",
+    "f2700.jpg",
+    "f2775.jpg",
+    "f2825.jpg",
+    "f2925.jpg",
+    "f2975.jpg",
+    "f3050.jpg",
+    "f3125.jpg",
+    "f3200.jpg",
+    "f3275.jpg",
+    "f3350.jpg"
+   ]
+  },
+  {
+   "rank": 4,
+   "name": "勞鵬 (uncertain)",
+   "difficulty": null,
+   "totalScore": 11454686,
+   "gekisouBonus": null,
+   "combo": null,
+   "fullCombo": true,
+   "leaderSkillLabel": null,
+   "cards": [],
+   "individualRows": [],
+   "note": "Only on ranking screen f0275; 演出紀錄 block never opened in these frames. Difficulty likely EXPERT if result column 4 (1018 notes) is this player - inferred."
+  },
+  {
+   "rank": 5,
+   "name": "賭蛇祥子 (uncertain)",
+   "difficulty": null,
+   "totalScore": 6458107,
+   "gekisouBonus": null,
+   "combo": null,
+   "fullCombo": false,
+   "leaderSkillLabel": null,
+   "cards": [],
+   "individualRows": [],
+   "note": "Only on ranking screen f0275; 演出紀錄 block never opened. Difficulty likely HARD if result column 5 (766 notes) is this player - inferred."
+  }
+ ],
+ "timeline": [
+  {
+   "comparison": "Linthmwan (blue) vs 星烛/星燃 (pink)",
+   "frames": "f0475-f2525 (identical in all)",
+   "segments": "Bar runs x~155-860 of 1044; markers at x~385 (1), ~560 (2), ~775 (3). Pink from start to just past marker 1 (~x410), marker-1 diamond drawn in pink. Blue from ~x410 to the end; markers 2 and 3 drawn in blue. Faint separators in the blue part at ~x540/590/725/830 (slightly different blue shades).",
+   "sectionColors": {
+    "beforeMarker1": "pink (星烛)",
+    "marker1": "pink (星烛)",
+    "marker2": "blue (Linthmwan)",
+    "marker3": "blue (Linthmwan)",
+    "end": "blue (Linthmwan)"
+   }
+  },
+  {
+   "comparison": "Linthmwan (blue) vs 不知道怎么起名的屑 (green)",
+   "frames": "f2600-f3525 (identical in all)",
+   "segments": "Green from start to ~x410 (marker-1 diamond green); blue ~x410-490; green ~x490-590 (marker-2 diamond green); blue ~x590 to end (marker-3 diamond blue; slightly darker blue block ~x725-830).",
+   "sectionColors": {
+    "beforeMarker1": "green (3rd)",
+    "marker1": "green (3rd)",
+    "between1and2": "blue then green",
+    "marker2": "green (3rd)",
+    "marker3": "blue (Linthmwan)",
+    "end": "blue (Linthmwan)"
+   }
+  }
+ ],
+ "otherObservations": [
+  "All 15 individual rows across 3 players were expanded; 12 pass card+snap=row exactly, 3 have one obscured digit (sum-check n.a., but visible digits are consistent with subtraction).",
+  "For every player, sum of the 5 individual rows + 激奏BONUS falls short of the displayed total: Linthmwan by 8,259, 星烛 by 6,401, 3rd by 6,426. Some score component is not listed in the rows.",
+  "3rd place total: 15,304,671 on ranking screen (f0275) vs 15,304,672 in 演出紀錄; both recorded.",
+  "演出紀錄 COMBO values (66 / 589 / 766) look like the combo at the end of the song, not max combo. Linthmwan: 1018-951-1=66 fits. 星烛's 589 is larger than result column 2's max combo 588, which contradicts mapping column 2 to 星烛 under that reading.",
+  "Note counts: EXPERT = 1018 (columns 1, 4), HARD = 766 (columns 2, 3, 5).",
+  "Timeline colors do not match BEST PERFORMER: BEST PERFORMER gives all three sections to Linthmwan (COMBO), but marker 1 is the opponent's color in both comparisons and marker 2 is green in the 3rd-place comparison. The bar is probably a running who-is-ahead (cumulative score) indicator rather than a per-section winner.",
+  "Linthmwan holds 3 crown icons beside the total (matches 3 BEST PERFORMER wins); 2nd and 3rd have none.",
+  "In the expanded view the card that produced the row is highlighted (lit frame) in the team strip; slots were taken from that highlight.",
+  "Expanded row appears at the top of the 5-row list area (rows reflow), so rows were matched by card+snap sum, not position.",
+  "Bottom-right 技能 toggle is off in every 演出紀錄 frame.",
+  "Right sidebar of 演出紀錄 lists 2nd/3rd/4th/5th tabs with 1st 'YOU' (Linthmwan); only the 2nd and 3rd tabs were opened in this recording.",
+  "In the expanded views, the card skill level matches the card's rarity pattern: snap skills on Lv90 snaps tend to be Lv5, Lv50 snap (3rd slot 3) shows Lv1. Approximate only."
+ ],
+ "frameNotes": {
+  "f0000.jpg": "Result screen: judgement columns, rank S, song header, BEST PERFORMER 1136/920/2716 all Linthmwan COMBO. Clean.",
+  "f0050.jpg": "Same as f0000. Clean.",
+  "f0275.jpg": "Ranking view: 1st Linthmwan 19327576 (3 crowns); 2nd 星烛 16510889; 3rd 不知道怎么起名的屑 15304671 FC; 4th 勞鵬? 11454686 FC; 5th 賭蛇祥子? 6458107. BEST PERFORMER panel unchanged. Small transition sparkle near 演出紀錄 button.",
+  "f0475.jpg": "演出紀錄 2nd(星烛) vs 1st(Linthmwan), all rows collapsed. Clean; best overview frame for both blocks.",
+  "f0625.jpg": "星烛 row 2135559 expanded: 1394990 + 740569. Lit slot 3.",
+  "f0725.jpg": "Collapsed; sparkle over 1698742 row (collapse/expand transition).",
+  "f0800.jpg": "星烛 row 1698742 expanded: 1393034 + 305708. Lit slot 1. Sparkle near card score but readable.",
+  "f0900.jpg": "Collapsed; sparkle transition.",
+  "f0975.jpg": "星烛 row 1495248 expanded: 1140892 + 354356 (last digit partly under sparkle). Lit slot 5.",
+  "f1100.jpg": "Collapsed; sparkle transition.",
+  "f1200.jpg": "星烛 row 1468911 expanded: 939801 + 529110. Lit slot 2.",
+  "f1275.jpg": "Collapsed; sparkle transition.",
+  "f1375.jpg": "星烛 row 1437669 expanded: 1082826 + 354843. Lit slot 4.",
+  "f1500.jpg": "Collapsed; sparkle transition.",
+  "f1600.jpg": "Linthmwan row 2921226 expanded: 1922760 + 998466. Lit slot 3 (leader).",
+  "f1750.jpg": "Collapsed; sparkle over COMBO 66 and row 1 (transition).",
+  "f1825.jpg": "Linthmwan row 1890047 expanded: card 122662? (last digit under sparkle) + 663418. Lit slot 2.",
+  "f1975.jpg": "Collapsed; sparkle transition.",
+  "f2050.jpg": "Linthmwan row 1272490 expanded: 1096805 + 175685. Lit slot 5.",
+  "f2150.jpg": "Collapsed; sparkle transition over 1890047.",
+  "f2225.jpg": "Linthmwan row 1073246 expanded: 604294 + 468952. Lit slot 4.",
+  "f2325.jpg": "Collapsed; sparkle transition.",
+  "f2400.jpg": "Linthmwan row 312424 expanded: 266632 + 45792. Lit slot 1.",
+  "f2525.jpg": "Collapsed; sparkle over 2921226 (transition).",
+  "f2600.jpg": "MID-ANIMATION: switched to 3rd-place tab; numbers still counting (15605485 / BONUS 6533343 / COMBO 722; rows 2460899, 1929771, 1473678/1695498 overlapping). Skipped for values.",
+  "f2625.jpg": "演出紀錄 3rd vs 1st, settled: 15304672, BONUS 5956898, COMBO 766 FULL COMBO; rows 2568991/2074138/1781160/1518156/1398903. Clean.",
+  "f2700.jpg": "3rd row 2568991 expanded: 2083595 + 485396. Lit slot 3 (leader).",
+  "f2775.jpg": "Collapsed; sparkle transition.",
+  "f2825.jpg": "3rd row 2074138 expanded: card 136786? (last digit under sparkle) + 706276. Lit slot 5.",
+  "f2925.jpg": "Collapsed; sparkle transition.",
+  "f2975.jpg": "3rd row 1781160 expanded: 1089551 + 6916?9 (digit under sparkle). Lit slot 4.",
+  "f3050.jpg": "Collapsed; sparkle transition.",
+  "f3125.jpg": "3rd row 1518156 expanded: 1136191 + 381965. Lit slot 2.",
+  "f3200.jpg": "Collapsed; sparkle transition.",
+  "f3275.jpg": "3rd row 1398903 expanded: 1018336 + 380567. Lit slot 1.",
+  "f3350.jpg": "Collapsed; sparkle transition.",
+  "f3475.jpg": "Device control-center overlay pulled down over 3rd-vs-1st view; right half of rows hidden. No new data.",
+  "f3500.jpg": "Control-center overlay; no new data.",
+  "f3525.jpg": "Control-center overlay; no new data (end of recording)."
+ },
+ "teamIdentified": {
+  "player": "Linthmwan",
+  "teamName": "母雞卡combo",
+  "confidence": "高：Opus 5.5 核對 f0475.jpg——卡片 Lv 70/90/90/70/90、快照 Lv 90/80/90/60/90、隊長技能「Ave Mujica&演出技能【判定】技巧值UP」與前兩場相同。"
+ },
+ "_checkedBy": "Opus 5.5 核對 f0475.jpg：第 1、2 名總分、BONUS、個別分數、COMBO（66／589）與抄錄一致。"
+}

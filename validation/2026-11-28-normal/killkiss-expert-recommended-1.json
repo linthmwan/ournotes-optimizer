@@ -1,0 +1,33 @@
+{
+ "_about": "使用者 2026-11-28 實打一般模式〈KiLLKiSS〉EXPERT，使用工具推薦隊。沒有截圖，數字為使用者在對話中口述，Fable 記錄。",
+ "source": "使用者口述（無截圖）：「我把初華技能生到lv4 綜合力變成1354053」「出來的任務是8590165」（「任務」應為「分數」之誤，未再確認）",
+ "song": { "id": 100027, "title": "KiLLKiSS", "difficulty": "expert" },
+ "accountChange": "打這場之前，使用者把三角初華［永無止境的渴望］演出技能由 Lv3 升到 Lv4。",
+ "result": {
+  "score": 8590165,
+  "judgements": "ALL PERFECT（使用者後續口述：「我是打AP」；各判定數字未給）",
+  "judgementsNote": "AP = 全 PERFECT、FULL COMBO。"
+ },
+ "team": {
+  "slots": [
+   { "cardId": 60, "snapId": 53, "label": "豐川祥子［君臨樂園的女神］+ Ave Mujica［及時行樂的饗宴］" },
+   { "cardId": 73, "snapId": 76, "label": "三角初華［永無止境的渴望］+ 海鈴&睦&若麥［鬼魅之瞳］" },
+   { "cardId": 58, "snapId": 55, "label": "八幡海鈴［背負在身的心願］+ 夢限大MewType［夢想交疊，夢限大！］", "leader": true },
+   { "cardId": 57, "snapId": 59, "label": "若葉睦［指尖回應的旋律］+ 須賀蕾葉［為了珍愛之人，守護珍愛之所］" },
+   { "cardId": 72, "snapId": 51, "label": "椎名立希［今晚，為魔法所囚］+ MyGO!!!!!［在迷失中，一生相隨］" }
+  ],
+  "confirmed": false,
+  "powerInGame": 1354053,
+  "powerInGameNote": "使用者口述的樂團確認畫面綜合力（初華升 Lv4 之後）。升級前的遊戲內數字沒有紀錄。"
+ },
+ "prediction": {
+  "source": "Fable 直接呼叫引擎 evaluateTeam（全 PERFECT、orderRange）",
+  "power": 1351879,
+  "liveSkillLv3": { "mean": 8725448, "min": 8541581, "max": 8939534 },
+  "liveSkillLv4": { "mean": 8756597, "min": 8564803, "max": 8971270 }
+ },
+ "comparison": {
+  "score": "以 Lv4 計，實際 8,590,165 在範圍內（比平均低 1.90%，靠近下限）。使用者確認是 AP，與全 PERFECT 預估條件一致。",
+  "power": "遊戲 1,354,053 比引擎 1,351,879 高 2,174（+0.16%）。引擎裡演出技能 Lv 不影響綜合力（Lv3 與 Lv4 都算出 1,351,879）。原因未知：可能是升技能同時改變了別的養成值、抄錄後有角色等級／道具變動，或演出技能 Lv 本身會加綜合力。"
+ }
+}

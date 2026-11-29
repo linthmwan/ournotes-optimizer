@@ -1,0 +1,10 @@
+# 大型檔案與暫存不進版本庫
+MuMu_*.exe
+*.mp4
+*.mov
+*.webm
+import/
+node_modules/
+__pycache__/
+*.pyc
+.claude/settings.local.json

@@ -1,0 +1,38 @@
+{
+ "_about": "使用者 2026-11-28 實打一般模式〈Ave Mujica〉EXPERT。沒有截圖，數字為使用者在對話中口述，Fable 記錄。",
+ "source": "使用者口述（無截圖）：「那Ave Mujica 這首歌 lv 27 61114039 FC great 2」",
+ "song": { "id": 100026, "title": "Ave Mujica", "difficulty": "expert", "level": 27, "displayLevel": 27.5 },
+ "result": {
+  "scoreAsTyped": "61114039",
+  "score": 6114039,
+  "scoreNote": "口述是 8 位數 61114039，一般模式不可能到 6 千萬；Fable 推定多打了一個 1，應為 6,114,039。待使用者確認。",
+  "fullCombo": true,
+  "great": 2,
+  "maxCombo": 1018,
+  "confirmedByUser": "使用者後續口述：「對 是6114039 母雞卡綜合力隊 combo 1018」→ 分數 6,114,039、隊伍、FULL COMBO 1018 顆皆確認。PERFECT 1016、GREAT 2 為推得。",
+  "noteCountNote": "使用者沒給 COMBO 數。這首歌在 2026-11-28 激奏第 3 場的遊戲畫面上是 1018 顆（validation/2026-11-28-gekisou-3.json），但我們的譜面資料 web/data/charts/100026/expert.json 是 1026 顆，差 8 顆。"
+ },
+ "team": {
+  "name": "母雞卡 綜合力",
+  "slots": [
+   { "cardId": 60, "snapId": 26 },
+   { "cardId": 57, "snapId": 72 },
+   { "cardId": 58, "snapId": 55, "leader": true },
+   { "cardId": 56, "snapId": 49 },
+   { "cardId": 34, "snapId": 56 }
+  ],
+  "confirmed": true,
+  "note": "使用者沒說隊伍；推定仍是母雞卡 綜合力。樂團確認畫面綜合力應為 1,244,313（與〈Symbol III〉相同）。"
+ },
+ "prediction": {
+  "source": "Fable 直接呼叫引擎 evaluateTeam（帳號現況、2 GREAT、orderRange；用 1026 顆的譜面）",
+  "power": 1244313,
+  "mean": 6244740,
+  "min": 6116811,
+  "max": 6342265
+ },
+ "comparison": {
+  "verdict": "若分數是 6,114,039：比平均低 2.09%，比 120 種順序的下限低 2,772（0.05%），低於全部 120 種。",
+  "clue": "譜面判定數與遊戲不符（1026 對 1018）是一條新線索：Abracadabra 也有同類差異（譜面 963、遊戲 960）。譜面資料可能與現行遊戲版本的譜面不同。"
+ }
+}

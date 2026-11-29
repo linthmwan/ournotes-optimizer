@@ -1,0 +1,166 @@
+{
+  "_about": "2026-11-28 從 MuMu 模擬器（繁中版 1.2.0，使用者本人帳號）遊戲畫面人工抄錄。observed = 畫面上直接看到的數字；derived = 由 observed 反推、且已用程式逐項對上的結論。",
+  "screenshot": "2026-11-28-mygo-power-breakdown.jpg",
+  "observed": {
+    "teamName": "Mygo 綜合力",
+    "leaderSlot": 3,
+    "total": 1290117,
+    "totalByStat": { "pfm": 324409, "tec": 644285, "vis": 321423 },
+    "breakdown": {
+      "團員": 589918,
+      "隊長技能": 306538,
+      "快照": 143176,
+      "樂團道具": 39733,
+      "角色等級": 3180,
+      "屬性連結": 148269,
+      "T.G.W CARD加成": 59303
+    },
+    "slotShare": ["21.75%", "18.91%", "20.6%", "20.9%", "17.82%"],
+    "slots": [
+      {
+        "slot": 1,
+        "card": {
+          "character": "長崎爽世", "title": "編織於晚霞的軌跡", "rarity": "SSR",
+          "level": 90, "levelCap": 90, "特訓": 5, "覺醒圖示": "金色星",
+          "power": 118827, "pfm": 36676, "tec": 46578, "vis": 35573, "拿手樂曲": "#MyGO!!!!!",
+          "leaderSkill": { "lv": "4/5", "text": "MyGO!!!!!團員的技巧值111%UP" },
+          "liveSkill": { "lv": "4/5", "text": "【SIMPLE】5秒內，分數100%UP" },
+          "gekisouSkill": { "lv": "5/5", "text": "在LUCK激奏中，抽選量條累積量300%UP" }
+        },
+        "snap": {
+          "title": "在迷失中，一生相隨", "name": "MyGO!!!!!", "rarity": "SSR",
+          "level": 90, "levelCap": 90, "pfmPct": 31, "tecPct": 40, "visPct": 31,
+          "characters": ["高松燈", "千早愛音", "要樂奈", "長崎爽世", "椎名立希"],
+          "supportSkill": { "lv": "5/5", "text": "設定團員的演出技能發動時間延長2.5秒；若為「MyGO!!!!!」團員，演出技能延長5秒" },
+          "gekisouSupportSkill": { "lv": "5/5", "text": "LUCKY RUSH中，分數70%UP；若為「MyGO!!!!!」團員，分數則140%UP" }
+        },
+        "slotPanel": { "power": 198514, "pfm": 59996, "tec": 80317, "vis": 58201 }
+      },
+      {
+        "slot": 2,
+        "card": {
+          "character": "高松燈", "title": "朝著流星吶喊", "rarity": "SSR",
+          "level": 90, "levelCap": 90, "特訓": 5, "覺醒圖示": "金色星",
+          "power": 118828, "pfm": 46800, "tec": 35831, "vis": 36197, "拿手樂曲": "#MyGO!!!!!",
+          "leaderSkill": { "lv": "4/5", "text": "MyGO!!!!!團員的表演值102%UP，且持有演出技能【LIFE】團員的表演值18%UP" },
+          "liveSkill": { "lv": "4/5", "text": "【LIFE】5秒內，分數90%UP；若發動時LIFE在700以上，分數110%UP" },
+          "gekisouSkill": { "lv": "3/5", "text": "（畫面未捲到底，只看到開頭：自第1次獲得JUST判定時開始，JUST…）" }
+        },
+        "snap": {
+          "title": "GREAT IDEA!!!!!", "name": "千早愛音", "rarity": "SR",
+          "level": 80, "levelCap": 80, "pfmPct": 20, "tecPct": 16, "visPct": 15,
+          "characters": ["千早愛音"],
+          "supportSkill": { "lv": "5/5", "text": "設定團員的演出技能發動時，LIFE回復350；若為「MyGO!!!!!」團員，LIFE回復700" },
+          "gekisouSupportSkill": { "lv": "5/5", "text": "在JUST激奏中，每達到50次PERFECT，之後的PERFECT便會轉換為JUST（最多4次）；若為「MyGO!!!!!」團員，則每達到30次便會發動" }
+        },
+        "slotPanel": { "power": 177975, "pfm": 71321, "tec": 53239, "vis": 53415 }
+      },
+      {
+        "slot": 3,
+        "card": {
+          "character": "椎名立希", "title": "今晚，為魔法所囚", "rarity": "SSR",
+          "level": 90, "levelCap": 90, "特訓": 5, "覺醒圖示": "紫色星（比金色星高一階）",
+          "power": 121356, "pfm": 36616, "tec": 48124, "vis": 36616, "拿手樂曲": "#MyGO!!!!!",
+          "leaderSkill": { "lv": "5/5", "text": "MyGO!!!!!團員的技巧值102%UP，且每編組1名琉金以外的團員（最多2人），所有團員的技巧值24%UP（最多48%）" },
+          "liveSkill": { "lv": "5/5", "text": "【判定】5秒內，PERFECT以上的分數145%UP；在出現GOOD以下的判定前，PERFECT以上的分數155%UP" },
+          "gekisouSkill": { "lv": null, "text": null, "note": "畫面未捲到底，沒看到" }
+        },
+        "snap": {
+          "title": "不讓勝負就此結束", "name": "伊澤棗", "rarity": "SR",
+          "level": 80, "levelCap": 80, "pfmPct": 15, "tecPct": 15, "visPct": 21,
+          "characters": ["伊澤棗"],
+          "supportSkill": { "lv": "5/5", "text": "設定團員的演出技能發動時，將GREAT轉換為PERFECT（最多8次）；若為「millsage」團員，GOOD判定也會發動" },
+          "gekisouSupportSkill": { "lv": "5/5", "text": "LUCK激奏開始時，有60%的機率發動，抽選結果必定在LUCKY以上（最多1次）；若為millsage團員…（後半未捲到）" }
+        },
+        "slotPanel": { "power": 181139, "pfm": 54016, "tec": 70898, "vis": 56225 }
+      },
+      {
+        "slot": 4,
+        "card": {
+          "character": "千早愛音", "title": "RESTART MELODY♪", "rarity": "SSR",
+          "level": 90, "levelCap": 90, "特訓": 5, "覺醒圖示": "紫色星（比金色星高一階）",
+          "power": 121354, "pfm": 38455, "tec": 36248, "vis": 46651, "拿手樂曲": "#MyGO!!!!!",
+          "leaderSkill": { "lv": "5/5", "text": "MyGO!!!!!團員的形象值132%UP，且持有演出技能【SIMPLE】團員的形象值18%UP" },
+          "liveSkill": { "lv": "5/5", "text": "【SIMPLE】5秒內，分數130%UP" },
+          "gekisouSkill": { "lv": "5/5", "text": "在LUCK激奏中，抽選量條累積量300%UP" }
+        },
+        "snap": {
+          "title": "只為迎接圓滿結局", "name": "汐見螢", "rarity": "SSR",
+          "level": 90, "levelCap": 90, "pfmPct": 32, "tecPct": 30, "visPct": 40,
+          "characters": ["汐見螢"],
+          "supportSkill": { "lv": "5/5", "text": "設定團員的演出技能發動時，LIFE回復450；若為「millsage」團員，LIFE回復900" },
+          "gekisouSupportSkill": { "lv": "5/5", "text": "在COMBO激奏中，即使發生MISS也不會重置激奏COMBO（最多5次）；若為「millsage」團員，BAD判定也會發動" }
+        },
+        "slotPanel": { "power": 202754, "pfm": 63310, "tec": 58968, "vis": 80476 }
+      },
+      {
+        "slot": 5,
+        "card": {
+          "character": "要樂奈", "title": "雨後天晴，指動琴鳴", "rarity": "SSR",
+          "level": 80, "levelCap": 80, "特訓": 4, "覺醒圖示": "金色星",
+          "power": 109553, "pfm": 36780, "tec": 36518, "vis": 36255, "拿手樂曲": "#MyGO!!!!!",
+          "leaderSkill": { "lv": "4/5", "text": "MyGO!!!!!團員的所有能力值37%UP" },
+          "liveSkill": { "lv": "4/5", "text": "【判定】5秒內，PERFECT以上的分數120%UP" },
+          "gekisouSkill": { "lv": "4/5", "text": "在激奏COMBO持續35以上期間，激奏COMBO獲得量5UP" }
+        },
+        "snap": {
+          "title": "戀星少女的謊言", "name": "三角初華", "rarity": "SR",
+          "level": 80, "levelCap": 80, "pfmPct": 20, "tecPct": 15, "visPct": 16,
+          "characters": ["Doloris / 三角初華"],
+          "supportSkill": { "lv": "5/5", "text": "設定團員的演出技能發動時，將GREAT轉換為PERFECT（最多8次）；若為「Ave Mujica」團員，GOOD判定也會發動" },
+          "gekisouSupportSkill": { "lv": "5/5", "text": "在JUST激奏中，JUST判定範圍100%UP；若為「Ave Mujica」團員，JUST判定範圍200%UP" }
+        },
+        "slotPanel": { "power": 163894, "pfm": 56129, "tec": 53893, "vis": 53872 }
+      }
+    ],
+    "account": {
+      "playerRank": 119,
+      "characterRanks": {
+        "MyGO!!!!!": { "千早愛音": 32, "長崎爽世": 28, "高松燈": 31, "椎名立希": 29, "要樂奈": 32 },
+        "Ave Mujica": { "豐川祥子": 31, "八幡海鈴": 31, "三角初華": 34, "祐天寺若麥": 28, "若葉睦": 31 },
+        "夢限大MewType": { "峰月律": 33, "千石由乃": 31, "仲町阿拉蕾": 29, "藤都子": 30, "宮永野乃花": 33 },
+        "millsage": { "琴平凪": 25, "濱崎茉幌": 23, "汐見螢": 28, "和泉朋花": 28, "伊澤棗": 22 },
+        "一家Dumb Rock!": { "矢倉蓬咲": 26, "梅里千櫻梨": 26, "須賀蕾葉": 27, "四宮寧月": 26, "馬橋心玖": 25 }
+      },
+      "characterDetailScreen": { "高松燈": { "rank": 31, "角色等級加成": 150 } },
+      "bandItemLevels": {
+        "MyGO!!!!!": { "愛音的吉他": 14, "爽世的貝斯": 14, "燈的麥克風": 13, "立希的爵士鼓": 13, "樂奈的吉他": 13 },
+        "Ave Mujica": { "祥子的電子琴": 16, "海鈴的貝斯": 16, "初華的吉他": 15, "若麥的爵士鼓": 15, "睦的吉他": 15 },
+        "夢限大MewType": { "律的吉他": 14, "由乃的DJ控制台": 14, "阿拉蕾的擴音器": 14, "都子的電子琴": 13, "野乃花的吉他": 13 },
+        "millsage": { "凪的吉他": 12, "茉幌的貝斯": 12, "螢的電子琴": 12, "朋花的爵士鼓": 12, "棗的吉他": 12 },
+        "一家Dumb Rock!": { "蓬咲的貝斯": 13, "千櫻梨的爵士鼓": 13, "蕾葉的吉他": 13, "寧月的電子琴": 13, "心玖的吉他": 12 }
+      },
+      "bandItemEffectScreen": "一家Dumb Rock!：道具 Lv13 = 該樂團所有能力值 +1.3%，Lv12 = +1.2%，上限 Lv30；5 個道具合計顯示每位成員 Pfm/Tec/Vis 各 +6.4%",
+      "bandGrades": { "MyGO!!!!!": "B2", "Ave Mujica": "B2", "夢限大MewType": "B1", "millsage": "C3", "一家Dumb Rock!": "C4" },
+      "樂團綜合評價": 2167790,
+      "tgwCardRank": null
+    }
+  },
+  "derived": {
+    "status": "下列公式用這支隊伍驗算：5 個位置 × 3 項數值的面板值、三項隊伍總值、七項拆解、總綜合力，全部與遊戲畫面完全相等（誤差 0）。只驗過這一支隊伍。",
+    "formula": [
+      "每張卡每項數值：B = 卡片詳情頁的數值 + 角色等級加成",
+      "角色等級加成（每項數值各加一次）= (角色等級 - 1) × 5 + 65；其中 65 推測是角色總等級加成（25 人等級合計 719），尚未在遊戲內找到對應畫面",
+      "快照 = floor(B × 快照該項百分比)",
+      "屬性連結 = floor(B × 25%)（本隊 5 個位置卡片與快照屬性圖示都相同，快照皆開放上限滿）",
+      "樂團道具 = floor(B × 該角色所屬樂團 5 個道具等級合計 × 0.1%)；MyGO 合計 67 → 6.7%",
+      "隊長技能 = floor(B × 隊長技能百分比)，只加在技能指定的數值上；本隊為技巧值 102% + 48% = 150%",
+      "T.G.W CARD = floor(B × 10%)",
+      "以上各項都以同一個 B 為基數、彼此相加，不互相相乘；每項、每張卡、每個數值各自無條件捨去後再加總",
+      "編組畫面每個位置的面板值 = B + 快照 + 屬性連結 + 樂團道具（不含隊長技能與 T.G.W CARD）"
+    ],
+    "corrections_to_docs": [
+      "快照的數值是百分比（例：Pfm 31% / Tec 40% / Vis 31%），不是固定數值；schema-draft 的 SnapDef.statsMax 假設要改",
+      "角色等級加成的單位是固定數值（每級 +5 加在每項數值上），不是萬分比（factor-checklist 待確認問題 3）",
+      "遊戲裡卡片同時有「特訓」（數字 1～5）和「覺醒」（星形圖示）兩個獨立項目。等級上限跟著特訓走：特訓 5 → Lv90，特訓 4 → Lv80；兩張金色星的卡分別是 Lv90 與 Lv80。所以 MasterMemberCardLevelLimit 的 awakeCount 多半對應遊戲裡的特訓，而遊戲裡的覺醒對應另一張表，請用主資料確認",
+      "隊長技能等級不一定等於特訓：爽世 特訓5 但隊長技能 Lv4/5，立希 特訓5 隊長技能 Lv5/5（兩者覺醒圖示不同）。隊長技能等級可能跟覺醒走",
+      "立希隊長技能裡的「琉金」是屬性名稱；本隊至少有兩名非琉金成員，所以拿滿 48%"
+    ],
+    "not_verified": [
+      "屬性不一致、或快照未開放上限時的屬性連結比例",
+      "T.G.W CARD 的等級與 10% 的對應",
+      "不同樂團混編時樂團道具是否各自依所屬樂團計算（推測是）",
+      "卡片詳情頁數值本身如何由滿等數值、等級、特訓、覺醒算出（這裡直接拿詳情頁數值當輸入）"
+    ]
+  }
+}

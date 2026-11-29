@@ -1,0 +1,333 @@
+{
+ "_about": "使用者用平板實際打歌的結算畫面（2026-11-28，使用者提供截圖）。隊伍都是「Mygo 綜合力」（定義見 2026-11-28-mygo-team.json，持有狀態見 account-*-raw.tsv）。開演前綜合力：迷星叫 1,444,815（遊戲畫面確認）；KOHAKU 由引擎推算 1,344,503（樂曲屬性琉金，2 張琉金卡吃屬性加成，無拿手樂曲；未在遊戲畫面確認）。 三首都是一般演出（不是激奏舞台），沒有激奏分數。",
+ "plays": [
+  {
+   "song": {
+    "id": 100001,
+    "title": "迷星叫",
+    "difficulty": "expert",
+    "level": 25
+   },
+   "team": "Mygo 綜合力",
+   "powerInGame": 1444815,
+   "result": {
+    "score": 8372166,
+    "perfect": 768,
+    "great": 0,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "maxCombo": 768,
+    "allPerfect": true
+   },
+   "rating": {
+    "綜合力": 159791,
+    "樂曲": 8372,
+    "樂團": 37460
+   }
+  },
+  {
+   "song": {
+    "id": 100055,
+    "title": "KOHAKU（コハク）",
+    "difficulty": "expert",
+    "level": 25
+   },
+   "team": "Mygo 綜合力",
+   "powerInGame": null,
+   "powerEngine": 1344503,
+   "result": {
+    "score": 7143836,
+    "perfect": 1084,
+    "great": 2,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "maxCombo": 1086,
+    "fullCombo": true
+   },
+   "rating": {
+    "綜合力": 160977,
+    "樂曲": 7143,
+    "樂團": 31671
+   }
+  },
+  {
+   "song": {
+    "id": 100107,
+    "title": "Abracadabra",
+    "difficulty": "expert",
+    "level": 25
+   },
+   "team": "Mygo 綜合力",
+   "powerInGame": null,
+   "powerEngine": 1320619,
+   "result": {
+    "score": 6593991,
+    "perfect": 960,
+    "great": 0,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "maxCombo": 960,
+    "allPerfect": true,
+    "perfectFast": 288,
+    "perfectSlow": 358
+   },
+   "rating": {
+    "綜合力": 160977,
+    "樂曲": 6593,
+    "樂團": 32962
+   },
+   "note": "FAST+SLOW=646，比 960 少 314；譜面的「有時間判定」判定數 773（其餘 190 是長押中段），所以 773−646=127 個判定沒有 FAST/SLOW——可能是 JUST（資料表 230%、±2ms），也可能是長押尾端不分快慢。"
+  },
+  {
+   "song": {
+    "id": 100044,
+    "title": "KINGS",
+    "difficulty": "expert",
+    "level": 24
+   },
+   "team": "母雞卡 綜合力",
+   "powerEngine": 1268207,
+   "result": {
+    "score": 6187868,
+    "perfect": 849,
+    "great": 0,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "maxCombo": 849,
+    "allPerfect": true,
+    "perfectFast": 334,
+    "perfectSlow": 213
+   },
+   "rating": {
+    "綜合力": 161056,
+    "樂曲": 6187,
+    "樂團": 33041
+   },
+   "note": "有時間判定 650，FAST+SLOW 547 → 103 個（15.8%）沒有 FAST/SLOW；Abracadabra 是 127/773（16.4%），比例接近。譜面第一個技能時間點是 0 ms，可疑。"
+  },
+  {
+   "song": {
+    "id": 100001,
+    "title": "迷星叫",
+    "difficulty": "expert",
+    "level": 25
+   },
+   "team": "Mygo 綜合力",
+   "powerInGame": 1444815,
+   "result": {
+    "score": 8307420,
+    "perfect": 768,
+    "great": 0,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "maxCombo": 768,
+    "allPerfect": true,
+    "perfectFast": 183,
+    "perfectSlow": 253
+   },
+   "note": "同隊同歌第二次 AP，比第一次（8,372,166）少 64,746。原本以為是隱藏的 JUST 判定，但官方說明（MasterText Help_SubCategory_Description_120005/120006）寫 JUST 只在激奏演出的 JUST 激奏區間才有 → 一般演出沒有 JUST。較可能的原因：演出技能的發動順序不固定（官方：每位團員必定發動一次，沒說順序）；照現行模型把 5 個技能換順序，迷星叫的分數差距可到 13～19 萬。有時間判定 532，沒有 FAST/SLOW 的 96 個。"
+  },
+  {
+   "song": {
+    "id": 100002,
+    "title": "壹雫空",
+    "difficulty": "expert",
+    "level": 27
+   },
+   "team": "Mygo 綜合力",
+   "result": {
+    "score": 8522942,
+    "perfect": 578,
+    "great": 4,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "maxCombo": 809,
+    "fullCombo": true,
+    "perfectFast": 275,
+    "perfectSlow": 303,
+    "greatFast": 3,
+    "greatSlow": 1
+   },
+   "rating": {
+    "綜合力": 161639,
+    "樂曲": 8522,
+    "樂團": 38043
+   }
+  },
+  {
+   "song": {
+    "id": 100001,
+    "title": "迷星叫",
+    "difficulty": "expert",
+    "level": 25
+   },
+   "team": "自動編隊推薦隊（迷星叫）",
+   "teamSlots": [
+    {
+     "character": "長崎爽世",
+     "title": "編織於晚霞的軌跡",
+     "snap": "夜海、營火與青春"
+    },
+    {
+     "character": "千早愛音",
+     "title": "RESTART MELODY♪",
+     "snap": "夢想交疊，夢限大！"
+    },
+    {
+     "character": "椎名立希",
+     "title": "今晚，為魔法所囚",
+     "snap": "在迷失中，一生相隨",
+     "leader": true
+    },
+    {
+     "character": "高松燈",
+     "title": "朝著流星吶喊",
+     "snap": "為了珍愛之人，守護珍愛之所"
+    },
+    {
+     "character": "三角初華",
+     "title": "永無止境的渴望",
+     "snap": "及時行樂的饗宴"
+    }
+   ],
+   "teamConfirmed": false,
+   "powerEngine": 1425612,
+   "result": {
+    "score": 9316021,
+    "perfect": 765,
+    "great": 3,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "maxCombo": 768,
+    "fullCombo": true,
+    "perfectFast": 192,
+    "perfectSlow": 265,
+    "greatFast": 1,
+    "greatSlow": 2
+   },
+   "rating": {
+    "綜合力": 162583,
+    "樂曲": 9316,
+    "樂團": 38987
+   },
+   "source": "validation/2026-11-28-normal/mayoiuta-expert-recommended-1.json（原圖同名 .webp；Fable 抄錄，Opus 對過圖）",
+   "note": "PERFECT 765 是由 FULL COMBO 768 − GREAT 3 推得（畫面是 FAST/SLOW 分欄）。實際編成沒有樂團確認畫面，照網頁工具推薦隊記錄。初次比對時三角初華［永無止境的渴望］的演出技能 Lv 未抄到、引擎預設 Lv.5，預估範圍 9,475,499～9,740,559，實際低於下限；使用者口述該卡演出技能 Lv3 後落在範圍內（mvp-assumptions C8）。這是第一筆含 LIFE≥900 型技能（初華）的一般演出資料。"
+  },
+  {
+   "song": {
+    "id": 100001,
+    "title": "迷星叫",
+    "difficulty": "expert",
+    "level": 25
+   },
+   "team": "自動編隊推薦隊 v2（迷星叫，初華 Lv3 補正後）",
+   "teamSlots": [
+    {
+     "character": "長崎爽世",
+     "title": "編織於晚霞的軌跡",
+     "snap": "夜海、營火與青春"
+    },
+    {
+     "character": "千早愛音",
+     "title": "RESTART MELODY♪",
+     "snap": "夢想交疊，夢限大！"
+    },
+    {
+     "character": "椎名立希",
+     "title": "今晚，為魔法所囚",
+     "snap": "在迷失中，一生相隨",
+     "leader": true
+    },
+    {
+     "character": "要樂奈",
+     "title": "雨後天晴，指動琴鳴",
+     "snap": "及時行樂的饗宴"
+    },
+    {
+     "character": "四宮寧月",
+     "title": "邂逅之旅",
+     "snap": "為了珍愛之人，守護珍愛之所"
+    }
+   ],
+   "teamConfirmed": false,
+   "powerEngine": 1412491,
+   "result": {
+    "score": 9530113,
+    "perfect": 768,
+    "great": 0,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "maxCombo": 768,
+    "allPerfect": true,
+    "perfectFast": 189,
+    "perfectSlow": 256
+   },
+   "source": "使用者口述（無截圖、無樂團確認畫面），Fable 記錄於 validation/2026-11-28-normal/mayoiuta-expert-recommended-2.json",
+   "note": "GREAT 以下為 0、maxCombo 768 是由「PERFECT 768」推得。實際編成照網頁工具推薦隊記錄，未確認。"
+  },
+  {
+   "song": {
+    "id": 100027,
+    "title": "KiLLKiSS",
+    "difficulty": "expert",
+    "level": 28
+   },
+   "team": "自動編隊推薦隊（KiLLKiSS）",
+   "teamSlots": [
+    {
+     "character": "豐川祥子",
+     "title": "君臨樂園的女神",
+     "snap": "及時行樂的饗宴"
+    },
+    {
+     "character": "三角初華",
+     "title": "永無止境的渴望",
+     "snap": "鬼魅之瞳"
+    },
+    {
+     "character": "八幡海鈴",
+     "title": "背負在身的心願",
+     "snap": "夢想交疊，夢限大！",
+     "leader": true
+    },
+    {
+     "character": "若葉睦",
+     "title": "指尖回應的旋律",
+     "snap": "為了珍愛之人，守護珍愛之所"
+    },
+    {
+     "character": "椎名立希",
+     "title": "今晚，為魔法所囚",
+     "snap": "在迷失中，一生相隨"
+    }
+   ],
+   "teamConfirmed": false,
+   "accountAtPlay": "三角初華［永無止境的渴望］演出技能 Lv4（打這場前剛從 Lv3 升級）",
+   "powerInGame": 1354053,
+   "powerEngine": 1354053,
+   "result": {
+    "score": 8590165,
+    "perfect": 749,
+    "great": 0,
+    "good": 0,
+    "bad": 0,
+    "miss": 0,
+    "maxCombo": 749,
+    "allPerfect": true
+   },
+   "source": "使用者口述（無截圖）：綜合力 1,354,053（樂團確認畫面）、分數 8,590,165、「我是打AP」；判定數字未給；AP → PERFECT 749（＝譜面判定數）由此推得。Fable 記錄於 validation/2026-11-28-normal/killkiss-expert-recommended-1.json",
+   "note": "綜合力原本差 2,174：快照［鬼魅之瞳］抄錄時是 Lv52，之後使用者升到 Lv60（使用者口述確認，2026-11-28）。改成 Lv60 後引擎綜合力 1,354,053，與遊戲完全相等（mvp-assumptions B14，已結案）。AP 預估平均 8,770,679、範圍 8,578,577～8,985,697，實際 −2.06%（範圍內，距下限 11,588）。Lv28 是目前最高等級的一筆。",
+   "ownTest": true,
+   "ownTestReason": "打這場時三角初華［永無止境的渴望］是演出技能 Lv4（第 7 筆時是 Lv3）→ 用專門的測試，以現在的帳號狀態驗證",
+   "powerEngineBeforeFix": 1351879
+  }
+ ]
+}

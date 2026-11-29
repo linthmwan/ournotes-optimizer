@@ -1,0 +1,139 @@
+{
+  "_about": "2026-11-28 從 MuMu 模擬器遊戲畫面人工抄錄的第二、三支隊伍（同一帳號，角色等級與樂團道具等級見 2026-11-28-mygo-team.json 的 observed.account）。stats 順序一律是 [pfm, tec, vis]。snapPct 是快照詳情頁顯示的百分比。slotPanel 是編組畫面該位置的面板值。",
+  "verification": "用 2026-11-28-mygo-team.json 的 derived.formula 驗算，兩支隊伍的三項總值、七項拆解、總綜合力、每個位置面板值全部與畫面完全相等。唯一要補的規則：快照未開放上限滿時屬性連結是 20%（見 Ave Mujica 第 2 位）。",
+  "teams": [
+    {
+      "teamName": "母雞卡 綜合力",
+      "band": "Ave Mujica",
+      "bandItemLevelSum": 77,
+      "leaderSlot": 3,
+      "leaderEffectApplied": "技巧值：Ave Mujica 團員 +132%；持有演出技能【SIMPLE】的團員（第 3、5 位）再 +18%",
+      "observed": {
+        "total": 1140451,
+        "totalByStat": [286057, 568576, 285818],
+        "breakdown": { "團員": 526001, "隊長技能": 256480, "快照": 134757, "樂團道具": 40742, "角色等級": 3225, "屬性連結": 126328, "T.G.W CARD加成": 52918 },
+        "slotShare": ["21.65%", "21.85%", "25.14%", "19.07%", "12.26%"]
+      },
+      "slots": [
+        {
+          "slot": 1, "characterRank": 31,
+          "card": { "character": "豐川祥子（Oblivionis）", "title": "君臨樂園的女神", "rarity": "SSR", "type": "綠", "level": 90, "levelCap": 90, "特訓": 5, "覺醒圖示": "金色星", "power": 116299, "stats": [34021, 45478, 36800],
+            "leaderSkill": "Lv3/5 Ave Mujica團員的技巧值92%UP，且持有演出技能【判定】團員的技巧值18%UP",
+            "liveSkill": "Lv3/5 【判定】5秒內，PERFECT以上的分數110%UP",
+            "gekisouSkill": "Lv4/5 在JUST激奏中，每獲得3個JUST，JUST獲得量1UP（最多5次）" },
+          "snap": { "title": "最愛的企鵝們", "name": "高松燈", "rarity": "SR", "type": "綠", "level": 80, "levelCap": 80, "開放上限": "滿", "snapPct": [15, 15, 21], "skillLv": "5/5、5/5" },
+          "slotPanel": [50566, 67487, 56891], "linkPct": 25
+        },
+        {
+          "slot": 2, "characterRank": 31,
+          "card": { "character": "若葉睦（Mortis）", "title": "指尖回應的旋律", "rarity": "SSR", "type": "琉金", "level": 90, "levelCap": 90, "特訓": 5, "覺醒圖示": "金色星", "power": 118827, "stats": [40357, 39395, 39075],
+            "leaderSkill": "Lv4/5 Ave Mujica團員的所有能力值37%UP",
+            "liveSkill": "Lv4/5 【LIFE】5秒內，分數90%UP；若發動時LIFE在700以上，分數110%UP",
+            "gekisouSkill": "Lv4/5 在激奏COMBO持續期間，激奏COMBO獲得量2UP" },
+          "snap": { "title": "氧氣必備！弱不禁風的奇旅", "name": "蓬咲&千櫻梨&寧月", "rarity": "SSR", "type": "琉金", "level": 60, "levelCap": 80, "開放上限": "未滿（圖示與其他快照不同，少一階）", "snapPct": [24.8, 32.8, 24], "skillLv": "4/5、4/5" },
+          "slotPanel": [61871, 63573, 59602], "linkPct": 20
+        },
+        {
+          "slot": 3, "characterRank": 31,
+          "card": { "character": "八幡海鈴（Timoris）", "title": "背負在身的心願", "rarity": "SSR", "type": "紫", "level": 90, "levelCap": 90, "特訓": 5, "覺醒圖示": "紫色星", "power": 121356, "stats": [36920, 46874, 37562],
+            "leaderSkill": "Lv5/5 Ave Mujica團員的技巧值132%UP，且持有演出技能【SIMPLE】團員的技巧值18%UP",
+            "liveSkill": "Lv4/5 【SIMPLE】5秒內，分數100%UP",
+            "gekisouSkill": "Lv5/5 在LUCK激奏中，抽選量條累積量300%UP" },
+          "snap": { "title": "夢想交疊，夢限大！", "name": "夢限大MewType", "rarity": "SSR", "type": "紫", "level": 90, "levelCap": 90, "開放上限": "滿", "snapPct": [30, 40, 32], "skillLv": "5/5、5/5" },
+          "slotPanel": [60417, 81321, 62217], "linkPct": 25
+        },
+        {
+          "slot": 4, "characterRank": 34,
+          "card": { "character": "三角初華（Doloris）", "title": "讓思念迴響於剎那間", "rarity": "SSR", "type": "桃紅", "level": 80, "levelCap": 80, "特訓": 4, "覺醒圖示": "金色星", "power": 107024, "stats": [41391, 34000, 31633],
+            "leaderSkill": "Lv3/5 Ave Mujica團員的表演值99%UP",
+            "liveSkill": "Lv2/5 【判定】5秒內，PERFECT以上的分數100%UP",
+            "gekisouSkill": "Lv2/5 在JUST激奏中，每獲得5個JUST，JUST獲得量1UP（最多5次）" },
+          "snap": { "title": "由千櫻梨來誇讚你！！", "name": "梅里千櫻梨", "rarity": "SR", "type": "桃紅", "level": 80, "levelCap": 80, "開放上限": "滿", "snapPct": [21, 15, 15], "skillLv": "5/5、5/5" },
+          "slotPanel": [63970, 50556, 47060], "linkPct": 25
+        },
+        {
+          "slot": 5, "characterRank": 28,
+          "card": { "character": "祐天寺若麥（Amoris）", "title": "不屈的轟鳴節奏", "rarity": "SR", "type": "桃紅", "level": 80, "levelCap": 80, "特訓": 5, "覺醒圖示": "紫色星", "power": 62495, "stats": [19305, 18510, 24680],
+            "leaderSkill": "Lv5/5 Ave Mujica團員的形象值102%UP",
+            "liveSkill": "Lv2/5 【SIMPLE】5秒內，分數50%UP",
+            "gekisouSkill": "Lv5/5 在JUST激奏中，JUST獲得量2UP" },
+          "snap": { "title": "夜海、營火與青春", "name": "野乃花&都子&由乃", "rarity": "SSR", "type": "桃紅", "level": 90, "levelCap": 90, "開放上限": "滿", "snapPct": [31, 31, 40], "skillLv": "5/5、5/5" },
+          "slotPanel": [31928, 30627, 42967], "linkPct": 25
+        }
+      ]
+    },
+    {
+      "teamName": "夢限大 綜合力",
+      "band": "夢限大MewType",
+      "bandItemLevelSum": 68,
+      "leaderSlot": 3,
+      "leaderEffectApplied": "技巧值：夢限大MewType 團員 +102%",
+      "observed": {
+        "total": 731121,
+        "totalByStat": [212672, 330676, 187773],
+        "breakdown": { "團員": 353337, "隊長技能": 123773, "快照": 101743, "樂團道具": 24239, "角色等級": 3240, "屬性連結": 89139, "T.G.W CARD加成": 35650 },
+        "slotShare": ["16.58%", "32.41%", "17.12%", "15.14%", "18.73%"]
+      },
+      "slots": [
+        {
+          "slot": 1, "characterRank": 29,
+          "card": { "character": "仲町阿拉蕾", "title": "想要傳遞這份喜歡的心情！", "rarity": "SR", "type": "綠", "level": 70, "levelCap": 70, "特訓": 4, "覺醒圖示": "紫色星", "power": 57287, "stats": [19448, 18845, 18994],
+            "leaderSkill": "Lv5/5 夢限大MewType團員的所有能力值34%UP",
+            "liveSkill": "Lv3/5 【LIFE】5秒內，分數50%UP；若發動時LIFE在700以上，分數70%UP",
+            "gekisouSkill": "Lv2/5 自第1次獲得JUST判定時開始，JUST獲得量1UP" },
+          "snap": { "title": "總算能說出口的「我回來了」", "name": "一家Dumb Rock!", "rarity": "SSR", "type": "綠", "level": 90, "levelCap": 90, "開放上限": "滿", "snapPct": [35, 33, 34], "skillLv": "5/5、5/5" },
+          "slotPanel": [32780, 31393, 31830], "linkPct": 25
+        },
+        {
+          "slot": 2, "characterRank": 31,
+          "card": { "character": "千石由乃", "title": "Heart·Reboot", "rarity": "SSR", "type": "紺碧", "level": 90, "levelCap": 90, "特訓": 5, "覺醒圖示": "金色星", "power": 113771, "stats": [43622, 34485, 35664],
+            "leaderSkill": "Lv2/5 紺碧團員的表演值52%UP，且夢限大MewType團員的表演值48%UP",
+            "liveSkill": "Lv4/5 【判定】5秒內，PERFECT以上的分數120%UP",
+            "gekisouSkill": "Lv4/5 在JUST激奏中，每獲得3個JUST，JUST獲得量1UP（最多5次）" },
+          "snap": { "title": "魔法物理·應援！", "name": "阿拉蕾&野乃花&律&都子", "rarity": "SSR", "type": "紺碧", "level": 90, "levelCap": 90, "開放上限": "滿", "snapPct": [39, 31, 32], "skillLv": "5/5、5/5" },
+          "slotPanel": [74872, 56491, 58768], "linkPct": 25
+        },
+        {
+          "slot": 3, "characterRank": 33,
+          "card": { "character": "峰月律", "title": "Night·Flight", "rarity": "SR", "type": "紺碧", "level": 80, "levelCap": 80, "特訓": 5, "覺醒圖示": "紫色星", "power": 62497, "stats": [19050, 24063, 19384],
+            "leaderSkill": "Lv5/5 夢限大MewType團員的技巧值102%UP",
+            "liveSkill": "Lv4/5 【判定】5秒內，PERFECT以上的分數90%UP",
+            "gekisouSkill": "Lv4/5 在JUST激奏中，每獲得3個JUST，JUST獲得量1UP（最多4次）" },
+          "snap": { "title": "圓滾滾的休息時刻", "name": "都子&律", "rarity": "SR", "type": "紺碧", "level": 80, "levelCap": 80, "開放上限": "滿", "snapPct": [16, 20, 15], "skillLv": "5/5、5/5" },
+          "slotPanel": [28487, 36868, 28785], "linkPct": 25
+        },
+        {
+          "slot": 4, "characterRank": 30,
+          "card": { "character": "藤都子", "title": "描繪音色，微微一笑", "rarity": "SR", "type": "紺碧", "level": 70, "levelCap": 70, "特訓": 4, "覺醒圖示": "紫色星", "power": 57287, "stats": [22235, 18066, 16986],
+            "leaderSkill": "Lv5/5 夢限大MewType團員的表演值102%UP",
+            "liveSkill": "Lv4/5 【判定】5秒內，PERFECT以上的分數90%UP",
+            "gekisouSkill": "Lv4/5 LUCKY RUSH中選時，獲得LUCK pt+30pt" },
+          "snap": { "title": "真是的～～～～～～～～～～！！", "name": "宮永野乃花", "rarity": "SR", "type": "紺碧", "level": 80, "levelCap": 80, "開放上限": "滿", "snapPct": [20, 16, 15], "skillLv": "5/5、5/5" },
+          "slotPanel": [34071, 27011, 25243], "linkPct": 25
+        },
+        {
+          "slot": 5, "characterRank": 33,
+          "card": { "character": "宮永野乃花", "title": "一起歡笑吧～！", "rarity": "SR", "type": "紫", "level": 80, "levelCap": 80, "特訓": 5, "覺醒圖示": "紫色星", "power": 62495, "stats": [18369, 24809, 19317],
+            "leaderSkill": "Lv5/5 夢限大MewType團員的技巧值102%UP",
+            "liveSkill": "Lv4/5 【SIMPLE】5秒內，分數70%UP",
+            "gekisouSkill": "Lv5/5 在LUCK激奏中，抽選量條累積量200%UP" },
+          "snap": { "title": "夢想交疊，夢限大！", "name": "夢限大MewType", "rarity": "SSR", "type": "紫", "level": 90, "levelCap": 90, "開放上限": "滿", "snapPct": [30, 40, 32], "skillLv": "5/5、5/5" },
+          "slotPanel": [30084, 43007, 32008], "linkPct": 25
+        }
+      ]
+    }
+  ],
+  "newFindings": [
+    "屬性連結比例跟快照的開放上限階段走：開放上限滿 = 25%，少一階（Lv 上限 80 的 SSR 快照）= 20%。對應 MasterSupportCardRank._cardTypeLinkBonusRate，請用主資料確認各階的值",
+    "快照百分比可以有小數（24.8% / 32.8% / 24%，出現在 Lv60 未滿等的 SSR 快照），計算時用千分比取整才會對上",
+    "帶條件的隊長技能（持有演出技能【SIMPLE】的團員再 +18%）是逐張卡判斷後加在該卡的百分比上",
+    "等級上限：SSR 特訓4 = 80、特訓5 = 90；SR 特訓4 = 70、特訓5 = 80",
+    "同一張快照可以同時編在不同隊伍（夢想交疊，夢限大！出現在兩隊）",
+    "同稀有度、同特訓、同覺醒階的卡，三項合計相同（SR 特訓5 紫星 = 62495～62497；SR 特訓4 紫星 = 57287；SSR 特訓5 金星 = 118827 左右、紫星 = 121354～121356），可用來反推基礎數值公式"
+  ],
+  "stillNotVerified": [
+    "卡片與快照屬性不一致時的屬性連結（三支隊伍全部屬性一致）",
+    "混編不同樂團的隊伍",
+    "第四支隊伍「Milsage綜合力」只看到總值 574145，沒有抄細項"
+  ]
+}

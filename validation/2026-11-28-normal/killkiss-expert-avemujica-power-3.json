@@ -1,0 +1,36 @@
+{
+ "_about": "使用者 2026-11-28 第三次打一般模式〈KiLLKiSS〉EXPERT × 「母雞卡 綜合力」（推定，隊伍尚未由使用者核對），這次 FULL COMBO。沒有截圖，數字為使用者在對話中口述，Fable 記錄。",
+ "source": "使用者口述（無截圖）：「這次是 6573794 FC Perfect 742 great 7」。（前一則提到另一場「FC combo 749 great 2」但沒記到分數，該場不列入。）",
+ "song": { "id": 100027, "title": "KiLLKiSS", "difficulty": "expert" },
+ "result": {
+  "score": 6573794,
+  "judgements": { "perfect": 742, "great": 7, "good": 0, "bad": 0, "miss": 0 },
+  "fullCombo": true,
+  "maxCombo": 749
+ },
+ "team": {
+  "name": "母雞卡 綜合力",
+  "slots": [
+   { "cardId": 60, "snapId": 26 },
+   { "cardId": 57, "snapId": 72 },
+   { "cardId": 58, "snapId": 55, "leader": true },
+   { "cardId": 56, "snapId": 49 },
+   { "cardId": 34, "snapId": 56 }
+  ],
+  "confirmed": true,
+  "powerInGame": 1261853,
+  "confirmedNote": "使用者確認（口述，2026-11-28，經 Fable 轉達）：隊伍與記錄一致，樂團確認畫面綜合力 1,261,853＝引擎。",
+  "note": "Fable 已把這隊的五格列給使用者核對，尚未得到回覆。"
+ },
+ "prediction": {
+  "source": "Fable 直接呼叫引擎 evaluateTeam（帳號現況、perfectRate 742/749、orderRange）",
+  "power": 1261853,
+  "mean": 6675593,
+  "min": 6632684,
+  "max": 6740321
+ },
+ "comparison": {
+  "verdict": "實際 6,573,794 比平均低 1.52%，比 120 種順序的下限低 0.89%（低於全部 120 種）。這場沒有斷連擊，所以落差不能歸給 MISS。",
+  "pattern": "〈KiLLKiSS〉EXPERT 目前三個無斷連擊的點都偏低：推薦隊 AP −2.06%（範圍內貼下限）、本場 −1.52%（範圍外）。同隊含 MISS 的兩場（6,406,406 與 6,563,552）也要以此為基準重看。可能原因未定：這首歌／高等級的係數或譜面資料、隊伍與抄錄不一致、GREAT 的影響被低估。"
+ }
+}

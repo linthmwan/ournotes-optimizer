@@ -1,0 +1,68 @@
+{
+ "_about": "使用者 2026-11-28 實打一般模式〈迷星叫〉EXPERT 的結算畫面（同資料夾 mayoiuta-expert-recommended-1.webp），Fable 抄錄。目的：驗證網頁工具「自動找最佳隊伍」推薦的隊伍。",
+ "song": {
+  "title": "迷星叫",
+  "difficulty": "expert",
+  "level": 25
+ },
+ "result": {
+  "score": 9316021,
+  "newRecord": true,
+  "highScore": 9316021,
+  "grade": "SS",
+  "fullCombo": true,
+  "combo": 768,
+  "judgementsAsShown": {
+   "note": "這個畫面是 FAST / SLOW 分欄，數字只算有偏早或偏晚的判定，不是各判定的總數。PERFECT 總數要按右邊的切換鈕才看得到，本圖沒有。",
+   "perfect": {
+    "fast": 192,
+    "slow": 265
+   },
+   "great": {
+    "fast": 1,
+    "slow": 2
+   },
+   "good": {
+    "fast": 0,
+    "slow": 0
+   },
+   "bad": {
+    "fast": 0,
+    "slow": 0
+   },
+   "miss": {
+    "fast": 0,
+    "slow": 0
+   }
+  },
+  "inferred": "FULL COMBO 768、GREAT 共 3（1+2）→ PERFECT 應為 765（推測，未在畫面上直接看到）",
+  "highScoreRating": {
+   "song": 9316,
+   "songDelta": 944,
+   "band": 38987,
+   "bandDelta": 944,
+   "total": 162583,
+   "totalDelta": 944
+  }
+ },
+ "team": {
+  "intended": "網頁工具對〈迷星叫〉EXPERT 的推薦隊：1 長崎爽世［編織於晚霞的軌跡］+ 野乃花&都子&由乃［夜海、營火與青春］；2 千早愛音［RESTART MELODY♪］+ 夢限大MewType［夢想交疊，夢限大！］；3（隊長）椎名立希［今晚，為魔法所囚］+ MyGO!!!!!［在迷失中，一生相隨］；4 高松燈［朝著流星吶喊］+ 須賀蕾葉［為了珍愛之人，守護珍愛之所］；5 三角初華［永無止境的渴望］+ Ave Mujica［及時行樂的饗宴］",
+  "confirmed": false,
+  "note": "沒有「樂團確認」畫面，實際編的隊（尤其快照）是否與推薦完全一致未確認。結算背景是三角初華的卡面。"
+ },
+ "prediction": {
+  "source": "網頁工具（全 PERFECT 假設）",
+  "mean": 9627803,
+  "min": 9485598,
+  "max": 9752323,
+  "teamPower": 1425612
+ },
+ "comparison": {
+  "actualMinusMean": -311782,
+  "actualVsMeanPct": -3.24,
+  "actualMinusMin": -169577,
+  "actualVsMinPct": -1.79,
+  "verdict": "實際分數低於預估範圍下限。3 個 GREAT 不足以解釋 1.8% 的落差。原因待查。"
+ },
+ "followUp": "2026-11-28 Opus：初華［永無止境的渴望］演出技能 Lv 原本沒抄到、引擎預設 Lv.5，上面的 prediction 是用 Lv.5 算的。使用者口述 Lv3 後，預估（765P/3G）平均 9,326,823、範圍 9,183,698～9,441,159，實際落在範圍內（差 −0.12%）。已併入 validation/2026-11-28-scores.json 第 7 筆；見 mvp-assumptions C8。"
+}
