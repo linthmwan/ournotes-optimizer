@@ -1,6 +1,6 @@
 # 下一步：待辦與建議優先序
 
-更新：2026-11-29。下次開工先看這份，再看 [mvp-assumptions.md](mvp-assumptions.md)（假設與驗證狀態）、[decisions.md](decisions.md)（D1～D14）。
+更新：2026-11-30。**下一個主要工作是活動編隊（第 8 項，活動到 12/8 截止）：計算公式已用 5 場實打驗證、轉檔與引擎完成，下一輪做最佳化目標與介面，細節在 [event.md](event.md)。** 下次開工先看這份，再看 [mvp-assumptions.md](mvp-assumptions.md)（假設與驗證狀態）、[decisions.md](decisions.md)（D1～D14）。
 
 ## 現況（2026-11-28 收工）
 
@@ -66,8 +66,31 @@
 - D18 後實驗模型的區間內比值：〈顏〉0.925、〈Crucifix X〉0.943、〈Ave Mujica〉1.058。
 - 需要：補抄 22 張卡的激奏技能 Lv；另一支隊伍打一場 COMBO 激奏；區間不是第 1 名的場次；或一場激奏錄影（逐顆看區間的起訖與加成）。
 
-### 8. 活動 pt 加成（等遊戲有活動）
-- 鎖卡／鎖快照已備好；需要活動開始後的加成規則與實測。
+### 8. 活動編隊（2026-11-30 起最優先，活動到 12/8）
+- **已做（2026-11-30，Opus 實作 session）：**
+  - 5 場活動期間實打抄成 `validation/2026-11-30-event.json`；新卡 3 張、新快照 3 張、升級 2 張抄成 `validation/2026-11-30-account-*-raw.tsv`（只列變動，`tools/account-state.mjs` 依日期合併，舊觀察值不動；舊測試用 `asOf: '2026-11-28'`）。
+  - 轉檔：`game.events`（7 個活動的期間、基礎 pt／道具／挑戰演出值、加成條件）、`game.eventCommon`（加速倍率 10 列、挑戰演出倍率、每場挑戰點數、評價字母）、`songs[].scoreRanks`（每首歌的評價門檻）。
+  - 引擎 `src/engine/event.js`：`eventAt`、`teamEventBonus`（每欄 pt／道具加成）、`scoreRankOf`、`liveEventReward`（pt／道具／挑戰 pt）。不動既有的分數／綜合力。
+  - `tests/event.test.mjs`：每欄加成 %、總和、5 場的 pt／道具／挑戰 pt **全部＝遊戲**。
+  - **發現：pt 加成只來自團員卡（type 0）、道具加成只來自快照（type 1）**，所以兩者不同（287% vs 335%）。詳見 [event.md](event.md)。
+- **綜合力差約 22,500 → ✅ 已解（2026-11-30 晚）：** 第六段影片的「綜合力詳情」顯示 T.G.W RANK 16（使用者也口述）、millsage 角色等級和 143、樂團道具和 63；寫在 `validation/2026-11-30-account-levels.json`。五場活動隊綜合力全部＝遊戲。樂團道具只有總和有依據、角色等級畫面待核對。
+- **2026-12-01 帳號影片 ✅：** 樂團道具 25 個、團員 54 張抄成 `validation/2026-12-01-account-*`（新卡 2 張、要樂奈［雨後天晴］Lv90、覺醒升級 10 張等）；rec（16:54）MyGO 隊認出來，綜合力差 −101（推測角色等級，沒有畫面，不硬湊）。
+- **需要使用者：** (1) 角色等級畫面（25 位；millsage 5 人目前是反推值，MyGO 隊的 −101 也可能是它）；(2) 之後打挑戰演出時錄一場（驗證挑戰演出吃不吃加成、能力值加成怎麼算、門檻用哪欄）。
+- **第二輪（2026-11-30，Opus 實作 session）：活動編隊與介面 ✅**
+  - 引擎 `src/engine/event-optimize.js`：`optimizeEventTeam`（目標＝120 種順序平均的 基礎值(評價)×(1＋加成)；pt／獎章／兩者各半），分枝定界、在模型內可證明最佳（`proven`），超過節點預算就回報上界；`evaluateEventTeam`、`teamOrderScores`（一隊的 120 種順序分數只要 5 次引擎計算）。
+  - 全曲目：`src/engine/event-table.js`＋`tools/build-event-table.mjs` → `web/presets/event-table.json`（pt 與獎章兩個目標；約 20 分鐘；12-01 帳號：pt 100 首全部證明最佳、21 首並列 246.0；獎章 65 首證明最佳，最高的是強卡＋3～4 張加成快照衝 SS，例〈青春コンプレックス〉476.8）。兩者各半每首 10～40 秒，總表不存，介面當場算。
+  - 介面：右上「活動模式」（`web/ui-event.js`、`web/event-model.js`、`web/event-worker.js`）：本期活動與期間（結束後說明用最近一期試算）、每欄 pt／獎章標籤與總和、評價分布、每場 pt／獎章／挑戰 pt（加速 0～10）、活動編隊（背景執行緒）與比較、全曲目排行。1280／375 寬實測。
+  - 測試 `tests/event-optimize.test.mjs`：120 種順序分數＝estimateScore、使用者活動隊＝play-1 的 4837／6525、〈起死開戦〉三個目標的回歸值、小問題與暴力窮舉相等、鎖定、介面資料邏輯。
+  - 結果（〈起死開戦〉，不含加速；帳號資料更正後）：pt 推薦隊 246.0 vs 使用者活動隊 193.5（+27%）；獎章 391.5 vs 261.0（+50%）；兩者各半 0.944 vs 0.727。使用者的活動隊加成拉滿但只到 A，推薦隊用 2 張強卡（pt）或全換強卡、保留加成快照（獎章）穩定拿到 S。
+- **還沒做／不確定：**
+  - 帳號資料再變（升級、樂團道具畫面到了）時要重跑 `node tools/build-preset.mjs`、`build-song-table.mjs`、`build-event-table.mjs`。
+  - 獎章目標 35 首沒證明（強隊的歌，SS＋部分加成快照的組合收斂慢；總表是找到的最好值，再加預算可能更高）；兩者各半在強隊的歌（例：〈迷星叫〉）可能超過介面的預算。可以改進的方向：快照指派的上界更緊（目前「Q 的上界」和「綜合力／加成」的取捨只部分耦合）。
+  - 挑戰演出（加成、門檻、`_eventBonusType 2`）沒驗證、沒算進效率；每分鐘效率（不加速時看歌曲長度）沒做。
+  - 實打驗證推薦隊：推薦隊與目前的隊各打幾場比較每場 pt（最直接）。
+
+### 交接備註（2026-11-30）
+- **GitHub：** https://github.com/linthmwan/ournotes-optimizer 是公開倉庫，只放 `public` 分支（`main` 去掉 `data/raw` 的 master／chartdb 與所有影片畫面資料夾後的快照）。不要 push `main`；更新 GitHub 前要先得到使用者同意。
+- **分工：** Fable session 負責指揮、驗收、commit、向使用者（繁體中文）回報；實作交給另一個 Opus session，它不 commit／push。2026-11-30 使用者決定：活動功能由新的 Fable **另開一個新的 Opus session** 來做（舊的「Ournotes_隊伍優化_implement」對話已經很長；先留著不封存，需要問舊實作細節時可以問它）。給新 Opus 的開工說明要請它先讀 README、本文件、event.md、decisions.md、mvp-assumptions.md。
 
 ### 4b. 譜面判定數與遊戲一致 → ✅ 完成（2026-11-29，D19）
 - 照 cassiopeia-plugin-our-notes 新版的描述重寫 COMBO 判定的產生規則（`tools/combo-ticks.mjs`），400／400 張＝master；轉檔改用它，不需要錄影。細節見 docs/combo-ticks.md。

@@ -1,0 +1,148 @@
+// 活動最佳化（src/engine/event-optimize.js）與活動模式的資料邏輯（web/event-model.js）。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as E from '../src/engine/index.js';
+import * as EM from '../web/event-model.js';
+import { findCard, findSnap } from '../tools/validation-lib.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const game = JSON.parse(fs.readFileSync(path.join(ROOT, 'web/data/game.json'), 'utf8'));
+const idx = E.createIndex(game);
+const state = JSON.parse(fs.readFileSync(path.join(ROOT, 'web/presets/my-account.json'), 'utf8')).state;
+const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'validation/2026-11-30-event.json'), 'utf8'));
+const event = E.eventById(idx, 7);
+const chartOf = (id) => E.prepareChart(idx, JSON.parse(fs.readFileSync(path.join(ROOT, `web/data/charts/${id}/expert.json`), 'utf8')));
+const t = v.teams['活動隊（play-1～3）'];
+const userTeam = { leaderSlot: t.leaderSlot - 1, slots: t.slots.map((s) => ({ cardId: findCard(game, s.card.character, s.card.title).id, snapId: findSnap(game, s.snap.title).id })) };
+const KISHI = 100069; // 起死開戦
+const song = idx.songs.get(KISHI);
+const pc = chartOf(KISHI);
+
+test('120 種順序的分數（5 次引擎計算組出）＝ estimateScore(orderRange) 逐一相等', () => {
+  const power = E.computeTeamPower(idx, state, userTeam, song);
+  const os = E.teamOrderScores(idx, state, userTeam, pc, power, {});
+  const ref = E.estimateScore(idx, state, userTeam, pc, power, { orderRange: true });
+  assert.deepEqual(os.sorted, ref.range.scores);
+  assert.equal(os.average, ref.total);
+});
+
+test('使用者的活動隊在〈起死開戦〉：引擎評價 A（120/120），每場 pt／獎章＝play-1 的 4837／6525（加速 5）', () => {
+  const ev = E.evaluateEventTeam(idx, state, userTeam, song, pc, event, { boost: 5 });
+  assert.deepEqual(ev.rankProbs.map((r) => [r.name, r.p]), [['A', 1]]);
+  assert.equal(ev.bonus.point, 28700);
+  assert.equal(ev.bonus.item, 33500);
+  assert.equal(ev.expected.point, 4837);
+  assert.equal(ev.expected.item, 6525);
+  assert.equal(ev.expected.challengePoint, 150);
+  assert.equal(ev.value.point, 50 * 3.87);
+});
+
+// 回歸：數字是 2026-11-30 的帳號狀態（my-account.json，含 T.G.W 16 與反推的 millsage 等級）＋本期活動。帳號或模型變了要重新看。
+test('活動編隊〈起死開戦〉pt：證明最佳 246.0（S 100%），比使用者的活動隊 193.5 多 27%', () => {
+  const r = E.optimizeEventTeam(idx, state, song, pc, event, { objective: 'point', currentTeam: userTeam });
+  assert.equal(r.proven, true);
+  assert.equal(r.value.toFixed(1), '246.0');
+  assert.equal(r.compare.current.value.toFixed(1), '193.5');
+  assert.ok(r.value >= r.compare.scoreBest.value && r.value >= r.compare.bonusBest.value);
+  assert.deepEqual(r.eval.rankProbs.map((x) => [x.name, x.p]), [['S', 1]]);
+  assert.equal(r.eval.bonus.point, 22800);
+});
+
+test('活動編隊〈起死開戦〉獎章：證明最佳 391.5（S 100%＋獎章 335%），使用者的活動隊 261.0', () => {
+  const r = E.optimizeEventTeam(idx, state, song, pc, event, { objective: 'item', currentTeam: userTeam });
+  assert.equal(r.proven, true);
+  assert.equal(r.value.toFixed(1), '391.5');
+  assert.equal(r.compare.current.value.toFixed(1), '261.0');
+  assert.equal(r.eval.bonus.item, 33500);
+});
+
+test('活動編隊〈起死開戦〉兩者各半：證明最佳 0.944（使用者的活動隊 0.727）', { timeout: 120000 }, () => {
+  const r = E.optimizeEventTeam(idx, state, song, pc, event, { objective: 'mix', currentTeam: userTeam, maxNodes: 6_000_000 });
+  assert.equal(r.proven, true);
+  assert.equal(r.value.toFixed(3), '0.944');
+  assert.equal(r.compare.current.value.toFixed(3), '0.727');
+  assert.equal(r.norm.point.toFixed(1), '246.0');
+  assert.equal(r.norm.item.toFixed(1), '391.5');
+});
+
+test('分枝定界＝暴力窮舉（6 張卡 × 5 張快照的小問題，pt 與獎章兩種目標）', { timeout: 300000 }, () => {
+  const cardIds = [83, 84, 85, 42, 43, 54];
+  const snapIds = [86, 87, 88, 41, 51];
+  const perms = (a) => (a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((q) => [x, ...q])));
+  const snapPerms = perms(snapIds);
+  for (const objective of ['point', 'item']) {
+    let best = -Infinity;
+    for (let skip = 0; skip < cardIds.length; skip++) {
+      const five = cardIds.filter((_, i) => i !== skip);
+      if (new Set(five.map((id) => idx.cards.get(id).characterId)).size < 5) continue;
+      for (let lead = 0; lead < 5; lead++) {
+        const order = [five[lead], ...five.filter((_, i) => i !== lead)];
+        for (const sp of snapPerms) {
+          const slots = Array(5);
+          slots[2] = { cardId: order[0], snapId: sp[0] };
+          [0, 1, 3, 4].forEach((s, j) => (slots[s] = { cardId: order[j + 1], snapId: sp[j + 1] }));
+          const ev = E.evaluateEventTeam(idx, state, { leaderSlot: 2, slots }, song, pc, event, {});
+          best = Math.max(best, objective === 'point' ? ev.value.point : ev.value.item);
+        }
+      }
+    }
+    const r = E.optimizeEventTeam(idx, state, song, pc, event, { objective, cardIds, snapIds });
+    assert.equal(r.proven, true, objective);
+    assert.ok(Math.abs(r.value - best) < 1e-9, `${objective}：搜尋 ${r.value} vs 窮舉 ${best}`);
+  }
+});
+
+test('鎖定：鎖住使用者活動隊的 5 張卡，推薦隊一定包含它們', () => {
+  const locks = userTeam.slots.map((s) => ({ cardId: s.cardId }));
+  const r = E.optimizeEventTeam(idx, state, song, pc, event, { objective: 'item', locks });
+  const ids = new Set(r.team.slots.map((s) => s.cardId));
+  for (const l of locks) assert.ok(ids.has(l.cardId));
+  assert.ok(r.value >= 261 - 1e-9); // 至少不比使用者原本的快照差
+});
+
+// ---------------- web/event-model.js ----------------
+test('活動狀態：期間內、結束後、資料之前', () => {
+  const running = EM.eventStatus(idx, E.gameTimeMs('2026/11/30 18:00:00'));
+  assert.equal(running.state, 'running');
+  assert.equal(running.event.id, 7);
+  assert.match(running.text, /11\/29 15:00 ～ 12\/8 14:59/);
+  const ended = EM.eventStatus(idx, E.gameTimeMs('2026/12/20 12:00:00'));
+  assert.equal(ended.state, 'ended');
+  assert.equal(ended.event.id, 7);
+  assert.match(ended.text, /已在 12\/8 14:59 結束/);
+  assert.equal(EM.eventStatus(idx, E.gameTimeMs('2026/01/01 00:00:00')).state, 'none');
+});
+
+test('每欄標籤＝遊戲畫面（卡 50/75/32/70/60、快照 50/50/75/90/70）', () => {
+  const L = EM.slotLabels(idx, state, userTeam, event);
+  assert.deepEqual(L.slots.map((s) => s.point), [50, 75, 32, 70, 60]);
+  assert.deepEqual(L.slots.map((s) => s.item), [50, 50, 75, 90, 70]);
+  assert.equal(L.point, 287);
+  assert.equal(L.item, 335);
+  assert.equal(L.slots[2].isLeader, true);
+});
+
+test('加速數改變時的每場報酬：A 100% → 0 個 193／261、5 個 4837／6525、10 個 9675／13050', () => {
+  const probs = [{ rank: 5, p: 1 }];
+  const bonus = { point: 28700, item: 33500 };
+  assert.deepEqual(EM.rewardAtBoost(idx, event, probs, bonus, 0), { point: 193, item: 261, challengePoint: 6 });
+  assert.deepEqual(EM.rewardAtBoost(idx, event, probs, bonus, 5), { point: 4837, item: 6525, challengePoint: 150 });
+  assert.deepEqual(EM.rewardAtBoost(idx, event, probs, bonus, 10), { point: 9675, item: 13050, challengePoint: 300 });
+  assert.equal(EM.ranksText([{ rank: 5, name: 'A', p: 0.05 }, { rank: 6, name: 'S', p: 0.95 }]), 'S 95%・A 5%');
+});
+
+test('全曲目排行：依目標排序、乘上加速倍率', () => {
+  const table = {
+    songs: [
+      { id: 1, title: 'a', level: 20, point: { value: 200, proven: true, ranks: [[6, 1]] }, item: { value: 300, proven: true, ranks: [[6, 1]] } },
+      { id: 2, title: 'b', level: 21, point: { value: 240, proven: true, ranks: [[6, 1]] }, item: { value: 250, proven: false, ranks: [[5, 1]] } },
+    ],
+  };
+  assert.deepEqual(EM.topSongs(table, 'point').map((r) => r.id), [2, 1]);
+  assert.deepEqual(EM.topSongs(table, 'item').map((r) => r.id), [1, 2]);
+  assert.equal(EM.topSongs(table, 'point', 5)[0].point, 240 * 25);
+  assert.equal(EM.topSongs(table, 'item')[1].proven, false);
+});

@@ -8,3 +8,6 @@ export { evaluateTeam, optimizeTeam, assignSnapsExact, emptyTeam, LEADER_SLOT } 
 export { stateFingerprint } from './fingerprint.js';
 export { LEADER_STAT_EFFECTS, LIVE_EFFECTS, SNAP_EFFECTS } from './skills.js';
 export { estimateWithJudgements, evaluateBreaks, applyBreaks, lifeAtSkills, judgeMixOf, longestRun } from './breaks.js';
+export { eventAt, eventById, gameTimeMs, teamEventBonus, cardEventBonus, snapEventBonus, scoreRankOf, scoreRankThreshold, scoreRankName, liveBoostRate, liveEventReward, EVENT_BONUS } from './event.js';
+export { optimizeEventTeam, evaluateEventTeam, teamOrderScores, objectiveValue, EVENT_OBJECTIVES } from './event-optimize.js';
+export { buildEventTableData } from './event-table.js';

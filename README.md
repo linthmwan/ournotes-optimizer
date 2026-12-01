@@ -34,6 +34,7 @@
 | 存隊建議 | 遊戲只能存幾隊時，存哪 k 隊最划算（每首用其中最好的一隊，相對各自最佳隊損失多少）；「只看這隊的歌」「套用到這首」 |
 | 計算明細 | 技能時段表、每位成員的綜合力計算（可對照遊戲的「綜合力明細」） |
 | 帳號資料（右上） | 載入我的帳號／全卡池滿等、逐張編輯、匯入／匯出 JSON、上傳截圖或錄影到 `import/` |
+| 活動模式（右上） | 本期活動（依日期自動選）與期間；目前隊伍每欄的 pt／獎章加成標籤（＝遊戲樂團確認畫面）、評價分布（D～SS）、每場活動 pt／獎章／挑戰 pt（加速 0～10 個）。**活動編隊**：目標選活動 pt、活動獎章或兩者各半，找每場期望報酬最高的隊伍（在背景執行緒算，沿用鎖定與 PERFECT 率；可證明最佳時會標示），並和目前的隊、分數最高隊、加成最高隊比較。全曲目排行來自 `web/presets/event-table.json`。帳號升級後要更新抄錄檔並重算 `event-table.json` |
 
 ![技能時間軸（1280）](docs/screenshots/timeline-1280-2026-11-28.png)
 
@@ -44,7 +45,8 @@
 - **判定數：400 張譜面全部＝遊戲（master `fullComboCount`）。** 長押中間的 COMBO 判定由轉檔自己產生（D19，docs/combo-ticks.md）。
 - **只有間接支持的：** 「每人各發動一次、順序隨機」與技能時間窗（D 區），沒有在畫面上逐一數過。
 - **斷連擊（BAD／MISS）：** 一般模式**有**連擊加成，MISS 會讓它歸零：〈KiLLKiSS〉同隊三場的相對差只和這個假設相容（相對比較會消掉這首歌的偏差）；「MISS 只少一顆」與「沒有連擊加成」都不相容。判定分數%、斷 COMBO、LIFE 扣血來自 master data；斷了之後連擊重新累計是最自然的讀法。
-- **還沒驗證的：** 判定型技能＋非全 PERFECT、HARD 以下、激奏舞台（暫停）、活動 pt。（演出技能只有 SIMPLE／LIFE／判定三種，沒有 Luck／Combo 型。）
+- **活動 pt／活動道具：** 一般演出 5 場的每欄加成 %、pt、道具、挑戰 pt 全部＝遊戲（引擎 `src/engine/event.js`；活動編隊 `src/engine/event-optimize.js`；[docs/event.md](docs/event.md)）。活動隊（五首歌）的綜合力與綜合力詳情九項＝遊戲（2026-11-30 起 T.G.W 16，millsage 角色等級與樂團道具由綜合力詳情反推）。
+- **還沒驗證的：** 判定型技能＋非全 PERFECT、HARD 以下、激奏舞台（暫停）、挑戰演出。（演出技能只有 SIMPLE／LIFE／判定三種，沒有 Luck／Combo 型。）
 
 完整清單見 [docs/mvp-assumptions.md](docs/mvp-assumptions.md)；待辦與優先序見 [docs/next-steps.md](docs/next-steps.md)。計分公式的兩個關鍵（樂曲等級係數、換算音符數）參考 [empty-sekai/ournotes-deck](https://github.com/empty-sekai/ournotes-deck)（MIT OR Apache-2.0，D10）。
 
@@ -65,6 +67,8 @@
 - **角色等級**（25 位）與**樂團道具等級**（25 個）：目前在 `validation/2026-11-28-all-teams.json` 的 `observed.account`。
 - **T.G.W CARD RANK**：目前 15（寫在 `tools/build-preset.mjs`）。
 
+之後的變動（升級、新卡）另存成 `validation/<日期>-account-cards-raw.tsv`（只列看到的卡）與 `<日期>-account-levels.json`（樂團道具、角色等級、T.G.W），`tools/account-state.mjs` 依日期套用、舊的觀察值不動（例：2026-11-30、2026-12-01）。
+
 **改完之後：** 依序執行下面兩行（或在介面左欄底部按「重新計算總表」，只存在瀏覽器）。總表過期時左欄底部會提示。
 
 ```powershell
@@ -73,6 +77,12 @@ node tools/build-preset.mjs
 
 ```powershell
 node tools/build-song-table.mjs
+```
+
+活動期間另外重算活動模式的全曲目排行（約 20 分鐘）：
+
+```powershell
+node tools/build-event-table.mjs
 ```
 
 抄錄檔的規則：觀察到的數字不覆蓋；有改正要在檔頭註明原值與原因。
@@ -95,11 +105,12 @@ node tools/build-song-table.mjs
 | `import/` | 從介面上傳的截圖／錄影（第一次上傳時自動建立；不進 git） |
 | `web/` | 介面（純 HTML + ES modules，沒有建置步驟）。`*-model.js` 是不碰 DOM、有測試的資料邏輯；`ui-*.js` 只負責畫 |
 | `web/data/` | 由腳本產生的精簡資料（`game.json` + 400 個譜面摘要） |
-| `web/presets/` | `my-account.json`（帳號資料）、`song-table.json`（全曲目總表） |
+| `web/presets/` | `my-account.json`（帳號資料）、`song-table.json`（全曲目總表）、`event-table.json`（活動模式的全曲目排行） |
 | `src/engine/` | 計算引擎（綜合力、分數、最佳化、總表；瀏覽器與 Node 共用） |
 | `tools/build-data.mjs` | 把 `data/raw/<版本>/` 轉成 `web/data/` |
 | `tools/build-preset.mjs` | 由 `validation/` 產生 `web/presets/my-account.json` |
 | `tools/build-song-table.mjs` | 由 `my-account.json` 產生 `song-table.json` |
+| `tools/build-event-table.mjs` | 由 `my-account.json` 產生活動模式的全曲目排行 `event-table.json`（約 20 分鐘） |
 | `validation/` | 遊戲畫面的實測抄錄與實打分數（不要覆蓋；要改格式另存新檔） |
 | `data/raw/<版本>/` | 社群資料的原始備份（D8） |
 | `docs/` | 文件；`docs/screenshots/` 是驗收截圖 |

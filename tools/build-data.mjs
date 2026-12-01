@@ -346,6 +346,69 @@ const songs = load('MasterLiveMusic')
     };
   });
 
+// ---------- 活動（docs/event.md） ----------
+// 機械式轉換：活動清單與期間、每場基礎值（依分數評價 _scoreRank 2～7）、加速倍率、加成條件。
+// 加成怎麼套用（哪一種 _eventBonusType 算 pt、哪一種算道具）由 src/engine/event.js 決定（已用實打驗證，docs/event.md）。
+const byRank = (rows, valueKey = '_value') => Object.fromEntries(rows.sort((a, b) => a._scoreRank - b._scoreRank).map((r) => [r._scoreRank, r[valueKey]]));
+const itemRows = new Map(load('MasterItem').map((r) => [r._id, r]));
+const livePointRows = load('MasterLiveEventPoint');
+const liveRewardRows = load('MasterLiveEventReward');
+const chPointRows = load('MasterChallengeLiveEventPoint');
+const chRewardRows = load('MasterChallengeLiveEventReward');
+const effectRows = groupBy(load('MasterEventEffect'), '_eventId');
+const events = load('MasterEvent')
+  .sort((a, b) => a._id - b._id)
+  .map((e) => ({
+    id: e._id,
+    name: txt(e._nameTextId),
+    type: e._eventType,
+    startAt: e._startAt, // 遊戲時間（UTC+8）字串，原樣保留
+    endAt: e._endAt,
+    displayEndAt: e._displayEndAt,
+    musicId: e._musicId,
+    rankingDisabled: !!e._isRankingDisabled,
+    item: { id: e._eventItemId, name: txt(itemRows.get(e._eventItemId)?._nameTextId) },
+    // 每場基礎值：[scoreRank] → 數值
+    livePoint: byRank(livePointRows.filter((r) => r._group === e._liveEventPointGroup)),
+    liveItem: byRank(liveRewardRows.filter((r) => r._eventGroup === e._liveEventRewardGroup && r._resourceId === e._eventItemId), '_resourceCount'),
+    challengePoint: byRank(chPointRows.filter((r) => r._group === e._challengeLiveEventPointGroup)),
+    challengeItem: byRank(chRewardRows.filter((r) => r._eventGroup === e._challengeLiveEventRewardGroup && r._resourceId === e._eventItemId), '_resourceCount'),
+    // 加成條件：resource 2＝團員卡、3＝快照；bonusType 是 _eventBonusType 原值；values[rank-1] 萬分比（rank＝卡的覺醒／快照的開放上限）
+    effects: (effectRows.get(e._id) || [])
+      .sort((a, b) => a._id - b._id)
+      .map((r) => {
+        const o = { id: r._id, resource: r._resourceTypeConstraint, bonusType: r._eventBonusType, values: [1, 2, 3, 4, 5].map((i) => r[`_rank${i}EffectValue`]) };
+        if (r._memberCardId) o.cardId = r._memberCardId;
+        if (r._supportCardId) o.snapId = r._supportCardId;
+        if (r._characterId) o.characterId = r._characterId;
+        if (r._bandId) o.bandId = r._bandId;
+        if (r._cardType) o.cardType = r._cardType;
+        if (r._tagId) o.tagId = r._tagId;
+        return o;
+      }),
+  }));
+const eventCommon = {
+  // 一般演出消耗 LIVE BOOST n 個 → 活動 pt、挑戰 pt、報酬（含活動道具）的倍率；n＝0 是 1 倍（實打 play-4：沒用加速，基礎值 ×1）
+  liveBoost: load('MasterLiveMusicBoostBonus')
+    .sort((a, b) => a._consumedLiveBoostCount - b._consumedLiveBoostCount)
+    .map((r) => ({ count: r._consumedLiveBoostCount, eventPointRate: r._eventPointRate, rewardRate: r._liveMusicRewardRate })),
+  // 挑戰演出消耗挑戰點數 → 倍率
+  challengeBoost: load('MasterChallengeMusicBoostBonus')
+    .sort((a, b) => a._consumedChallengePointCount - b._consumedChallengePointCount)
+    .map((r) => ({ cost: r._consumedChallengePointCount, eventPointRate: r._eventPointRate, rewardRate: r._liveMusicRewardRate })),
+  // 一般演出每場得到的挑戰點數（[scoreRank]）；不吃活動加成
+  challengePointPerLive: byRank(load('MasterLiveChallengePoint')),
+  // 分數評價的遊戲名稱：由實打對照得出（2026-11-30，5 場：A＝5、B＝4、S＝6；D／C／SS 依順序推定，docs/event.md）
+  scoreRankNames: { 2: 'D', 3: 'C', 4: 'B', 5: 'A', 6: 'S', 7: 'SS' },
+};
+// 每首歌的分數評價門檻（MasterLiveScoreRank，依歌曲的 _liveScoreRankGroup；四個難度共用同一組）
+const scoreRankGroups = groupBy(load('MasterLiveScoreRank'), '_group');
+const musicRows = new Map(load('MasterLiveMusic').map((m) => [m._id, m]));
+for (const s of songs) {
+  const rows = scoreRankGroups.get(musicRows.get(s.id)?._liveScoreRankGroup) || [];
+  s.scoreRanks = rows.sort((a, b) => a._liveScoreRank - b._liveScoreRank).map((r) => [r._liveScoreRank, r._requiredScore]);
+}
+
 const source = JSON.parse(fs.readFileSync(path.join(RAW, version, 'SOURCE.json'), 'utf8').replace(/^﻿/, ''));
 const versions = JSON.parse(fs.readFileSync(path.join(MASTER, 'versions.json'), 'utf8').replace(/^﻿/, ''));
 const game = {
@@ -360,6 +423,8 @@ const game = {
   account,
   scoring,
   songs,
+  events,
+  eventCommon,
 };
 // 判定數必須逐張等於 master fullComboCount（D19）；不符就停下來，不寫出半對的資料
 if (tickMismatch.length) {

@@ -1,0 +1,249 @@
+{
+ "_about": "活動〈光，自指縫間灑落。〉（MasterEvent 7）期間的一般演出 5 場（2026-11-30，使用者用 iPad 打、螢幕錄影 2420×1668）。Opus 5.5 從影片抄錄：數字都是用原解析度裁切放大後讀的；影片在 import/2026-11-30/event-play/（不進 git）。時間點是影片內的秒數。順序依累計 pt：rec0 → play-1 → rec → play-2 → play-3 → play-4（rec0＝rec-16-45-44.mp4，2026-11-30 晚補上）。看不到的值寫 null，並在 note 說明。",
+ "source": {
+  "rec0": "import/2026-11-30/event-play/rec-16-45-44.mp4（207.7 秒：活動加成說明 3～15 秒、樂團確認 0～2／16 秒、綜合力詳情 17～19 秒、團員詳情 21～39 秒、快照詳情 40～49 秒、實打〈Odd Dice〉約 55～185 秒、結算 188～202 秒）",
+  "play-1": "import/2026-11-30/event-play/play-1-16-49-27.mp4（樂團確認 0～6 秒、結算 136～146 秒）",
+  "rec": "import/2026-11-30/event-play/rec-16-54-46.mp4（樂團確認 0 秒、結算 156～166 秒）",
+  "play-2": "import/2026-11-30/event-play/play-2-16-59-28.mp4（加速設定 0～2 秒、樂團確認 4 秒、結算 142 秒；活動報酬畫面沒錄到，影片在獎勵畫面前結束）",
+  "play-3": "import/2026-11-30/event-play/play-3-17-02-18.mp4（樂團確認 0 秒、結算 109～116 秒）",
+  "play-4": "import/2026-11-30/event-play/play-4-17-05-42.mp4（樂團確認 0 秒、團員／快照詳情 2～19 秒、結算 134～144 秒）",
+  "account": "新卡與新快照的詳情頁 → validation/2026-11-30-account-cards-raw.tsv、-snaps-raw.tsv"
+ },
+ "bonusScreen": {
+  "source": "rec-16-45-44.mp4 約 3～15 秒，遊戲的「活動加成」說明（樂團確認畫面 +287%／+335% 旁的 i）。原解析度讀。",
+  "memberTab": "每個條件兩排：「獲得活動pt」與「能力值」，數值相同。和泉朋花［迎來終結的光芒］、汐見螢［為償所願，化身為光］+30/35/40/45/50%；濱崎茉幌［藏於眼眸深處］+15/17/20/22/25%；millsage +20/23/26/29/32%；紺碧屬性 +10/12/14/16/18%。",
+  "snapTab": "每個條件兩排：「能力值」與「獲得活動道具」，數值相同。和泉朋花［在歡喜與恍惚之間］、伊澤棗［冰封心魄的旋律］+30/35/40/45/50%；凪&茉幌［分享喜悅］+15/17/20/22/25%；millsage +20/23/26/29/32%；紺碧屬性 +10/12/14/16/18%。",
+  "footer": "※因活動加成而增加的道具數量，將無條件捨棄小數點後的數量。※各項活動加成可以重複套用。※若同時符合多項條件，將會加總各個加成數值。（沒有寫能力值加成在哪種演出生效；遊戲說明 Help_SubCategory_Description_140002 寫「能力值加成」只在挑戰演出發動。）",
+  "masterCheck": "20 排＝MasterEventEffect 第 7 期的 20 列全部相符：團員卡 _eventBonusType 0＝獲得活動pt、2＝能力值；快照 1＝獲得活動道具、2＝能力值（快照兩排數值相同，所以 1／2 哪個是哪排從數字分不出，以文字為準）。"
+ },
+ "powerBreakdown": {
+  "source": "rec-16-45-44.mp4 約 17～19 秒，活動隊〈Odd Dice〉的「綜合力詳情」（樂團確認畫面綜合力旁的 i）。原解析度讀。",
+  "team": "活動隊（play-1～3）",
+  "song": {
+   "id": 100111,
+   "title": "Odd Dice",
+   "difficulty": "expert"
+  },
+  "total": 871074,
+  "totalByStat": {
+   "pfm": 381268,
+   "tec": 235151,
+   "vis": 254655
+  },
+  "memberShare": [
+   "（第 1 格被畫面切掉）",
+   "16.29%",
+   "14.13%",
+   "28.57%",
+   "25.06%"
+  ],
+  "breakdown": {
+   "團員": 412505,
+   "隊長技能": 139676,
+   "快照": 97397,
+   "樂團道具": 26174,
+   "角色等級": 3045,
+   "屬性連結": 65606,
+   "屬性加成": 0,
+   "拿手樂曲": 64345,
+   "T.G.W CARD加成": 62326
+  },
+  "note": "九項加總＝871,074、三項加總＝871,074。和 11-28 的帳號狀態比：T.G.W 62,326（RANK 16＝15%，使用者口述升級）、樂團道具與角色等級也比較高 → 反推結果在 validation/2026-11-30-account-levels.json。套用後四首歌的活動隊綜合力全部＝遊戲。"
+ },
+ "teams": {
+  "活動隊（play-1～3）": {
+   "deckName": "活動pt",
+   "leaderSlot": 3,
+   "leaderSkillText": "millsage表演值UP",
+   "slots": [
+    { "slot": 1, "card": { "character": "伊澤棗", "title": "挑戰光芒的六弦", "level": 80 }, "snap": { "title": "從未見過的景色", "level": 80 }, "pointLabel": 50, "itemLabel": 50 },
+    { "slot": 2, "card": { "character": "濱崎茉幌", "title": "藏於眼眸深處", "level": 80 }, "snap": { "title": "事前預約KV", "level": 90 }, "pointLabel": 75, "itemLabel": 50 },
+    { "slot": 3, "card": { "character": "琴平凪", "title": "順其自然，編織樂音", "level": 80 }, "snap": { "title": "分享喜悅", "level": 80 }, "pointLabel": 32, "itemLabel": 75, "leader": true },
+    { "slot": 4, "card": { "character": "汐見螢", "title": "為償所願，化身為光", "level": 90 }, "snap": { "title": "冰封心魄的旋律", "level": 80 }, "pointLabel": 70, "itemLabel": 90 },
+    { "slot": 5, "card": { "character": "和泉朋花", "title": "迎來終結的光芒", "level": 90 }, "snap": { "title": "在歡喜與恍惚之間", "level": 60 }, "pointLabel": 60, "itemLabel": 70 }
+   ],
+   "pointTotal": 287,
+   "itemTotal": 335,
+   "identification": "卡：畫面上的立繪、Lv、屬性圖示，與 play-4 開頭的團員詳情（同一批卡，詳情頁有名字）對照。快照：play-4 開頭的快照詳情（名字、Lv）與同一格的圖對照。",
+   "note": "pointLabel＝團員卡右上的 ♪ 標籤（%），itemLabel＝快照右上的活動道具圖示標籤（%）。兩者分別加總正好是畫面下方的 +287%（♪）與 +335%（道具）。 rec0（Odd Dice）也是這一隊（同樣的每欄標籤、綜合力 871,074）。"
+  },
+  "活動隊（play-4，換位置）": {
+   "deckName": "活動加成skip",
+   "leaderSlot": 3,
+   "leaderSkillText": "millsage表演值UP",
+   "slots": [
+    { "slot": 1, "card": { "character": "伊澤棗", "title": "挑戰光芒的六弦", "level": 80 }, "snap": { "title": "從未見過的景色", "level": 80 }, "pointLabel": 50, "itemLabel": 50 },
+    { "slot": 2, "card": { "character": "汐見螢", "title": "為償所願，化身為光", "level": 90 }, "snap": { "title": "冰封心魄的旋律", "level": 80 }, "pointLabel": 70, "itemLabel": 90 },
+    { "slot": 3, "card": { "character": "濱崎茉幌", "title": "藏於眼眸深處", "level": 80 }, "snap": { "title": "分享喜悅", "level": 80 }, "pointLabel": 75, "itemLabel": 75, "leader": true },
+    { "slot": 4, "card": { "character": "和泉朋花", "title": "迎來終結的光芒", "level": 90 }, "snap": { "title": "在歡喜與恍惚之間", "level": 60 }, "pointLabel": 60, "itemLabel": 70 },
+    { "slot": 5, "card": { "character": "琴平凪", "title": "順其自然，編織樂音", "level": 80 }, "snap": { "title": "事前預約KV", "level": 90 }, "pointLabel": 32, "itemLabel": 50 }
+   ],
+   "pointTotal": 287,
+   "itemTotal": 335,
+   "identification": "與 play-1～3 同樣 10 張，只換了位置與隊長（濱崎茉幌，隊長技能同為 millsage 表演值 102%）。這一場前面錄了每張卡與快照的詳情頁。"
+  },
+  "綜合（rec）": {
+  "identification20261201": {
+   "source": "2026-12-01 的帳號影片 import/2026-12-01/account/rec-00-02-25.mp4 與快照搜尋（2026-12-01 補）",
+   "slots": [
+    { "slot": 1, "card": { "character": "要樂奈", "title": "雨後天晴，指動琴鳴", "level": 90 }, "snap": { "title": "戀星少女的謊言", "level": 80 }, "how": "卡：12-01 影片的團員詳情 Lv90（11-28 抄錄時 Lv80），MyGO、翡翠、銀白髮持吉他相符。快照：翡翠、Lv80、單人金髮唱歌（三角初華）→ 持有快照裡唯一符合" },
+    { "slot": 2, "snap": { "title": "夢想交疊，夢限大！", "level": 90 }, "how": "紫苑、Lv90、多人（夢限大 5 人）→ 持有快照裡唯一符合" },
+    { "slot": 5, "snap": { "title": "在迷失中，一生相隨", "level": 90 }, "how": "緋紅、Lv90、多人（MyGO 5 人）；候選 3 張裡只有它是 MyGO" }
+   ],
+   "power": "用 2026-12-01 的帳號狀態算 1,408,054，比遊戲 1,408,155 少 101。11-30 的帳號狀態（要樂奈還是 Lv80）少約 32,500。剩下的 101 和「這幾位角色的角色等級在 11-28 之後又升了共 3 級」相容（有 2 種分法都剛好相等），但沒有角色等級畫面，不採用。"
+  },
+   "deckName": "綜合",
+   "leaderSlot": 3,
+   "leaderSkillText": "MyGO!!!!!＆琉金以外技巧值UP",
+   "slots": [
+    { "slot": 1, "card": null, "cardSeen": "MyGO 標誌、Lv90、翡翠圖示、銀白髮持吉他（帳號抄錄裡沒有符合的翡翠卡；可能是 11-28 之後拿到的新卡）", "snap": null, "snapSeen": "Lv80、翡翠圖示、金髮單人", "pointLabel": null, "itemLabel": null },
+    { "slot": 2, "card": { "character": "八幡海鈴", "title": "背負在身的心願", "level": 90 }, "snap": null, "snapSeen": "Lv90、紫苑圖示、多人", "pointLabel": null, "itemLabel": null },
+    { "slot": 3, "card": { "character": "椎名立希", "title": "今晚，為魔法所囚", "level": 90 }, "snap": { "title": "不讓勝負就此結束", "level": 80 }, "pointLabel": null, "itemLabel": 32, "leader": true },
+    { "slot": 4, "card": { "character": "千早愛音", "title": "RESTART MELODY♪", "level": 90 }, "snap": { "title": "只為迎接圓滿結局", "level": 90 }, "pointLabel": null, "itemLabel": 32 },
+    { "slot": 5, "card": { "character": "長崎爽世", "title": "編織於晚霞的軌跡", "level": 90 }, "snap": null, "snapSeen": "Lv90、緋紅圖示、多人", "pointLabel": null, "itemLabel": null }
+   ],
+   "pointTotal": 0,
+   "pointTotalShown": "000%",
+   "itemTotal": 64,
+   "identification": "推定（沒有詳情頁）：卡 2～5 依立繪、Lv、屬性圖示、隊長技能文字對照帳號持有卡（都是 Lv90 而且屬性唯一）。快照 3、4 依圖（伊澤棗／汐見螢）、屬性圖示（琉金／紫苑）與 Lv 對照持有快照，各只有一張符合。卡 1 與快照 1、2、5 認不出來，不影響加成（畫面上沒有標籤）。",
+   "note": "畫面 ♪ 欄顯示「000%」（不是 +0%），結算畫面同樣是「000%」；這場活動 pt 75＝基礎值 75（評價 S），所以是 0%。null 的 label＝畫面上沒有標籤。綜合力 1,408,155 因為卡 1 認不出來，不能驗證。"
+  }
+ },
+ "plays": [
+  {
+   "id": "rec0",
+   "video": "rec-16-45-44.mp4",
+   "team": "活動隊（play-1～3）",
+   "song": {
+    "id": 100111,
+    "title": "Odd Dice",
+    "difficulty": "expert",
+    "level": 28
+   },
+   "powerInGame": 871074,
+   "boost": 5,
+   "boostShown": "結算「×5 活動pt、挑戰pt、報酬25倍！」；樂團確認畫面右上 18/25",
+   "result": {
+    "score": 4290670,
+    "rank": "B",
+    "perfect": 945,
+    "great": 8,
+    "good": 3,
+    "bad": 1,
+    "miss": 8,
+    "maxCombo": 379,
+    "fullCombo": false,
+    "highScore": 5565853,
+    "fastSlow": {
+     "perfect": [
+      211,
+      275
+     ],
+     "great": [
+      3,
+      5
+     ],
+     "good": [
+      0,
+      3
+     ],
+     "bad": [
+      1,
+      0
+     ],
+     "miss": [
+      0,
+      8
+     ]
+    }
+   },
+   "event": {
+    "pointBonusShown": 287,
+    "itemBonusShown": 335,
+    "point": 3386,
+    "item": 4567,
+    "challengePoint": 125,
+    "pointTotalAfter": 545394,
+    "itemHeldAfter": 6314,
+    "challengeHeldAfter": 326
+   },
+   "comboSegments": {
+    "observed": [
+     379,
+     152,
+     26,
+     5,
+     301,
+     27,
+     2,
+     63
+    ],
+    "how": "從影片右上的 COMBO 數字逐格讀（6～30 fps）：每次歸零前的最後一個數字。第一段 379 由結算的最大 COMBO 確定（畫面最後看到 378）。數字有時會變暗或短暫消失（顯示效果，和斷連擊無關，例：301 → 1 → 暗的 2 → 3）。",
+    "uncertain": "看到 7 個歸零點，但 BAD 1＋MISS 8＝9 個斷連擊（BAD 也會讓 COMBO 重置，遊戲說明），而且 8 段加總 955，比 965−9＝956 少 1：所以有 2 個歸零點是連續 2 個斷連擊（例：同時押的兩顆都 MISS），而且某一段比讀到的多 1。哪一個不確定；測試把 196 種符合的排法全部算過。",
+    "life": "LIFE 從 1000 掉到 700（畫面右上），琴平凪的【LIFE】技能（≥ 700 時 80%）在門檻上。"
+   },
+   "note": "累計 545,394＋play-1 的 4,837＝550,231，接得上。BAD／MISS 集中在後半，前兩段是 379、152 的長連擊。"
+  },
+  {
+   "id": "play-1",
+   "video": "play-1-16-49-27.mp4",
+   "team": "活動隊（play-1～3）",
+   "song": { "id": 100069, "title": "起死開戦", "difficulty": "expert", "level": 28 },
+   "powerInGame": 919646,
+   "boost": 5,
+   "boostShown": "LIVE START 按鈕 14 ▸ 9；結算「×5 活動pt、挑戰pt、報酬25倍！」",
+   "result": { "score": 5226284, "rank": "A", "perfect": 870, "great": 4, "good": 0, "bad": 0, "miss": 0, "maxCombo": 874, "fullCombo": true, "highScore": 6801867 },
+   "event": { "pointBonusShown": 287, "itemBonusShown": 335, "point": 4837, "item": 6525, "challengePoint": 150, "pointTotalAfter": 550231, "itemHeldAfter": 12839, "challengeHeldAfter": 476 }
+  },
+  {
+   "id": "rec",
+   "video": "rec-16-54-46.mp4",
+   "team": "綜合（rec）",
+   "song": { "id": 100070, "title": "everscape", "difficulty": "expert", "level": 28 },
+   "powerInGame": 1408155,
+   "boost": 0,
+   "boostShown": "LIVE START 按鈕 9 ▸ 9；結算沒有倍率那一行",
+   "result": { "score": 7178705, "rank": "S", "perfect": 1182, "great": 4, "good": 0, "bad": 1, "miss": 1, "maxCombo": 722, "fullCombo": false, "highScore": 7178705 },
+   "event": { "pointBonusShown": 0, "itemBonusShown": 64, "point": 75, "item": 147, "challengePoint": 8, "pointTotalAfter": 550306, "itemHeldAfter": 12986, "challengeHeldAfter": 484 },
+   "note": "累計 550231＋75＝550306、持有 12839＋147＝12986、挑戰 476＋8＝484，與 play-1 接得上。不是活動加成隊（MyGO 隊），但剛好分出「快照只給道具加成、團員卡只給 pt 加成」。"
+  },
+  {
+   "id": "play-2",
+   "video": "play-2-16-59-28.mp4",
+   "team": "活動隊（play-1～3）",
+   "song": { "id": 100110, "title": "カーネーションの咲く日に", "difficulty": "expert", "level": 26 },
+   "powerInGame": 871074,
+   "boost": 5,
+   "boostShown": "加速設定選 5；LIVE START 按鈕 9 ▸ 4；結算「×5 報酬・EXP25倍！」",
+   "result": { "score": 4930190, "rank": "A", "perfect": 873, "great": 5, "good": 0, "bad": 0, "miss": 0, "maxCombo": 878, "fullCombo": true, "highScore": 5462400 },
+   "event": { "pointBonusShown": 287, "itemBonusShown": 335, "point": null, "item": null, "challengePoint": null, "pointTotalAfter": null, "itemHeldAfter": null, "challengeHeldAfter": null },
+   "eventInferred": { "point": 4837, "item": 6525, "challengePoint": 150, "how": "活動報酬畫面沒錄到。由前後場的累計反推：play-3 後累計 559980 − play-3 的 4837 − rec 後 550306 ＝ 4837；持有 26036 − 6525 − 12986 ＝ 6525；挑戰 784 − 150 − 484 ＝ 150。假設 rec 與 play-3 之間只有這一場。" }
+  },
+  {
+   "id": "play-3",
+   "video": "play-3-17-02-18.mp4",
+   "team": "活動隊（play-1～3）",
+   "song": { "id": 100075, "title": "unravel", "difficulty": "expert", "level": 24 },
+   "powerInGame": 871074,
+   "boost": 5,
+   "boostShown": "LIVE START 按鈕 5 ▸ 0；結算「×5 活動pt、挑戰pt、報酬25倍！」",
+   "result": { "score": 5212405, "rank": "A", "perfect": 439, "great": 2, "good": 0, "bad": 0, "miss": 0, "maxCombo": 441, "fullCombo": true, "highScore": 5592611 },
+   "event": { "pointBonusShown": 287, "itemBonusShown": 335, "point": 4837, "item": 6525, "challengePoint": 150, "pointTotalAfter": 559980, "itemHeldAfter": 26036, "challengeHeldAfter": 784 },
+   "note": "A 的門檻 5,175,665，只高 36,740（0.7%）。"
+  },
+  {
+   "id": "play-4",
+   "video": "play-4-17-05-42.mp4",
+   "team": "活動隊（play-4，換位置）",
+   "song": { "id": 100016, "title": "聿日箋秋", "difficulty": "expert", "level": 25 },
+   "powerInGame": 806888,
+   "boost": 0,
+   "boostShown": "LIVE START 按鈕 0 ▸ 0；結算沒有倍率那一行",
+   "result": { "score": 4586503, "rank": "B", "perfect": 742, "great": 0, "good": 0, "bad": 0, "miss": 0, "maxCombo": 742, "allPerfect": true, "highScore": 6227092 },
+   "event": { "pointBonusShown": 287, "itemBonusShown": 335, "point": 135, "item": 182, "challengePoint": 5, "pointTotalAfter": 560115, "itemHeldAfter": 26218, "challengeHeldAfter": 789 },
+   "note": "累計 559980＋135、持有 26036＋182、挑戰 784＋5，與 play-3 接得上。MyGO 的歌，活動隊沒有拿手樂曲加成，AP 也只有 B。"
+  }
+ ],
+ "powerNote": "四場活動隊的開演前綜合力，用 2026-11-30 的卡／快照抄錄＋11-28 的角色等級與樂團道具算出來都比遊戲低約 22,500（起死開戦 −22,598、カーネーション −22,556、unravel −22,556、聿日箋秋 −22,507）。卡與快照的詳情頁 24 個數值都和主資料相等，所以差在帳號層級（推測 millsage 的樂團道具或角色等級在 11-28 之後升了），需要使用者提供目前的樂團道具等級、角色等級，或這支隊伍的「綜合力明細」畫面。見 docs/event.md。",
+ "powerNoteResolved": "已解（2026-11-30 晚）：差距約 22,500 來自帳號層級——T.G.W RANK 15→16（使用者口述；約 20,800）、millsage 樂團道具 +3 級與角色等級 +17 級（由 rec0 的綜合力詳情反推，validation/2026-11-30-account-levels.json）。套用後五首歌的活動隊綜合力（含 Odd Dice）全部＝遊戲，誤差 0。"
+}

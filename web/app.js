@@ -14,6 +14,8 @@ import { buildTimeline } from './ui-timeline.js';
 import { buildWhy } from './ui-why.js';
 import { buildGrowth } from './ui-growth.js';
 import * as X from './analysis-model.js';
+import { buildEvent } from './ui-event.js';
+import * as EM from './event-model.js';
 
 const PREFIX = 'ournotes-optimizer:';
 const DIFF_LABEL = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', expert: 'EXPERT' };
@@ -52,6 +54,8 @@ function start(game) {
     pcCache: new Map(), pc: null, loadErr: '', rec: null, freeBest: null, cur: null, prevTeam: null,
     table: null, tableSource: 'file', fileTable: null, k: null, savedN: null,
     list: { q: '', band: '', sort: 'mean-desc' }, drawerOpen: false, target: null,
+    // 活動模式：result＝目前這首（同條件）的活動編隊結果；cache 依條件存；curEval＝目前隊伍的活動報酬
+    event: { on: false, objective: 'mix', mixWeight: 0.5, boost: 0, busy: false, result: null, err: '', table: null, curEval: null, status: EM.eventStatus(idx), cache: new Map() },
   };
   A.song = () => idx.songs.get(A.songId);
   // 填了判定數時，其他區塊（分布、時間軸、推薦）用判定數換算的 PERFECT 率；分數卡另外用斷連擊模型（A.cur.jscore）
@@ -86,9 +90,12 @@ function start(game) {
       else if (Array.isArray(o.locked)) A.lockCards = new Set(o.locked.filter((x) => idx.cards.has(x)));
       if (Array.isArray(o.lockSnaps)) A.lockSnaps = new Set(o.lockSnaps.filter((x) => idx.snaps.has(x)));
       if (Number.isInteger(o.k)) A.k = o.k;
+      if (typeof o.eventMode === 'boolean') A.event.on = o.eventMode;
+      if (EM.OBJECTIVES.some((x) => x.id === o.eventObjective)) A.event.objective = o.eventObjective;
+      if (EM.BOOSTS.includes(o.eventBoost)) A.event.boost = o.eventBoost;
     }
   }
-  const bundle = () => ({ state: A.state, team: A.team, song: A.songId, difficulty: A.diff, options: { perfectRate: A.opts.perfectRate, life: A.opts.life, lockCards: [...A.lockCards], lockSnaps: [...A.lockSnaps], k: A.k } });
+  const bundle = () => ({ state: A.state, team: A.team, song: A.songId, difficulty: A.diff, options: { perfectRate: A.opts.perfectRate, life: A.opts.life, lockCards: [...A.lockCards], lockSnaps: [...A.lockSnaps], k: A.k, eventMode: A.event.on, eventObjective: A.event.objective, eventBoost: A.event.boost } });
   let saveT = 0;
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => store.set(PREFIX + 'bundle', JSON.stringify(bundle())), 150); };
   let hadTeam = false;
@@ -112,6 +119,11 @@ function start(game) {
     filterSaved(n) { A.savedN = n; saved.render(); songs.render(); },
     stateChanged: debounce(() => { save(); afterStateEdit(); }, 250),
     loadMyAccount, loadFullPool, exportJson, importFile,
+    selectSong: (id) => selectSong(id),
+    toggleEvent() { A.event.on = !A.event.on; renderTopbar(); if (A.event.on) { refreshEventCur(); if (!showCachedEvent()) runEvent(); } eventPanel.render(); save(); },
+    setEventObjective(o) { A.event.objective = o; if (!showCachedEvent()) A.event.result = null; eventPanel.render(); save(); if (!A.event.result) runEvent(); },
+    setEventBoost(n) { A.event.boost = n; eventPanel.render(); save(); },
+    runEvent: () => runEvent(),
   };
   const clone = (t) => JSON.parse(JSON.stringify(t));
 
@@ -136,6 +148,8 @@ function start(game) {
   timeline = buildTimeline({ A, onOrderChange: () => score.renderHist() });
   const why = buildWhy({ idx, A, act });
   const growth = buildGrowth({ idx, A, loadChart: (song, diff) => loadChart(song, diff) });
+  const eventPanel = buildEvent({ idx, A, act });
+  const eventBtn = h('button', { onclick: () => act.toggleEvent(), title: '活動 pt／活動獎章的編隊（本期活動依日期自動選）' }, '活動模式');
 
   const diffsEl = h('div', { class: 'diffs', role: 'group', 'aria-label': '難度' });
   const prLabel = h('span', { class: 'num' });
@@ -147,9 +161,10 @@ function start(game) {
     h('div', { class: 'ctl' }, h('span', {}, 'PERFECT 率'), prSlider, prLabel),
     h('div', { class: 'ctl' }, h('span', {}, '技能發動時 LIFE'), lifeSel),
     h('span', { class: 'spacer' }),
+    eventBtn,
     h('button', { onclick: () => drawer.open(), title: '持有的卡片、快照、帳號加成；匯入／匯出' }, '帳號資料'));
   const songHead = h('div', { class: 'song-h' });
-  const main = h('main', { class: 'main' }, songHead, score.card, team.el, h('div', { class: 'top-grid' }, score.hist, why.el), timeline.el, growth.el, saved.el, analysis.el);
+  const main = h('main', { class: 'main' }, songHead, eventPanel.el, score.card, team.el, h('div', { class: 'top-grid' }, score.hist, why.el), timeline.el, growth.el, saved.el, analysis.el);
   root.replaceChildren(topbar, h('div', { class: 'wb' }, songs.el, main));
 
   document.addEventListener('keydown', (e) => {
@@ -167,6 +182,8 @@ function start(game) {
     prSlider.disabled = !!A.opts.judgements;
     prLabel.textContent = A.opts.judgements ? '依判定數' : Math.round(A.opts.perfectRate * 100) + '%';
     lifeSel.value = String(A.opts.life);
+    eventBtn.className = A.event.on ? 'on' : '';
+    eventBtn.setAttribute('aria-pressed', String(A.event.on));
   }
   function renderSongHead(extra) {
     const s = A.song();
@@ -203,6 +220,8 @@ function start(game) {
         A.why = X.whyThisTeam(idx, A.state, A.team, A.pc, A.cur, A.rec?.ranked ?? [], A.evalOpts(), A.timeline);
       } catch (e) { console.error(e); A.loadErr = '計算發生錯誤：' + e.message; }
     }
+    refreshEventCur();
+    eventPanel.render();
     timeline.render();
     score.render();
     why.render();
@@ -283,6 +302,8 @@ function start(game) {
       return;
     }
     await recommendNow(null, keepTeam);
+    if (A.event.on && !showCachedEvent()) runEvent();
+    eventPanel.render();
     save();
   }
   const optsChanged = debounce(() => {
@@ -302,6 +323,58 @@ function start(game) {
     chooseTable();
     songs.render();
     saved.render();
+  }
+
+  // ---- 活動模式 ----
+  function refreshEventCur() {
+    A.event.status = EM.eventStatus(idx);
+    A.event.curEval = null;
+    const ev = A.event.status.event;
+    if (!A.event.on || !ev || !A.pc || !A.team.slots.every((s) => s.cardId)) return;
+    try { A.event.curEval = E.evaluateEventTeam(idx, A.state, A.team, A.song(), A.pc, ev, A.evalOpts()); } catch (e) { console.error(e); A.event.err = '活動報酬計算錯誤：' + e.message; }
+  }
+  const eventKey = () => EM.cacheKey({ songId: A.songId, diff: A.diff, objective: A.event.objective, mixWeight: A.event.mixWeight, perfectRate: A.evalOpts().perfectRate, life: A.opts.life, locks: W.enginelocks(A.team, A.lockCards, A.lockSnaps), fingerprint: E.stateFingerprint(A.state), eventId: A.event.status.event?.id });
+  function showCachedEvent() {
+    const hit = A.event.cache.get(eventKey());
+    A.event.result = hit ?? null;
+    return !!hit;
+  }
+  let eventWorker = null;
+  let eventJob = 0;
+  async function runEvent() {
+    const ev = A.event.status.event;
+    if (!A.event.on || !ev || !A.pc) return;
+    if (showCachedEvent()) { eventPanel.render(); return; }
+    const job = ++eventJob;
+    const key = eventKey();
+    const song = A.song();
+    const pc = A.pc;
+    const opts = { objective: A.event.objective, mixWeight: A.event.mixWeight, perfectRate: A.evalOpts().perfectRate, lifeAtActivation: A.opts.life, locks: W.enginelocks(A.team, A.lockCards, A.lockSnaps), currentTeam: A.team.slots.every((s) => s.cardId) ? clone(A.team) : null, maxNodes: EM.WORKER_MAX_NODES };
+    A.event.busy = true;
+    A.event.err = '';
+    eventPanel.render();
+    const finish = (r) => {
+      if (job !== eventJob) return;
+      A.event.busy = false;
+      if (!r.team) { A.event.err = '找不到符合條件的隊伍（請減少鎖定）。'; eventPanel.render(); return; }
+      const evalOf = (t) => (t ? E.evaluateEventTeam(idx, A.state, t, song, pc, ev, A.evalOpts()) : null);
+      r.evals = { best: evalOf(r.team), scoreBest: evalOf(r.compare.scoreBest?.team), bonusBest: evalOf(r.compare.bonusBest?.team) };
+      A.event.cache.set(key, r);
+      if (key === eventKey()) A.event.result = r;
+      eventPanel.render();
+    };
+    const fail = (msg) => { if (job !== eventJob) return; A.event.busy = false; A.event.err = '活動編隊失敗：' + msg; eventPanel.render(); };
+    // 背景執行緒（module worker）；不支援時退回主執行緒
+    try {
+      eventWorker?.terminate();
+      eventWorker = new Worker(new URL('./event-worker.js', import.meta.url), { type: 'module' });
+      eventWorker.onmessage = (m) => (m.data.error ? fail(m.data.error) : finish(m.data.result));
+      eventWorker.onerror = (e) => { e.preventDefault?.(); fail(e.message || 'Worker 錯誤'); };
+      eventWorker.postMessage({ id: job, songId: song.id, diff: A.diff, eventId: ev.id, state: A.state, opts });
+    } catch (e) {
+      await nextFrame();
+      try { finish(E.optimizeEventTeam(idx, A.state, song, pc, ev, opts)); } catch (err) { fail(err.message); }
+    }
   }
 
   // ---- 總表 ----
@@ -385,6 +458,7 @@ function start(game) {
     }
     renderTopbar();
     try { A.fileTable = await M.fetchSongTable(); } catch (e) { A.fileTable = null; }
+    A.event.table = await EM.fetchEventTable();
     chooseTable();
     songs.render();
     saved.render();

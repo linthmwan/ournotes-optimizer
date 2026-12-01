@@ -33,7 +33,7 @@ export function evaluateTeam(idx, state, team, song, pc, opts = {}) {
 }
 
 /** 只算綜合力的快速版本（不含 Snap），用來在搜尋中評估大量組合；結果與 computeTeamPower 一致。 */
-function makePowerModel(idx, state, song, ids) {
+export function makePowerModel(idx, state, song, ids) {
   // 每張卡：基礎值、與隊長無關的固定加成（樂曲、樂團道具、角色等級、總等級、T.G.W）
   const fake = (cardIds) => ({ slots: cardIds.map((id) => ({ cardId: id, snapId: null })), leaderSlot: 0 });
   const info = new Map();

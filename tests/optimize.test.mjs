@@ -180,5 +180,7 @@ test('120 種發動順序的分數：min／max 與 orderRange 一致，平均與
   assert.equal(xs[0], ev.score.range.min);
   assert.equal(xs[119], ev.score.range.max);
   assert.ok(Math.abs(xs.reduce((a, b) => a + b, 0) / 120 - ev.score.total) <= 1);
-  assert.deepEqual([ev.power.total, ev.score.total, ev.score.range.min, ev.score.range.max], [1412491, 9522527, 9380655, 9643706]);
+  // 帳號預設檔的快照值，帳號變動時要更新：11-28（T.G.W 15）1,412,491／9,522,527／9,380,655～9,643,706；11-30（T.G.W 16）1,442,016／9,721,574／9,576,737～9,845,287；
+  // 12-01（validation/2026-12-01-account-*：樂團道具、覺醒、新卡）：
+  assert.deepEqual([ev.power.total, ev.score.total, ev.score.range.min, ev.score.range.max], [1503102, 10133395, 9982423, 10262348]);
 });

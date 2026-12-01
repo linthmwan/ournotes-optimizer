@@ -17,10 +17,11 @@ const chartOf = (id) => E.prepareChart(idx, JSON.parse(fs.readFileSync(path.join
 const song = idx.songs.get(100001);
 const pc = chartOf(100001);
 
-test('推薦：迷星叫 EXPERT 的最佳隊與引擎一致（1,412,491／9,522,527／9,380,655～9,643,706；D18 判定權重修正後），第 2、3 名不比第 1 名高', () => {
+test('推薦：迷星叫 EXPERT 的最佳隊與引擎一致（1,482,508／10,141,425／9,983,027～10,271,490；12-01 的帳號預設檔），第 2、3 名不比第 1 名高', () => {
   const r = W.recommend(idx, state, song, pc);
   const ev = W.evaluate(idx, state, r.team, song, pc);
-  assert.deepEqual([ev.power.total, ev.score.total, ev.score.range.min, ev.score.range.max], [1412491, 9522527, 9380655, 9643706]);
+  // 帳號預設檔的快照值，帳號變動時要更新：11-28 1,412,491／9,522,527／9,380,655～9,643,706；11-30（T.G.W 16）1,421,422／9,723,553／9,571,681～9,848,258；12-01：
+  assert.deepEqual([ev.power.total, ev.score.total, ev.score.range.min, ev.score.range.max], [1482508, 10141425, 9983027, 10271490]);
   assert.equal(ev.score.range.scores.length, 120);
   assert.equal(r.ranked.length, 3);
   assert.ok(r.ranked.every((x, i) => i === 0 || x.score.total <= r.ranked[i - 1].score.total));

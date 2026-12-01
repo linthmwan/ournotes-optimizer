@@ -130,16 +130,16 @@ test('float32：29585 × 100% 在遊戲裡是 29584（整數計算會得到 2958
 import { buildAccountState } from '../tools/account-state.mjs';
 import { findCard as findCard2, findSnap as findSnap2 } from '../tools/validation-lib.mjs';
 const allTeams = JSON.parse(fs.readFileSync(path.join(ROOT, 'validation/2026-11-28-all-teams.json'), 'utf8'));
-// acctStateNow：tsv 的現況。acctState：三角初華［永無止境的渴望］升到演出技能 Lv4 之前（Lv3）——
+// acctStateNow：2026-11-28 抄錄當時的狀態（之後的變動檔不套用，tools/account-state.mjs 的 asOf）。acctState：三角初華［永無止境的渴望］升到演出技能 Lv4 之前（Lv3）——
 //   實打 #1～#8 與激奏 4 場都在升級前打的，用當時的等級驗證（綜合力不受演出技能 Lv 影響）。
 //   快照［鬼魅之瞳］Lv52→60 也是之後才升的，但第 1～8 筆、激奏 4 場、27 隊都沒用到這張快照，不必還原。
-const acctStateNow = buildAccountState(game, ROOT, { tgwCardRank: allTeams.account.tgwCardRank }).state;
+const acctStateNow = buildAccountState(game, ROOT, { tgwCardRank: allTeams.account.tgwCardRank, asOf: '2026-11-28' }).state;
 const UIKA_ETERNAL = findCard2(game, '三角初華', '永無止境的渴望').id;
 const acctState = structuredClone(acctStateNow);
 acctState.cards[UIKA_ETERNAL].liveSkillLevel = 3;
 
 test('持有快照抄錄：83 張全部對應到資料 ID，開放上限與演出支援 Lv 一致', () => {
-  const { snaps } = buildAccountState(game, ROOT);
+  const { snaps } = buildAccountState(game, ROOT, { asOf: '2026-11-28' });
   assert.equal(snaps.length, 83);
   assert.deepEqual(snaps.filter((r) => r.problems.length).map((r) => [r.no, r.problems]), []);
   assert.equal(new Set(snaps.map((r) => r.snap.id)).size, 83);
