@@ -2,6 +2,12 @@
 
 [開啟線上工作台](https://linthmwan.github.io/ournotes-optimizer/web/) · 台港澳服，非官方工具。第一次開啟預設為全卡池，匯入後才是你的卡庫。
 
+## 手機與電腦免安裝
+
+1. 按「同步 OtoNote → 開啟 OtoNote」，進入[我的養成](https://ournotes.stonebg.cn/global/zh-CN/my-growth/)。
+2. 選台港澳服並在 OtoNote 網站登入，同步「卡庫與養成檔案」，確認儲存後按「匯出養成備份」。使用網頁同步時，登入資料由 OtoNote 網站處理。
+3. 回工作台按「匯入養成 JSON」，從手機「檔案」或「下載」選取 `otonote-personal-growth.json`，就會自動配隊。下次要同步新進度，需重新匯出並選檔。
+
 ## 直接匯入
 
 按「同步 OtoNote → 匯入養成 JSON」，選取 OtoNote 的 `ournotes-growth.json`。瀏覽器會讀取團員卡、快照、角色等級、樂團道具及 T.G.W，立即重配目前歌曲，接著重算一般歌曲總表。手動匯入不會產生完整活動總表，可在活動模式選擇單曲編隊。

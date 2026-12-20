@@ -488,7 +488,7 @@ function start(game) {
     fr.onload = async () => {
       try {
         const data = JSON.parse(String(fr.result).replace(/^\uFEFF/, ''));
-        if (data?.format === 'ournotes-growth-snapshot') await applyGrowth({ state: await convertGrowth(data, game) });
+        if (['ournotes-growth-snapshot', 'otonote-personal-growth'].includes(data?.format)) await applyGrowth({ state: await convertGrowth(data, game) });
         else await replaceState(data, '匯入成功');
       } catch (err) { toast('匯入失敗：' + err.message); }
     };

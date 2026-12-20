@@ -70,7 +70,29 @@ function fromOtoNote({ schemaVersion, source, growth, coverage }, idx, levels) {
   }, idx, levels);
 }
 
+// OtoNote 網站「我的養成」匯出的備份已經是等級，不要再用 EXP 換算。
+function fromPersonalGrowth({ schemaVersion, region, serverId, inventory, account }) {
+  if (schemaVersion !== 1 || region !== 'global' || serverId !== 'global-hmt')
+    throw Error('請選擇台港澳服的 OtoNote 第 1 版養成備份。');
+  if (!account || !inventory?.growth || Object.keys(account.bandItemTotals ?? {}).length)
+    throw Error('請在 OtoNote 同步完整卡庫與各項樂團道具後再匯出。');
+  function rows(kind) {
+    const ids = inventory[kind + 'CardIds'];
+    if (!Array.isArray(ids)) throw Error('養成備份缺少持有清單。');
+    return ids.map(key => {
+      const match = typeof key === 'string' && /^(member|support)-card-([1-9]\d*)$/.exec(key);
+      const g = inventory.growth[key];
+      if (!match || match[1] !== kind || !g) throw Error('卡片編號或養成紀錄不完整。');
+      return { cardId: match[2], level: g.level, rank: g.rank, awake: g.awake,
+        liveSkillLevel: g.skillLevel, gekisoSkillLevel: g.gekisouSkillLevel };
+    });
+  }
+  return { members: rows('member'), snaps: rows('support'),
+    player: { characterRanks: account.characterRanks, bandItems: account.bandItems, vipRank: account.tgwCardRank } };
+}
+
 function readInventory(data, idx, levels) {
+  if (data?.format === 'otonote-personal-growth') return fromPersonalGrowth(data);
   if (data?.format === 'ournotes-growth-snapshot') return fromOtoNote(data, idx, levels);
   if (data?.server !== 'intl' || !data.player) throw new Error('需要 Haneoka intl JSON 或 OtoNote 養成快照');
   if (data.schema === 'haneoka-game-save-v1') {

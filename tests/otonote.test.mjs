@@ -111,3 +111,22 @@ test('網頁版在瀏覽器轉換養成，與本機工具結果一致，拒絕�
   await assert.rejects(convertGrowth({ ...input, coverage: {} }, game), /缺少/);
   await assert.rejects(convertGrowth({ ...input, source: { serverId: 'global-en' } }, game), /台港澳/);
 });
+
+test('手機網頁備份可免安裝轉入，驗證清單、技能、等級、加成與區服', async () => {
+  const { convertGrowth } = await import('../web/otonote-link.js');
+  const expected = convertSnapshot(fixture(), game, example).state;
+  const { level, rank, awake, liveSkillLevel: skillLevel, gekisouSkillLevel } = expected.cards[1];
+  const profile = {
+    format: 'otonote-personal-growth', schemaVersion: 1, region: 'global', serverId: 'global-hmt',
+    inventory: { memberCardIds: ['member-card-1'], supportCardIds: ['support-card-1'],
+      growth: { 'member-card-1': { level, rank, awake, skillLevel, gekisouSkillLevel },
+        'support-card-1': { level: expected.snaps[1].level, rank: expected.snaps[1].rank } } },
+    account: { characterRanks: expected.account.characterRanks, bandItems: expected.account.bandItemLevels,
+      tgwCardRank: expected.account.tgwCardRank },
+  };
+  assert.deepEqual(await convertGrowth(profile, game), expected);
+  await assert.rejects(convertGrowth({ ...profile, serverId: 'global-en' }, game), /台港澳/);
+  await assert.rejects(convertGrowth({ ...profile, account: {} }, game), /核對/);
+  profile.inventory.memberCardIds.push('member-card-1');
+  await assert.rejects(convertGrowth(profile, game), /重複/);
+});
