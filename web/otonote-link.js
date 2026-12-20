@@ -8,12 +8,13 @@ const helper = 'http://127.0.0.1:8000';
 const protocol = 'ournotes-otonote-v1';
 
 export async function convertGrowth(input, game) {
-  if (input?.format !== 'ournotes-growth-snapshot' || !Number.isFinite(Date.parse(input.exportedAt)))
+  const personal = input?.format === 'otonote-personal-growth';
+  if (!personal && (input?.format !== 'ournotes-growth-snapshot' || !Number.isFinite(Date.parse(input.exportedAt))))
     throw Error('請選擇 OtoNote 匯出的養成 JSON。');
-  for (const group of ['memberCards', 'supportCards', 'characterRanks', 'bandItems', 'tgw']) {
+  if (!personal) for (const group of ['memberCards', 'supportCards', 'characterRanks', 'bandItems', 'tgw']) {
     if (input.coverage?.[group] !== 'observed') throw Error('缺少 ' + group + '，請重新讀取完整養成。');
   }
-  const levels = await fetch('data/account-progress.json').then(r => r.json());
+  const levels = personal ? null : await fetch('data/account-progress.json').then(r => r.json());
   const empty = { cards: {}, snaps: {}, account: { characterRanks: {}, bandItemLevels: {} } };
   const { bundle, problems, warnings } = previewAccount(input, game, empty, levels);
   if (!bundle || warnings.length) throw Error('無法核對養成資料，' + (problems[0] || warnings[0]));
@@ -60,9 +61,10 @@ export function buildSync(apply, importFile) {
   const file = h('input', { hidden: true, type: 'file', accept: '.json,application/json',
     onchange() { const f = file.files[0]; file.value = ''; if (f) { close(); importFile(f); } } });
   const message = h('span', { role: 'status' });
-  const go = h('button', { class: 'primary', onclick: pair }, '連接同步工具');
-  const banner = h('section', { class: 'sync-status', hidden: true }, message, go,
-    h('button', { onclick: () => file.click() }, '匯入養成 JSON'), file,
+  const go = h('button', { class: 'desktop-sync', onclick: pair }, '連接 Windows 同步工具');
+  const banner = h('section', { class: 'sync-status', hidden: true }, message,
+    h('a', { class: 'oto-open', href: 'https://ournotes.stonebg.cn/global/zh-CN/my-growth/', target: '_blank', rel: 'noopener noreferrer' }, '開啟 OtoNote ↗'),
+    h('button', { class: 'primary', onclick: () => file.click() }, '匯入養成 JSON'), file, go,
     h('a', { href: 'https://github.com/linthmwan/ournotes-optimizer/blob/main/docs/otonote-sync.md', target: '_blank', rel: 'noopener noreferrer' }, '設定說明'),
     h('button', { class: 'ghost', onclick: close }, '關閉'));
   let popup, timer, port;
@@ -77,7 +79,7 @@ export function buildSync(apply, importFile) {
   function open() {
     if (!banner.hidden) { popup?.focus(); return; }
     banner.hidden = false;
-    message.textContent = '台港澳服 · 已啟動 Windows 同步工具可登入並自動配隊。也可以直接選取 OtoNote 養成檔，資料只存在這個瀏覽器。';
+    message.textContent = '免安裝 · 在 OtoNote 選港澳台服，登入同步「卡庫與養成檔案」，按「匯出養成備份」，再回這裡選檔。配隊資料只存在這個瀏覽器。';
   }
   function fail(text) { close(); banner.hidden = false; message.textContent = text; }
   function pair() {
