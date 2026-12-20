@@ -1,6 +1,6 @@
 // 組隊工作台：左欄選歌 → 主區直接給推薦隊伍＋分數；可鎖卡／鎖快照、手動換、看分數分布、存隊建議；帳號資料在抽屜裡。
 // 資料邏輯在 workbench-model.js／songtable-model.js（不碰 DOM、有測試），這裡只負責狀態與串接畫面模組。
-import { buildWebImport, local, convertGrowth } from './otonote-link.js';
+import { buildWebImport, buildWelcome, hasAccount, local, convertGrowth } from './otonote-link.js';
 import * as E from '../src/engine/index.js';
 import { h, fmt, store, debounce, toast, nextFrame, switcher } from './ui-util.js';
 import { icon, cover } from './ui-music.js';
@@ -30,7 +30,19 @@ export async function boot() {
     fetch('data/game.json').then(response => response.json()),
     local ? import('./ui-otonote.js') : null,
   ]);
-  start(game, login?.buildOtoNote);
+  let initial;
+  try { initial = JSON.parse(store.get(PREFIX + 'bundle')); } catch {}
+  if (!local && !hasAccount(initial, game)) {
+    root.replaceChildren(buildWelcome(async file => {
+      const data = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
+      const growth = ['ournotes-growth-snapshot', 'otonote-personal-growth'].includes(data?.format);
+      const bundle = growth ? { state: await convertGrowth(data, game) } : data;
+      if (!hasAccount(bundle, game)) throw Error('找不到可用的卡庫，請確認備份檔與遊戲版本。');
+      start(game, null, bundle, true);
+    }, icon('wave', 32)));
+    return;
+  }
+  start(game, login?.buildOtoNote, initial);
 }
 
 function normState(s) {
@@ -45,7 +57,7 @@ function normState(s) {
   };
 }
 
-function start(game, localLogin) {
+function start(game, localLogin, initial, imported = false) {
   for (const song of game.songs) song.title = M.songTitle(song);
   const idx = E.createIndex(game);
   const firstSong = game.songs.find((s) => s.charts?.expert) ?? game.songs[0];
@@ -96,13 +108,12 @@ function start(game, localLogin) {
       if (EM.BOOSTS.includes(o.eventBoost)) A.event.boost = o.eventBoost;
     }
   }
-  const bundle = () => ({ state: A.state, team: A.team, song: A.songId, difficulty: A.diff, options: { perfectRate: A.opts.perfectRate, life: A.opts.life, lockCards: [...A.lockCards], lockSnaps: [...A.lockSnaps], k: A.k, eventMode: A.event.on, eventObjective: A.event.objective, eventBoost: A.event.boost } });
+  const bundle = () => ({ accountReady: true, state: A.state, team: A.team, song: A.songId, difficulty: A.diff, options: { perfectRate: A.opts.perfectRate, life: A.opts.life, lockCards: [...A.lockCards], lockSnaps: [...A.lockSnaps], k: A.k, eventMode: A.event.on, eventObjective: A.event.objective, eventBoost: A.event.boost } });
   let saveT = 0;
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => store.set(PREFIX + 'bundle', JSON.stringify(bundle())), 150); };
   let hadTeam = false;
   try {
-    const raw = store.get(PREFIX + 'bundle');
-    if (raw) { applyBundle(JSON.parse(raw), false); hadTeam = A.team.slots.every((s) => s.cardId); }
+    if (initial) { applyBundle(initial, false); hadTeam = A.team.slots.every((s) => s.cardId); }
   } catch (e) { /* 壞掉的存檔就忽略 */ }
   if (!idx.songs.get(A.songId)?.charts?.[A.diff]) A.diff = 'expert';
 
@@ -454,6 +465,7 @@ function start(game, localLogin) {
     if (stage.el.hidden && !A.event.on) toast('已重算目前隊伍的分數。按「重新編隊」可更新推薦。');
   }, 200);
   function afterStateEdit() {
+    rebuildCtl?.abort();
     renderOwned();
     refreshEstimate();
     chooseTable();
@@ -524,14 +536,28 @@ function start(game, localLogin) {
     A.tableSource = p.source;
     if (A.table) A.k = M.validK(A.table, A.k);
   }
+  function browserSongTable(state, options) {
+    if (local || !globalThis.Worker) return M.rebuildSongTable(idx,state,s => loadChart(s,'expert'),options);
+    const worker = new Worker(new URL('./songtable-worker.js',import.meta.url),{type:'module'});
+    return new Promise((resolve,reject) => {
+      options.signal.addEventListener('abort', () => reject(options.signal.reason), {once:true});
+      worker.onerror = () => reject(Error('無法啟動歌曲總表計算，請重新載入。'));
+      worker.onmessage = ({data}) => {
+        if (data.error) reject(Error(data.error));
+        else if (data.table) resolve(data.table);
+        else options.onProgress(data.done,data.total,data.phase);
+      };
+      worker.postMessage({game,state});
+    }).finally(() => worker.terminate());
+  }
   let rebuildCtl = null;
   async function rebuildTable() {
-    if (rebuildCtl) return;
+    if (rebuildCtl || new Set(E.ownedCardIds(idx,A.state).map(id=>idx.cards.get(id).characterId)).size < 5) return;
     const source = A.state;
     rebuildCtl = new AbortController();
     let last = 0;
     try {
-      const t = await M.rebuildSongTable(idx, A.state, (song) => loadChart(song, 'expert'), {
+      const t = await browserSongTable(source, {
         signal: rebuildCtl.signal,
         onProgress: (done, total, phase) => { const now = performance.now(); if (now - last > 80 || done === total) { last = now; songs.renderFoot({ done, total, phase }); } },
       });
@@ -553,7 +579,9 @@ function start(game, localLogin) {
 
   // ---- 帳號資料 ----
   async function replaceState(newBundle, msg) {
+    if (!local && newBundle?.state && !hasAccount(newBundle,game)) throw Error('找不到可用的卡庫，請確認備份檔與遊戲版本。');
     applyBundle(newBundle, true);
+    if (newBundle.state) rebuildCtl?.abort();
     drawer.invalidate();
     chooseTable();
     renderTopbar();
@@ -571,7 +599,7 @@ function start(game, localLogin) {
       await replaceState({ state: b.state }, `已載入我的帳號：${Object.keys(b.state?.cards ?? {}).length} 張卡、${Object.keys(b.state?.snaps ?? {}).length} 張快照`);
     } catch (e) { toast('載入失敗：' + e.message); }
   }
-  async function loadFullPool() { await replaceState({ state: E.emptyState() }, '已改成全卡池、全部滿等，帳號加成歸零'); }
+  async function loadFullPool() { await replaceState({ state: E.emptyState(), accountReady:true }, '已改成全卡池、全部滿等，帳號加成歸零'); }
   function exportJson() {
     const blob = new Blob([JSON.stringify(bundle(), null, 2)], { type: 'application/json' });
     const a = h('a', { href: URL.createObjectURL(blob), download: 'ournotes-account.json' });
@@ -645,6 +673,7 @@ function start(game, localLogin) {
     chooseTable();
     saved.render();
     await selectSong(A.songId, { keepTeam: hadTeam });
+    if (imported && !A.table) rebuildTable();
     sync.resume?.();
   })();
 }
