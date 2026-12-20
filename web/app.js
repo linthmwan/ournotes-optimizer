@@ -163,8 +163,14 @@ function start(game) {
   const prSlider = h('input', { type: 'range', min: 80, max: 100, step: 1, 'aria-label': 'PERFECT 率', oninput: (e) => { A.opts.perfectRate = Number(e.target.value) / 100; prLabel.textContent = e.target.value + '%'; optsChanged(); } });
   const lifeSel = h('select', { 'aria-label': '技能發動時的 LIFE', onchange: (e) => { A.opts.life = Number(e.target.value); optsChanged(); } }, LIFE_OPTS.map(([v, t]) => h('option', { value: v }, t)));
   const sync = buildSync(applyGrowth, importFile);
+  const ownedSummary = h('small', { class: 'owned-summary' });
+  function renderOwned() {
+    const cards = game.cards.filter(c => E.resolveCard(idx, A.state, c.id).owned).length;
+    const snaps = game.snaps.filter(c => E.resolveSnap(idx, A.state, c.id).owned).length;
+    ownedSummary.textContent = cards + ' 張團員卡 · ' + snaps + ' 張快照 · T.G.W Rank ' + A.state.account.tgwCardRank;
+  }
   const topbar = h('header', { class: 'topbar' },
-    h('div', { class: 'brand' }, h('b', {}, 'Our Notes 組隊工作台'), h('small', {}, '非官方粉絲工具，與 Bushiroad 及官方無關')),
+    h('div', { class: 'brand' }, h('b', {}, 'Our Notes 組隊工作台'), ownedSummary, h('small', {}, '非官方粉絲工具，與 Bushiroad 及官方無關')),
     h('div', { class: 'ctl' }, h('span', {}, '難度'), diffsEl),
     h('div', { class: 'ctl' }, h('span', {}, 'PERFECT 率'), prSlider, prLabel),
     h('div', { class: 'ctl' }, h('span', {}, '技能發動時 LIFE'), lifeSel),
@@ -181,6 +187,7 @@ function start(game) {
   });
 
   function renderTopbar() {
+    renderOwned();
     const s = A.song();
     diffsEl.replaceChildren(...E.DIFFICULTIES.map((d) => {
       const c = s.charts[d];
@@ -323,6 +330,7 @@ function start(game) {
     toast('條件已改變：分數已重算；要換隊請按「重新編隊」');
   }, 200);
   function afterStateEdit() {
+    renderOwned();
     if (A.pc) {
       A.freeBest = computeFreeBest(null, ['force']);
       evaluateNow();
