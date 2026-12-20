@@ -1,31 +1,28 @@
-# 用 OtoNote 更新線上配隊
+# 用 OtoNote 更新配隊
 
-[開啟線上工作台](https://linthmwan.github.io/ournotes-optimizer/web/) · 台港澳服，非官方工具。第一次開啟預設為全卡池，匯入後才是你的卡庫。
+## 網頁版（手機、電腦）
 
-## 手機與電腦免安裝
+1. 在[組隊工作台](https://linthmwan.github.io/ournotes-optimizer/web/)按「匯入 OtoNote → 1. 開啟 OtoNote」。請保留工作台分頁。
+2. 在 [OtoNote 我的養成](https://ournotes.stonebg.cn/global/zh-CN/my-growth/)選台港澳服，登入並同步「卡庫與養成檔案」。確認儲存後按「匯出養成備份」。
+3. 回到工作台按「2. 匯入養成 JSON」，選取下載的 `otonote-personal-growth.json`。也支援桌面匯出工具產生的 `ournotes-growth.json`。
 
-1. 按「同步 OtoNote → 開啟 OtoNote」，進入[我的養成](https://ournotes.stonebg.cn/global/zh-CN/my-growth/)。
-2. 選台港澳服並在 OtoNote 網站登入，同步「卡庫與養成檔案」，確認儲存後按「匯出養成備份」。使用網頁同步時，登入資料由 OtoNote 網站處理。
-3. 回工作台按「匯入養成 JSON」，從手機「檔案」或「下載」選取 `otonote-personal-growth.json`，就會自動配隊。下次要同步新進度，需重新匯出並選檔。
+工作台會讀取團員卡、快照、角色等級、樂團道具及 T.G.W，重配目前歌曲，接著重算一般歌曲總表。登入由 OtoNote 網站處理。工作台在瀏覽器內處理檔案，沒有上傳卡庫到 GitHub。要更新進度時請重新匯出及選檔。網頁版不會啟動電腦程式，也不會重算完整活動總表。
 
-## 直接匯入
+## Windows 本機版
 
-按「同步 OtoNote → 匯入養成 JSON」，選取 OtoNote 的 `ournotes-growth.json`。瀏覽器會讀取團員卡、快照、角色等級、樂團道具及 T.G.W，立即重配目前歌曲，接著重算一般歌曲總表。手動匯入不會產生完整活動總表，可在活動模式選擇單曲編隊。
+### 首次設定
 
-## Windows 自動同步
+1. 安裝 Python 3.10 以上及 Node.js 20 以上，下載並解壓[工作台](https://github.com/linthmwan/ournotes-optimizer/archive/refs/heads/main.zip)。
+2. 下載 [OtoNote 匯出工具 v0.2.0-alpha.2](https://github.com/stonesver/ournotes-growth-exporter/releases/tag/v0.2.0-alpha.2) 的 Windows x64 版，完整解壓至專案中，使啟動檔位於 `import/OtoNote-v0.2.0-alpha.2/ournotes-growth-windows-x64/launcher.py`。請保留原始檔案，勿將個人備份放入工具安裝目錄。
 
-目前支援 OtoNote 匯出工具可登入的台港澳服 BHK 信箱密碼帳號。其他區服、單用 Google 登入及其他類型的 Bilibili 帳號尚未驗證。登入遊戲前請先完成演出並關閉遊戲，避免同時登入。
+### 登入並重算
 
-1. 初次使用先安裝 Python 3.10 以上及 Node.js 20 以上，下載並解壓[本專案](https://github.com/linthmwan/ournotes-optimizer/archive/refs/heads/main.zip)。
-2. 下載 [OtoNote 匯出工具 v0.2.0-alpha.2](https://github.com/stonesver/ournotes-growth-exporter/releases/tag/v0.2.0-alpha.2) 的 Windows x64 壓縮檔。解壓後應能找到 `import/OtoNote-v0.2.0-alpha.2/ournotes-growth-windows-x64/launcher.py`。請保留原始檔案，不要把養成檔放在這個資料夾。
-3. 雙擊專案根目錄的 `sync-online.bat`，保留執行視窗。開啟的是 GitHub Pages，電腦上的工具只監聽 127.0.0.1 的 8000 埠。
-4. 按「同步 OtoNote → 連接同步工具」，允許彈出視窗，確認後在 OtoNote 選港澳台服並登入、讀取養成。無須再下載 JSON。若已開啟同步工具，可直接從這一步開始。
-5. 保留工作台和同步視窗。工具核對資料後會重算一般及活動總表，可能需要數分鐘。結果會自動回到線上分頁。結束後可關掉執行視窗。
+1. 雙擊專案根目錄的 `start.bat`，保留執行視窗。工作台只在這台電腦的 127.0.0.1 上運作。
+2. 按「OtoNote 本機登入」。在另開的 OtoNote 本機頁面選台港澳服，用支援的 BHK 信箱密碼登入並讀取養成。登入可能使原遊戲連線中斷，建議先完成演出並退出遊戲。
+3. 無須手動下載或選取檔案。工作台會核對資料，重算挑戰隊伍、一般歌曲總表與活動總表，再套用新帳號。請等候完成訊息。
 
-## 資料與限制
+OtoNote 在本機處理帳密並連線至遊戲服務，工作台不接收密碼。同步結果會留在本機專案的 `validation` 和 `web/presets` 目錄。原始養成 JSON 暫存於工作目錄外，正常結束時清除。請勿將個人資料提交到 Git。若遇到舊檔、缺卡或等級倒退，工具會停止更新。要換帳號，請改用另一份乾淨的專案。
 
-密碼只在 OtoNote 輸入。匯出工具會連到登入和遊戲服務。組隊工作台不會把養成檔、計分資料或配隊結果上傳至 GitHub。瀏覽器會在這個網站的本機儲存空間保留帳號和隊伍，請避免在共用電腦上操作，或用完後清除網站資料。
+## 帳號資料保存
 
-同步工具會暫存原始 JSON，完成後自動清理。計分資料和兩份總表會保留在專案的 validation 和 web/presets 目錄。請勿把個人資料提交至 Git。工具會比對上次同步的帳號，遇到較舊的快照、缺卡或等級倒退會停止。換帳號時請使用另一份乾淨的專案資料夾。
-
-工作台匯入會替換瀏覽器目前的卡庫及鎖定條件。要保留手動修改，請先用「帳號資料 → 匯出 JSON」備份。
+兩個版本的瀏覽器儲存空間各自獨立。匯入或同步養成會取代目前卡庫及鎖定條件。若想保留手動修改，請先在「帳號資料」匯出備份。

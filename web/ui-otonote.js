@@ -29,8 +29,19 @@ async function request(action = '') {
   return response.json();
 }
 
+async function readResult() {
+  const [account, songs, events] = await Promise.all(['my-account', 'song-table', 'event-table'].map(async name => {
+    const response = await fetch('presets/' + name + '.json', { cache: 'no-store' });
+    if (!response.ok) throw Error('無法載入配隊結果。');
+    return response.json();
+  }));
+  return { state: account.state, songs, events };
+}
+
+const loginLabel = 'OtoNote 本機登入';
+
 export function buildOtoNote(apply) {
-  const button = h('button', { class: 'primary', title: '用 OtoNote 本機工具登入台港澳服，自動更新帳號與推薦隊伍', onclick: start }, '同步帳號');
+  const button = h('button', { class: 'primary', title: '用 OtoNote 本機工具登入台港澳服，自動更新帳號與推薦隊伍', onclick: start }, loginLabel);
   const status = h('span', { role: 'status', 'aria-live': 'polite' });
   const action = h('button', { class: 'ghost' });
   const steps = h('div', { class: 'sync-steps', 'aria-hidden': 'true' }, phases.map(() => h('i')));
@@ -55,7 +66,7 @@ export function buildOtoNote(apply) {
     clearTimeout(timer);
     remember(null);
     button.disabled = false;
-    button.textContent = '同步帳號';
+    button.textContent = loginLabel;
     if (text) show(text);
     else banner.hidden = true;
   }
@@ -79,7 +90,11 @@ export function buildOtoNote(apply) {
       if (info.stage === 'error') return finish(info.message);
       if (info.stage === 'done') {
         show(messages.publishing, 4);
-        try { finish(await apply()); }
+        try {
+          const result = await readResult();
+          await apply(result);
+          finish('同步完成，已更新帳號、一般歌曲與活動總表。');
+        }
         catch { finish('資料已更新，工作台載入失敗。請重新開啟「帳號資料 → 載入我的帳號」。'); }
         return;
       }

@@ -119,10 +119,11 @@ test('只寫不讀：不能從伺服器讀取或列出 import/', { skip }, async
   assert.equal((await req('POST', '/web/index.html', { headers: { Origin: origin() } })).status, 404);
 });
 
-test('OtoNote 只允許本機確認頁帶 token 操作，不接受跨站請求或帳密內容', { skip }, async () => {
+test('OtoNote 只允許本機工作台帶 token 操作，不接受跨站請求或帳密內容', { skip }, async () => {
   const base = '/api/otonote';
   assert.equal((await req('GET', base)).json.stage, 'idle');
-  assert.equal((await req('GET', '/web/otonote-bridge.html')).headers['x-frame-options'], 'DENY');
+  assert.equal((await req('GET', '/web/index.html')).headers['x-frame-options'], 'DENY');
+  assert.equal((await req('GET', '/web/otonote-bridge.html')).status, 404);
   const headers = { Origin: origin(), 'X-Upload-Token': await token() };
   for (const action of ['/start', '/cancel']) {
     const post = options => req('POST', base + action, options);

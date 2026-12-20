@@ -230,7 +230,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Our Notes 組隊工具的本機伺服器')
-    ap.add_argument('--open-online', action='store_true', help='連接 GitHub Pages 線上工作台')
+    ap.add_argument('--open-local', action='store_true', help='在瀏覽器開啟本機工作台')
     ap.add_argument('--open-account', action='store_true', help='在瀏覽器套用剛更新的帳號')
     ap.add_argument('--port', type=int, default=8000)
     ap.add_argument('--import-dir', default=None, help='上傳寫入的資料夾（預設：專案的 import/）')
@@ -238,14 +238,12 @@ def main(argv=None):
     ap.add_argument('--max-total-mb', type=float, default=5000)
     ap.add_argument('--quiet', action='store_true')
     a = ap.parse_args(argv)
-    if a.open_account or a.open_online:
+    if a.open_account or a.open_local:
         import webbrowser
         from http.client import HTTPConnection
-        url = f'http://127.0.0.1:{a.port}/web/?load=my-account'
-        if a.open_online:
-            if a.port != 8000:
-                ap.error('線上工作台只支援連接埠 8000。')
-            url = 'https://linthmwan.github.io/ournotes-optimizer/web/'
+        url = f'http://127.0.0.1:{a.port}/web/'
+        if a.open_account:
+            url += '?load=my-account'
         # 已開啟的工作台可以沿用。避免連到其他專案或其他服務。
         conn = HTTPConnection('127.0.0.1', a.port, timeout=3)
         try:
@@ -253,7 +251,7 @@ def main(argv=None):
             response = conn.getresponse()
             preset = (ROOT / 'web/presets/my-account.json').read_bytes()
             if response.status == 200 and response.read(len(preset) + 1) == preset:
-                if a.open_online:
+                if a.open_local:
                     conn.request('GET', '/api/otonote')
                     if conn.getresponse().status != 200:
                         raise SystemExit('請先關閉舊版工作台服務，再重新啟動。')
@@ -274,7 +272,7 @@ def main(argv=None):
     srv.quiet = a.quiet
     host, port = srv.server_address[:2]
     print(f'SERVING http://{host}:{port}/web/', flush=True)
-    if a.open_account or a.open_online:
+    if a.open_account or a.open_local:
         webbrowser.open(url)
     try:
         srv.serve_forever()

@@ -7,9 +7,10 @@
 
 ![組隊工作台（1280×800）](docs/screenshots/workbench-1280-2026-11-28.png)
 
-## [直接使用線上版](https://linthmwan.github.io/ournotes-optimizer/web/)
+## 使用 OtoNote 更新帳號
 
-按「同步 OtoNote」即可在瀏覽器匯入台港澳服養成 JSON。Windows 使用者可搭配同步工具，登入後自動重算歌曲及活動總表。詳見[設定說明](docs/otonote-sync.md)。
+- **[網頁版](https://linthmwan.github.io/ournotes-optimizer/web/)**　在手機或電腦按「匯入 OtoNote」，前往 OtoNote 登入並匯出養成備份，再回工作台選取 JSON。匯入後會自動配隊。
+- **Windows 本機版**　雙擊 `start.bat`，按「OtoNote 本機登入」並在獨立的本機頁面讀取養成。工作台會自動更新帳號及重算一般歌曲、活動總表。初次使用請看[安裝與操作說明](docs/otonote-sync.md)。
 
 ## 本機工作台
 

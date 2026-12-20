@@ -1,6 +1,6 @@
 // 組隊工作台：左欄選歌 → 主區直接給推薦隊伍＋分數；可鎖卡／鎖快照、手動換、看分數分布、存隊建議；帳號資料在抽屜裡。
 // 資料邏輯在 workbench-model.js／songtable-model.js（不碰 DOM、有測試），這裡只負責狀態與串接畫面模組。
-import { buildSync, local, convertGrowth } from './otonote-link.js';
+import { buildWebImport, local, convertGrowth } from './otonote-link.js';
 import * as E from '../src/engine/index.js';
 import { h, fmt, store, debounce, toast, nextFrame } from './ui-util.js';
 import * as W from './workbench-model.js';
@@ -31,7 +31,8 @@ async function boot() {
     root.replaceChildren(h('div', { class: 'err', style: 'margin:14px' }, '無法載入遊戲資料，請重新整理網頁。'));
     return;
   }
-  start(game);
+  const localLogin = local ? (await import('./ui-otonote.js')).buildOtoNote : null;
+  start(game, localLogin);
 }
 
 function normState(s) {
@@ -46,7 +47,7 @@ function normState(s) {
   };
 }
 
-function start(game) {
+function start(game, localLogin) {
   const idx = E.createIndex(game);
   const firstSong = game.songs.find((s) => s.charts?.expert) ?? game.songs[0];
   const A = {
@@ -162,7 +163,7 @@ function start(game) {
   const prLabel = h('span', { class: 'num' });
   const prSlider = h('input', { type: 'range', min: 80, max: 100, step: 1, 'aria-label': 'PERFECT 率', oninput: (e) => { A.opts.perfectRate = Number(e.target.value) / 100; prLabel.textContent = e.target.value + '%'; optsChanged(); } });
   const lifeSel = h('select', { 'aria-label': '技能發動時的 LIFE', onchange: (e) => { A.opts.life = Number(e.target.value); optsChanged(); } }, LIFE_OPTS.map(([v, t]) => h('option', { value: v }, t)));
-  const sync = buildSync(applyGrowth, importFile);
+  const sync = localLogin ? localLogin(applyGrowth) : buildWebImport(importFile);
   const ownedSummary = h('small', { class: 'owned-summary' });
   function renderOwned() {
     const cards = game.cards.filter(c => E.resolveCard(idx, A.state, c.id).owned).length;
@@ -463,7 +464,7 @@ function start(game) {
     if (!state?.cards || !state.snaps || !state.account ||
         Object.keys(state.cards).some(id => !idx.cards.has(Number(id))) ||
         Object.keys(state.snaps).some(id => !idx.snaps.has(Number(id)))) {
-      throw Error('網站卡表與同步工具不一致，請更新後重試。');
+      throw Error('養成資料與目前卡表不一致，請更新後重試。');
     }
     const fp = E.stateFingerprint(state);
     if ((songTable || events) && [songTable, events].some(t => t?.accountFingerprint !== fp || !t.songs?.length))
@@ -522,7 +523,7 @@ function start(game) {
     songs.render();
     saved.render();
     await selectSong(A.songId, { keepTeam: hadTeam });
-    sync.resume();
+    sync.resume?.();
   })();
 }
 
