@@ -2,7 +2,7 @@
 // 下面的「進階」是原本的做法：本期活動、每欄的 pt／獎章加成標籤、評價分布、每場 pt／獎章／挑戰 pt（可選加速數）、活動編隊結果與比較、全曲目排行。
 // 資料邏輯在 event-model.js；計算由 app.js 串接（活動編隊在 Web Worker）。
 import { h, fmt, TYPE_VAR } from './ui-util.js';
-import { eventRecommendations } from './event-recommend.js';
+import { eventRecommendations } from './event-recommend.js?v=20261220-2';
 import * as EM from './event-model.js';
 import { icon, cover, bandArt, rankBadge } from './ui-music.js';
 import { memberSlot } from './ui-member.js';

@@ -44,7 +44,7 @@ export function eventRecommendations(idx, A, redraw) {
       redraw();
     }
     try {
-      worker = new Worker(new URL('./event-recommend-worker.js',import.meta.url),{type:'module'});
+      worker = new Worker(new URL('./event-recommend-worker.js?v=20261220-2',import.meta.url),{type:'module'});
       worker.onerror = () => fail('無法啟動活動計算，請檢查連線。');
       worker.onmessage = ({data}) => {
         if (!current()) { if (active === table) stop(); return; }

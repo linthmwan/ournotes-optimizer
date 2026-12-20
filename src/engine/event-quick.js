@@ -1,6 +1,6 @@
 // 網頁快速推薦。先用不同的加成權重產生候選，再以該曲 120 種技能順序的實際報酬選隊。
 // 權重只影響候選搜尋，報酬與自選歌曲共用 evaluateEventTeam。此搜尋不證明全域最佳。
-import { makePairTable, makePowerModel, LEADER_SLOT } from './optimize.js';
+import { makePairTable, makePowerModel, LEADER_SLOT } from './optimize.js?v=20261220-2';
 import { ownedCardIds, ownedSnapIds } from './state.js';
 import { cardEventBonus, snapEventBonus } from './event.js';
 import { evaluateEventTeam, objectiveValue } from './event-optimize.js';
