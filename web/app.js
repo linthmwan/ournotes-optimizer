@@ -1,6 +1,6 @@
 // 組隊工作台：左欄選歌 → 主區直接給推薦隊伍＋分數；可鎖卡／鎖快照、手動換、看分數分布、存隊建議；帳號資料在抽屜裡。
 // 資料邏輯在 workbench-model.js／songtable-model.js（不碰 DOM、有測試），這裡只負責狀態與串接畫面模組。
-import { buildWebImport, buildWelcome, hasAccount, local, convertGrowth } from './otonote-link.js';
+import { buildWebImport, buildWelcome, hasAccount, local, convertGrowth } from './otonote-link.js?v=20261220-2';
 import * as E from '../src/engine/index.js';
 import { h, fmt, store, debounce, toast, nextFrame, switcher } from './ui-util.js';
 import { icon, cover } from './ui-music.js';
@@ -16,7 +16,7 @@ import { buildTimeline } from './ui-timeline.js';
 import { buildWhy } from './ui-why.js';
 import { buildGrowth } from './ui-growth.js';
 import * as X from './analysis-model.js';
-import { buildEvent } from './ui-event.js';
+import { buildEvent } from './ui-event.js?v=20261220-2';
 import { buildGekisou } from './ui-gekisou.js';
 import * as EM from './event-model.js';
 
@@ -115,6 +115,7 @@ function start(game, localLogin, initial, imported = false) {
   try {
     if (initial) { applyBundle(initial, false); hadTeam = A.team.slots.every((s) => s.cardId); }
   } catch (e) { /* 壞掉的存檔就忽略 */ }
+  if (new URLSearchParams(location.search).get('mode') === 'event') A.event.on = true;
   if (!idx.songs.get(A.songId)?.charts?.[A.diff]) A.diff = 'expert';
 
   // ---- 動作 ----
@@ -538,7 +539,7 @@ function start(game, localLogin, initial, imported = false) {
   }
   function browserSongTable(state, options) {
     if (local || !globalThis.Worker) return M.rebuildSongTable(idx,state,s => loadChart(s,'expert'),options);
-    const worker = new Worker(new URL('./songtable-worker.js',import.meta.url),{type:'module'});
+    const worker = new Worker(new URL('./songtable-worker.js?v=20261220-2',import.meta.url),{type:'module'});
     return new Promise((resolve,reject) => {
       options.signal.addEventListener('abort', () => reject(options.signal.reason), {once:true});
       worker.onerror = () => reject(Error('無法啟動歌曲總表計算，請重新載入。'));

@@ -1,5 +1,5 @@
 import { createIndex, prepareChart, eventById } from '../src/engine/index.js';
-import { quickEventSearch } from '../src/engine/event-quick.js';
+import { quickEventSearch } from '../src/engine/event-quick.js?v=20261220-2';
 import { buildEventTrial, buildEventChallenge } from '../src/engine/event-table.js';
 
 self.onmessage = async ({data: {game, state, eventId, first}}) => {

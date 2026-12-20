@@ -9,7 +9,7 @@
 <link rel="preload" href="data/game.json" as="fetch" crossorigin>
 <link rel="preload" href="members.png" as="image">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="otonote.css">
+<link rel="stylesheet" href="otonote.css?v=20261220-2">
 </head>
 <body>
 <div id="app"><div class="loading" role="status">載入資料中…</div></div>
@@ -25,7 +25,8 @@ function showRetry(message) {
   loading.replaceChildren(message, button);
 }
 const timeout = setTimeout(() => showRetry('載入時間較長，請檢查連線或再試一次。'), 8000);
-import('./app.js').then(app => app.boot()).then(() => {
+// Pages 會快取模組。發布時同步更新有變動的依賴路徑，避免舊分頁只讀到部分新版程式。
+import('./app.js?v=20261220-2').then(app => app.boot()).then(() => {
   try { sessionStorage.removeItem(retryKey); } catch {}
 }).catch(error => {
   console.error(error);
