@@ -1,5 +1,6 @@
 // 分數卡（預估平均、範圍、綜合力、與最佳隊的差距、驗證徽章、警示）＋分數機率分布（120 種發動順序：逐一／分布兩種檢視、可拖曳的目標分數線）。
 import { h, fmt, svg, showTip, hideTip, debounce } from './ui-util.js';
+import { icon, bandArt, rankBadge } from './ui-music.js';
 import * as W from './workbench-model.js';
 
 const POWER_NOTE = '已用你帳號的28 支隊伍（27 支畫面抄錄＋1 支口述）＋10 組帶歌曲的樂團確認畫面（原本 6 組選歌對照＋〈Symbol III〉〈KiLLKiSS〉的母雞卡、〈春日影〉兩個版本的 MyGO 隊）對上遊戲畫面（誤差 0），含樂曲屬性加成與拿手樂曲加成';
@@ -10,6 +11,7 @@ const JUDGE_NOTE = '斷連擊模型：判定分數%、哪些判定斷 COMBO、LI
 
 export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOrder = null, currentOrderTotal = () => null, currentOrderKey = () => null, getSorted = () => null, orderText = () => '' }) {
   const card = h('section', { class: 'panel summary', 'aria-label': '分數', 'aria-live': 'polite' });
+
   const histWrap = h('div');
   // 輸入框 ↔ 目標線雙向同步：打字時只動線與機率，不改輸入框的字
   const onTargetInput = (fromInput) => { const v = Number(target.value); if (Number.isFinite(v) && v > 0) setTarget(v, { fromInput }); };
@@ -17,13 +19,12 @@ export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOr
   const viewBtns = h('div', { class: 'seg-btns small', role: 'group', 'aria-label': '分數分布的檢視方式' });
   const probEl = h('span', { class: 'prob' });
   const hist = h('section', { class: 'panel', 'aria-label': '分數機率分布' },
-    h('h2', {}, '分數機率分布', viewBtns),
-    h('div', { class: 'note' }, '演出技能的發動順序有 120 種、每種機率相同；每種順序算出一個分數。'),
+    h('div', { class: 'sec-h' }, viewBtns, h('span', { class: 'note' }, '點選長條，查看對應的技能時間軸。')),
     histWrap,
     h('div', { class: 'hist-ctl' }, h('label', { class: 'note' }, '目標分數 ', target), h('span', { class: 'note' }, '達到目標的機率'), probEl));
 
   // ---- 進階：填實際判定數（GREAT／GOOD／BAD／MISS、最大 COMBO）→ 分數改用斷連擊模型（src/engine/breaks.js）----
-  let jOpen = false;
+  let jOpen = false, breakdownOpen = false;
   function judgePanel() {
     const n = A.pc?.n ?? 0;
     const cur = A.opts.judgements ?? {};
@@ -48,7 +49,7 @@ export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOr
       onJudgements({ ...j, maxCombo: Number.isFinite(m) ? m : null });
     };
     const d = h('details', { class: 'jcounts', ontoggle: (e) => { jOpen = e.target.open; } },
-      h('summary', {}, A.opts.judgements ? `進階：依判定數計算中（${W.judgementText(A.opts.judgements)}）` : '進階：填實際判定數（GREAT／GOOD／BAD／MISS）'),
+      h('summary', {}, A.opts.judgements ? `依判定數計算中（${W.judgementText(A.opts.judgements)}）` : '輸入實際判定數'),
       h('div', { class: 'jrow' },
         h('span', { class: 'note' }, 'PERFECT'), perfectEl,
         ...fields.map(([k, label]) => h('label', { class: 'note' }, label, ' ', ins[k])),
@@ -74,20 +75,27 @@ export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOr
     const jt = A.opts.judgements;
     const hasBreak = !!(jt && (jt.bad || jt.miss));
     const posText = hasBreak && js && !js.positions.known ? `・${jt.maxCombo != null ? `最大 COMBO ${fmt(jt.maxCombo)}` : '斷連擊位置未知'}` : '';
-    const main = js
-      ? h('div', { class: 'sum-item sum-main' }, h('div', { class: 'lb' }, '預估分數（依判定數）', h('span', { class: 'badge trial', title: JUDGE_NOTE, tabindex: '0' }, hasBreak ? '斷連擊已錄影驗證' : '試算')), h('div', { class: 'score-main' }, fmt(js.total)),
-        h('div', { class: 'note' }, `${W.judgementText(jt)}${posText}；不含斷連擊時 ${fmt(js.noBreak.total)}`))
-      : h('div', { class: 'sum-item sum-main' }, h('div', { class: 'lb' }, '預估分數（平均）', h('span', { class: 'badge ok', title: SCORE_NOTE, tabindex: '0' }, '已驗證')), h('div', { class: 'score-main' }, fmt(score.total)),
-        h('div', { class: 'note', title: '基礎／COMBO／技能' }, `基礎 ${fmt(score.parts.base)}・COMBO ${fmt(score.parts.combo)}・技能 ${fmt(score.parts.skills)}`));
-    const row = h('div', { class: 'sum-row' },
-      main,
+    const total = js?.total ?? score.total;
+    const main = h('div', { class: 'sum-item sum-main' },
+      h('div', { class: 'lb', title: js ? JUDGE_NOTE : SCORE_NOTE },
+        js ? ['預估分數（依判定數）', h('span', { class: 'badge trial', tabindex: '0' }, hasBreak ? '斷連擊已錄影驗證' : '試算')]
+          : [icon('chart', 16), '預估平均分數'],
+        rankBadge(idx, A.songId, total, null, true)),
+      h('div', { class: 'score-main' }, fmt(total)),
+      js && h('div', { class: 'note' }, `${W.judgementText(jt)}${posText}；不含斷連擊時 ${fmt(js.noBreak.total)}`));
+    const breakdown = h('details', { class: 'breakdown', open: breakdownOpen, ontoggle: e => { breakdownOpen = e.target.open; } },
+      h('summary', {}, '分數說明'),
       js
-        ? item(hasBreak && !js.positions.known ? '範圍（順序 × 斷連擊位置）' : '範圍（120 種順序）', `${fmt(js.range.min)}～${fmt(js.range.max)}`)
-        : item('範圍（120 種順序）', `${fmt(score.range.min)}～${fmt(score.range.max)}`),
+        ? item(hasBreak && !js.positions.known ? '範圍（順序 × 斷連擊位置）' : '分數範圍（120 種順序）', `${fmt(js.range.min)} – ${fmt(js.range.max)}`)
+        : item('分數範圍（120 種順序）', `${fmt(score.range.min)} – ${fmt(score.range.max)}`),
+      !js && h('div', { class: 'note' }, `基礎 ${fmt(score.parts.base)} · COMBO ${fmt(score.parts.combo)} · 技能 ${fmt(score.parts.skills)}`),
+      h('div', { class: 'note' }, A.headExtra));
+    const row = h('div', { class: 'sum-row' },
       item('綜合力', fmt(power.total), '', h('span', { class: 'badge ok', title: POWER_NOTE, tabindex: '0' }, '已驗證')),
-      item('與這首的最佳隊相比', gap == null ? '—' : Math.abs(gap) < 0.005 ? '就是最佳隊' : `${gap.toFixed(2)}%${Math.abs(gap) < W.NOISE_PCT ? '（差不多）' : ''}`, gap == null ? '' : gap < -0.005 ? 'gap-neg' : 'gap-zero'));
-    const kids = [row, judgePanel()];
-    if (js?.notes?.length && hasBreak) kids.push(h('div', { class: 'note' }, js.notes.join('；') + '。分數分布、技能時間軸、為什麼是這隊仍以「不含斷連擊」計算。'));
+      item('與最佳隊伍相比', gap == null ? '—' : Math.abs(gap) < 0.005 ? '最佳隊伍' : `${gap.toFixed(2)}%${Math.abs(gap) < W.NOISE_PCT ? '（差不多）' : ''}`, gap == null ? '' : gap < -0.005 ? 'gap-neg' : 'gap-zero'));
+    const kids = [h('div', { class: 'score-hero' }, bandArt(card, A.song()), main, row),
+      h('div', { class: 'score-options' }, breakdown, judgePanel())];
+    if (js?.notes?.length && hasBreak) kids.push(h('div', { class: 'note' }, js.notes.join('；') + '。分數分布、技能時間軸、隊伍比較仍以「不含斷連擊」計算。'));
     if (A.judgeErr) kids.push(h('div', { class: 'warn' }, A.judgeErr));
     const mm = W.chartMismatch(A.song?.()?.charts?.[A.diff]);
     if (mm) kids.push(h('div', { class: 'warn' }, h('b', {}, '譜面資料與遊戲不符：'), `我們的譜面資料有 ${mm.chart} 個判定，遊戲是 ${mm.game} 個（${mm.delta > 0 ? '+' : ''}${mm.delta}）。多出或少掉的是長押中間的小判定（10%），通常只影響約 0.1%，但這首的預估沒有判定數相符的歌那麼可靠。`));
@@ -180,6 +188,7 @@ export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOr
   }
 
   function renderHist() {
+    if (!hist.getClientRects().length) return;
     renderViewBtns();
     const cur = A.cur;
     live = null;

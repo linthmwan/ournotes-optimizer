@@ -1,10 +1,11 @@
 import * as E from '../src/engine/index.js';
-import { h, debounce } from './ui-util.js';
+import { h, debounce, switcher } from './ui-util.js';
 
 // 持有資料編輯（帳號資料抽屜裡）。state 直接改在 A.state 上，改完呼叫 onChange。
 export function buildHoldings({ idx, game, A, onChange, holdWrap }) {
   let built = false;
   let q = '';
+  let current = 0;
   const cardRows = new Map(); // id -> {tr, inputs}
   const snapRows = new Map();
   const accInputs = [];
@@ -30,6 +31,7 @@ export function buildHoldings({ idx, game, A, onChange, holdWrap }) {
     r.own.checked = rc.owned;
     r.lv.max = E.levelLimit(idx, rc.card, rc.awake); r.lv.value = rc.level;
     r.aw.value = rc.awake; r.rk.value = rc.rank; r.sk.value = rc.liveSkillLevel;
+    r.gk.value = A.state.cards[id] && A.state.cards[id].gekisouSkillLevel == null ? '' : rc.gekisouSkillLevel;
   }
   function refreshSnapRow(id) {
     const r = snapRows.get(id); if (!r) return;
@@ -46,10 +48,13 @@ export function buildHoldings({ idx, game, A, onChange, holdWrap }) {
     const aw = num(rc.awake, 1, E.maxAwake(), (v) => { setCard(c.id, 'awake', v); refreshCardRow(c.id); onChange(); });
     const rk = num(rc.rank, 1, E.maxRank(idx, c), (v) => { setCard(c.id, 'rank', v); onChange(); });
     const sk = num(rc.liveSkillLevel, 1, 5, (v) => { setCard(c.id, 'liveSkillLevel', v); onChange(); });
+    const gk = num(rc.gekisouSkillLevel, 1, 5, (v) => { setCard(c.id, 'gekisouSkillLevel', v); onChange(); });
+    gk.placeholder = '預設 5';
+    if (A.state.cards[c.id] && A.state.cards[c.id].gekisouSkillLevel == null) gk.value = '';
     const tr = h('tr', {}, h('td', {}, own), h('td', { class: 'l' }, h('span', { class: 'rar ' + c.rarity }, c.rarity), ' ', E.cardLabel(idx, c)),
-      h('td', {}, lv), h('td', {}, aw), h('td', {}, rk), h('td', {}, sk));
+      h('td', {}, lv), h('td', {}, aw), h('td', {}, rk), h('td', {}, sk), h('td', {}, gk));
     tr.dataset.s = (E.cardLabel(idx, c) + c.rarity).toLowerCase();
-    cardRows.set(c.id, { tr, own, lv, aw, rk, sk });
+    cardRows.set(c.id, { tr, own, lv, aw, rk, sk, gk });
     return tr;
   }
   function snapRow(s) {
@@ -112,14 +117,20 @@ export function buildHoldings({ idx, game, A, onChange, holdWrap }) {
   function build() {
     cardRows.clear(); snapRows.clear(); accInputs.length = 0;
     const th = (...t) => h('thead', {}, h('tr', {}, t.map((x, i) => h('th', { class: i === 1 ? 'l' : '' }, x))));
-    const searchIn = h('input', { type: 'search', placeholder: '搜尋卡片／Snap', oninput: debounce((e) => { q = e.target.value.trim().toLowerCase(); filterRows(); }, 150) });
-    holdWrap.replaceChildren(h('div', { class: 'hold' },
-      h('div', { class: 'panel' }, h('h2', {}, '持有資料'), h('div', { class: 'note' }, '只有勾選「持有」的卡片與快照會參與配隊。匯入 OtoNote 後，清單中未取得的項目會取消勾選。修改後會自動儲存。特訓（1～5）會改變等級上限；覺醒階 = 隊長技能等級（紫色星 = 5；金色星涵蓋 2～4，請看卡片的隊長技能等級來填）。'), h('div', { class: 'filters', style: 'margin-top:6px' }, searchIn)),
-      h('div', { class: 'panel' }, h('h2', {}, `卡片（${game.cards.length}）`), btns('card'),
-        h('div', { class: 'tbl' }, h('table', {}, th('持有', '卡片', '等級', '特訓', '覺醒（星）', 'Live 技能 Lv'), h('tbody', {}, game.cards.map(cardRow))))),
-      h('div', { class: 'panel' }, h('h2', {}, `Snap（${game.snaps.length}）`), btns('snap'),
-        h('div', { class: 'tbl' }, h('table', {}, th('持有', 'Snap', '等級', '突破'), h('tbody', {}, game.snaps.map(snapRow))))),
-      accountSection()));
+    const searchIn = h('input', { type: 'search', placeholder: '搜尋團員卡或快照', value: q, oninput: debounce((e) => {
+      q = e.target.value.trim().toLowerCase(); filterRows();
+    }, 150) });
+    const filter = h('div', { class: 'filters', hidden: current === 2 }, searchIn,
+      h('span', { class: 'note' }, '只有勾選「持有」的卡片和快照會加入編隊。'));
+    const cards = h('div', { class: 'panel' }, btns('card'),
+      h('details', { class: 'note' }, h('summary', {}, '特訓和覺醒怎麼填？'), '特訓會改變等級上限。覺醒階等於隊長技能等級，紫星為 5，金星請依隊長技能等級填 2 到 4。'),
+      h('div', { class: 'tbl' }, h('table', {}, th('持有', '卡片', '等級', '特訓', '覺醒（星）', 'Live 技能 Lv', '激奏技能 Lv'), h('tbody', {}, game.cards.map(cardRow)))));
+    const snaps = h('div', { class: 'panel' }, btns('snap'),
+      h('div', { class: 'tbl' }, h('table', {}, th('持有', '快照', '等級', '突破'), h('tbody', {}, game.snaps.map(snapRow)))));
+    const account = accountSection();
+    const tabs = switcher('帳號設定', [[`團員卡 (${game.cards.length})`, cards], [`快照 (${game.snaps.length})`, snaps], ['帳號加成', account]],
+      current, i => { current = i; filter.hidden = i === 2; });
+    holdWrap.replaceChildren(h('div', { class: 'hold' }, tabs.nav, filter, cards, snaps, account));
     built = true;
     filterRows();
   }

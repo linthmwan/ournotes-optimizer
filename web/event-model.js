@@ -302,3 +302,54 @@ export function trialSlotLabels(idx, team, stat) {
     snapStat: (stat?.[i]?.snap ?? 0) / 100,
   }));
 }
+
+// SKIP 沿用歌曲紀錄的評價。團員卡和快照的加成互相獨立，每名角色只能選一張卡。
+export function skipTeam(idx, state, event) {
+  const best = (ids, bonus, group) => {
+    const byGroup = new Map();
+    for (const id of ids) {
+      const value = bonus(idx,state,event,id).value, key = group(id);
+      const prev = byGroup.get(key);
+      if (!prev || value > prev.value) byGroup.set(key,{id,value});
+    }
+    return [...byGroup.values()].sort((a,b)=>b.value-a.value || a.id-b.id).slice(0,5);
+  };
+  const cards = best(E.ownedCardIds(idx,state),E.cardEventBonus,id=>idx.cards.get(id).characterId);
+  if (cards.length < 5) return null;
+  const snaps = best(E.ownedSnapIds(idx,state),E.snapEventBonus,id=>id);
+  const slots = cards.map(({id},i)=>({cardId:id,snapId:snaps[i]?.id ?? null}));
+  const leaderSlot = E.LEADER_SLOT;
+  [slots[0],slots[leaderSlot]] = [slots[leaderSlot],slots[0]];
+  return {slots,leaderSlot};
+}
+
+export function skipReward(idx, state, event, {rank, boost=0, cost, challenge=false, team=skipTeam(idx,state,event)}) {
+  if (!team) return null;
+  const bonus = E.teamEventBonus(idx,state,team,event);
+  const reward = challenge ? E.challengeEventReward : E.liveEventReward;
+  return {team, bonus, ...reward(idx,event,{rank,boost,cost,bonus})};
+}
+
+// 活動推薦頁只重算這支隊伍。一般演出沿用總表未捨去的期望值，挑戰演出先乘消耗倍率再捨去。
+export function evaluateEventPick(idx, state, event, team, song, pc, opts) {
+  const { goal, boost = 0 } = opts;
+  if (goal === 'skip') return skipReward(idx, state, event, { ...opts, team });
+  if (!pc || pc.musicId !== song.id) throw new Error('樂曲與譜面不符');
+  if (goal === 'trial') {
+    const power = E.challengeTeamPower(idx, state, team, event, song.id, E.computeTeamPower);
+    const mean = E.teamOrderScores(idx, state, team, pc, power, opts).average;
+    return { team, mean, power: power.total, stat: E.teamStatBonus(idx, state, team, event).slots };
+  }
+  const challenge = goal === 'challenge';
+  const ev = challenge ? E.evaluateChallengeTeam(idx, state, team, event, song.id, pc, opts)
+    : E.evaluateEventTeam(idx, state, team, song, pc, event, opts);
+  const rate = E.liveBoostRate(idx, boost);
+  const rewards = challenge || goal === 'custom' ? ev.expected
+    : { point: ev.value.point * rate.eventPointRate, item: ev.value.item * rate.rewardRate };
+  const top = Math.max(...song.scoreRanks.map(([rank]) => rank));
+  return {
+    ...rewards, team, power: ev.power.total, mean: challenge ? ev.average : ev.score.total,
+    ranks: ev.rankProbs.map(({rank, p}) => [rank, p]), topProb: ev.rankProbs.find(r => r.rank === top)?.p ?? 0,
+    evaluation: ev,
+  };
+}

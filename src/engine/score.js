@@ -257,7 +257,7 @@ export function estimateScore(idx, state, team, pc, power, opts = {}) {
   return out;
 }
 
-export function estimateScoreForOrder(idx, state, team, pc, power, opts, order) {
+export function estimateScoreForOrder(idx, state, team, pc, power, opts, order, skillTrace = null) {
   const p = Math.max(0, Math.min(1, opts.perfectRate ?? 1));
   const greatPct = (idx.scoring.judgementPercent['4'] ?? 80) / 100;
   // opts.judgeMix＝{ perfect, great, good }：不斷連擊的判定裡各佔的比例（breaks.js 依判定數算）。沒給時沿用 perfectRate（其餘當 GREAT）。
@@ -325,6 +325,11 @@ export function estimateScoreForOrder(idx, state, team, pc, power, opts, order) 
     // 窗內判定倍率變高的部分（GREAT→PERFECT）也算進技能貢獻
     const convertGain = base * (jmw - jm) * sumWc;
     extra += convertGain + liveGain;
+    // 激奏需要逐判定的技能分數（含 GREAT 轉換、長押權重與技能起點例外）。
+    if (skillTrace && sumWc) {
+      const rate = (convertGain + liveGain) / sumWc;
+      for (let i = win.i0; i < win.i1; i++) skillTrace[i] += rate * pc.wc[i];
+    }
     // 每 N 次 PERFECT 分數 UP（累加，有上限）
     for (const c of snap.cumulative) {
       const cEnd = lowerBound(pc.t, win.start + c.seconds * 1000);
@@ -332,7 +337,9 @@ export function estimateScoreForOrder(idx, state, team, pc, power, opts, order) 
       for (let i = win.i0; i < cEnd; i++) {
         if (pc.isBreak?.[i]) continue; // BAD／MISS 那一個判定不算 PERFECT
         const rate = Math.min(Math.floor(perfects / c.every) * c.value, c.max);
-        snapExtra += (base * pc.wc[i] * pw * rate) / R;
+        const gain = (base * pc.wc[i] * pw * rate) / R;
+        snapExtra += gain;
+        if (skillTrace) skillTrace[i] += gain;
         perfects += pw;
       }
     }

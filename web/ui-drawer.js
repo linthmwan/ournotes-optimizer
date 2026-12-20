@@ -3,7 +3,7 @@ import { local } from './otonote-link.js';
 import { h, trapFocus } from './ui-util.js';
 import { buildHoldings } from './ui-holdings.js';
 
-export function buildDrawer({ idx, game, A, act }) {
+export function buildDrawer({ idx, game, A, act, drawerSummary }) {
   const body = h('div', { class: 'db' });
   const holdWrap = h('div');
   const fileIn = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', onchange: (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) act.importFile(f); } });
@@ -14,13 +14,13 @@ export function buildDrawer({ idx, game, A, act }) {
     body);
   const holdings = buildHoldings({ idx, game, A, onChange: () => act.stateChanged(), holdWrap });
   body.append(
-    h('div', { class: 'panel' }, h('h2', {}, '快速設定'),
+    h('div', { class: 'panel' }, h('h2', {}, '快速設定', drawerSummary),
       h('div', { class: 'actions', style: 'margin-top:0' },
         local ? h('button', { class: 'primary', onclick: () => act.loadMyAccount(), title: '載入最新的團員卡、快照、角色等級、樂團道具與 T.G.W' }, '載入我的帳號') : null,
         h('button', { onclick: () => act.loadFullPool(), title: '全部卡片與快照都持有、滿等滿特訓滿覺醒；帳號加成歸零' }, '改成全卡池滿等'),
         h('button', { onclick: () => act.exportJson() }, '匯出 JSON'),
         h('button', { onclick: () => fileIn.click() }, '匯入 JSON'), fileIn)),
-    h('div', { class: 'panel' }, h('h2', {}, '用 OtoNote 更新帳號'),
+    h('details', { class: 'panel' }, h('summary', {}, '如何用 OtoNote 更新帳號？'),
       h('div', { class: 'note' }, local
         ? '按上方「OtoNote 本機登入」，在本機工具選台港澳服，登入並讀取養成。工作台會自動更新帳號和兩份總表，無須下載 JSON。'
         : '按上方「匯入 OtoNote」，前往 OtoNote 登入、同步並匯出養成備份，回來選取 JSON。瀏覽器會自動配隊並重算一般歌曲總表。'),

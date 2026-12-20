@@ -4,17 +4,9 @@
 .sync-steps:not([hidden]) { display: flex; gap: 4px; flex-basis: 100%; }
 .sync-steps i { height: 3px; flex: 1; background: var(--line2); }
 .sync-steps i.lit { background: var(--acc); }
-.topbar { column-gap: 14px; }
 .sync-status .oto-open { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line2); text-decoration: none; }
 @media (max-width: 760px) {
-  .topbar { position: static; gap: 8px; padding: 10px 12px; }
-  .topbar .brand { width: 100%; }
-  .topbar .spacer { display: none; }
-  .topbar button, .sync-status button, .sync-status a { min-height: 40px; }
   .sync-status:not([hidden]) { padding: 12px; gap: 10px; }
   .sync-status span { flex-basis: 100%; }
   .sync-status .oto-open, .sync-status .primary { flex: 1 1 auto; text-align: center; }
-  .wb { grid-template-columns: minmax(0, 1fr); }
-  .songs { height: max(42vh, 335px); }
 }
-.brand .owned-summary { font-size: 12px; color: var(--ink); margin: 3px 0; }

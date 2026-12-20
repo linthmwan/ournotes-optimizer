@@ -27,7 +27,7 @@ export function buildAnalysis({ idx, A }) {
         h('td', {}, Number(w.durationSec).toFixed(1) + (w.extendSec ? `（含延長 ${Number(w.extendSec).toFixed(1)}）` : '')),
         h('td', {}, fmt(w.judgements)), h('td', {}, fmt(w.extra)));
     });
-    el.replaceChildren(h('h2', {}, '計算明細'),
+    el.replaceChildren(
       h('div', {},
         h('details', {}, h('summary', {}, '技能時段表（其中一種發動順序：第 k 個時間點由第 k 格發動）'),
           h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['順序', '成員', '技能', '時間（秒）', '秒數', '判定數', '加分'].map((t, i) => h('th', { class: i === 1 || i === 2 ? 'l' : '' }, t)))), h('tbody', {}, wrows))))),
