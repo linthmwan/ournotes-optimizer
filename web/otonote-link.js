@@ -38,3 +38,44 @@ export function buildWebImport(importFile) {
   }
   return { button, banner };
 }
+
+// 舊版未匯入時也會自動儲存「全卡池」和一支推薦隊伍，不能用 team 判斷是否已有帳號。
+export function hasAccount(bundle, game) {
+  const s = bundle?.state;
+  if (!s?.cards || Array.isArray(s.cards) || typeof s.cards !== 'object' ||
+      !s.snaps || Array.isArray(s.snaps) || typeof s.snaps !== 'object') return false;
+  const known = (items, data) => items.some(({id}) => data[id] && typeof data[id] === 'object');
+  return known(game.cards, s.cards) || known(game.snaps, s.snaps) ||
+    (bundle.accountReady === true && !Object.keys(s.cards).length && !Object.keys(s.snaps).length);
+}
+
+export function buildWelcome(onImport, logo) {
+  const status = h('p', { role: 'status' });
+  const select = h('button', { class: 'primary', onclick: () => file.click() }, '匯入 JSON 開始組隊');
+  const file = h('input', { type: 'file', hidden: true, accept: '.json,application/json',
+    async onchange() {
+      const selected = file.files?.[0];
+      file.value = '';
+      if (!selected) return;
+      select.disabled = true;
+      status.textContent = '正在核對卡庫…';
+      try { await onImport(selected); }
+      catch (err) {
+        status.textContent = '匯入失敗，' + (err instanceof SyntaxError ? '請選擇有效的 JSON 檔。' : err.message);
+        select.disabled = false;
+      }
+    } });
+  return h('main', { class: 'welcome' },
+    h('div', { class: 'brand' }, logo, h('b', {}, 'Our Notes')),
+    h('h1', {}, '先匯入卡庫，再開始組隊'),
+    h('p', {}, '依照你持有的團員卡、快照和養成等級，計算每首歌的推薦隊伍。'),
+    h('section', {},
+      h('h2', {}, '1　取得養成備份'),
+      h('p', {}, '在 OtoNote 選擇台港澳服，登入並同步卡庫，再按「匯出養成備份」。'),
+      h('a', { href: growthPage, target: '_blank', rel: 'noopener noreferrer' }, '開啟 OtoNote ↗')),
+    h('section', {},
+      h('h2', {}, '2　選擇備份檔'),
+      h('p', {}, '可使用 OtoNote 養成 JSON 或工作台匯出的帳號 JSON。'),
+      file, select, status),
+    h('small', {}, '卡庫只儲存在這個瀏覽器。關閉所有無痕視窗後，下次需要重新匯入。'));
+}

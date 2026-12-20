@@ -10,3 +10,14 @@
   .sync-status span { flex-basis: 100%; }
   .sync-status .oto-open, .sync-status .primary { flex: 1 1 auto; text-align: center; }
 }
+
+.welcome { max-width: 540px; margin: 0 auto; padding: clamp(32px, 10vh, 110px) 22px 30px; }
+.welcome .brand { color: var(--acc); }
+.welcome h1 { margin: 20px 0 8px; font-size: clamp(22px, 5vw, 30px); }
+.welcome h2 { margin: 0; font-size: 16px; }
+.welcome p { color: var(--mute); margin: 6px 0 14px; line-height: 1.7; }
+.welcome section { border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; background: var(--s1); margin: 16px 0; }
+.welcome button { width: 100%; padding: 11px; }
+.welcome small { display: block; color: var(--mute); }
+.welcome [role=status]:empty { display: none; }
+.welcome [role=status] { color: #ffb79c; margin: 12px 0 0; }

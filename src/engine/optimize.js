@@ -117,7 +117,7 @@ const unitBase = (pc, idx) => (idx.scoring.noteScoreFactor * (pc.levelFactor ?? 
  * 「卡×快照」的貢獻表：a＝快照讓這張卡多出的綜合力（與樂曲、隊伍無關）；q＝這張卡（裝這張快照時）的期望技能權重（每 1 綜合力）。
  * a 只跟帳號狀態有關，可以跨樂曲共用（shared.a）；q 跟譜面有關，每次重算（以快照的技能效果特徵快取）。
  */
-function makePairTable(idx, state, pc, opts, cardIds, snapIds, shared) {
+export function makePairTable(idx, state, pc, opts, cardIds, snapIds, shared) {
   const aCache = shared?.a ?? new Map();
   const qCache = shared?.q ?? new Map(); // q 跟譜面與 PERFECT 率／LIFE 有關：共用時呼叫端要確保是同一首、同條件
   const unit = { total: 1, unsupported: [] };
