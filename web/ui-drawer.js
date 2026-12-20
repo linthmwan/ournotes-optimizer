@@ -21,8 +21,10 @@ export function buildDrawer({ idx, game, A, act }) {
         h('button', { onclick: () => act.exportJson() }, '匯出 JSON'),
         h('button', { onclick: () => fileIn.click() }, '匯入 JSON'), fileIn)),
     h('div', { class: 'panel' }, h('h2', {}, '用 OtoNote 更新帳號'),
-      h('div', { class: 'note' }, '可以從工作台上方同步帳號，或按「匯入 JSON」選取台港澳服的 OtoNote 養成檔。匯入後會自動配隊並重算一般歌曲總表。'),
-      h('div', { class: 'note' }, '同步工具另會重算活動總表。匯入將取代目前卡庫與鎖定設定，保留手動修改請先匯出備份。')),
+      h('div', { class: 'note' }, local
+        ? '按上方「OtoNote 本機登入」，在本機工具選台港澳服，登入並讀取養成。工作台會自動更新帳號和兩份總表，無須下載 JSON。'
+        : '按上方「匯入 OtoNote」，前往 OtoNote 登入、同步並匯出養成備份，回來選取 JSON。瀏覽器會自動配隊並重算一般歌曲總表。'),
+      h('div', { class: 'note' }, '匯入養成會替換目前卡庫和鎖定設定。要保留手動修改，請先匯出備份。')),
 
     holdWrap);
   let release = () => {};
