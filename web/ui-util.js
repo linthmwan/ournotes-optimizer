@@ -16,6 +16,21 @@ export function h(tag, props, ...kids) {
   return e;
 }
 export const fmt = (n) => (Number.isFinite(Number(n)) ? Math.round(Number(n)).toLocaleString('en-US') : '—');
+// 切換時保留原節點，搜尋、捲動位置和背景試算都能延續。
+export function switcher(label, entries, initial = 0, onChange = () => {}) {
+  const nav = h('nav', { class: 'tool-nav', 'aria-label': label });
+  function select(index) {
+    entries.forEach(([, panel], i) => {
+      panel.hidden = i !== index;
+      nav.children[i].setAttribute('aria-pressed', String(i === index));
+    });
+  }
+  entries.forEach(([name, panel], i) => nav.append(h('button', {
+    'aria-controls': panel.id || null, onclick() { select(i); onChange(i); },
+  }, name)));
+  select(initial);
+  return { nav, select };
+}
 export const TYPE_COLORS = { 1: '#e5484d', 2: '#3b82f6', 3: '#22a06b', 4: '#d9a000', 5: '#8b5cf6' };
 export const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },

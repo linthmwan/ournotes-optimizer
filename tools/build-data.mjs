@@ -294,6 +294,8 @@ const scoring = {
     }
     return out;
   })(),
+  luckBase: load('MasterLiveGekisouLuckBasePoint').map((r) => [r._noteCategory, r._noteSimulateJudgement, r._basePoint, r._weight]),
+  luckLots: load('MasterLiveGekisouLuckBonusLot').map((r) => [r._chanceLotType, r._lotResult, r._weight]),
   raw: settings,
 };
 
@@ -443,6 +445,7 @@ for (const s of songs) {
 
 const source = JSON.parse(fs.readFileSync(path.join(RAW, version, 'SOURCE.json'), 'utf8').replace(/^﻿/, ''));
 const versions = JSON.parse(fs.readFileSync(path.join(MASTER, 'versions.json'), 'utf8').replace(/^﻿/, ''));
+const leagueBands = new Map(load('MasterArenaLeague').map(r => [r._id, r._bandId]));
 const game = {
   meta: { builtAt: new Date().toISOString(), rawVersion: version, ...versions, source },
   types: Object.entries(TYPE_NAMES).map(([id, name]) => ({ id: Number(id), name })),
@@ -454,6 +457,14 @@ const game = {
   skills,
   account,
   scoring,
+  arena: {
+    seasons: load('MasterArenaSeason').map(r => ({ id: r._id, startAt: twTime(r._startAt), endAt: twTime(r._endAt) })),
+    rules: load('MasterArenaLeagueRegulation').map(r => ({
+      bandId: leagueBands.get(r._leagueId), musicType: r._liveMusicType,
+      missions: [r._gekisouMission1, r._gekisouMission2, r._gekisouMission3],
+      startAt: twTime(r._startAt), endAt: twTime(r._endAt),
+    })),
+  },
   songs,
   events,
   eventCommon,
@@ -466,6 +477,8 @@ if (tickMismatch.length) {
   process.exit(1);
 }
 fs.mkdirSync(OUT, { recursive: true });
+const titles = Object.fromEntries(textRows.filter(r=>/^Music_Tilte_\d+$/.test(r._id)).map(r=>[r._id.split('_').at(-1), [r._japanese, r._traditionalChinese, r._english]]));
+fs.writeFileSync(path.join(OUT,'song-titles.js'), 'export default ' + JSON.stringify(titles,null,2) + ';\n');
 fs.writeFileSync(path.join(OUT, 'game.json'), JSON.stringify(game));
 writeProgress(version, load);
 console.log(

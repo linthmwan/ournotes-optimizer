@@ -1,3 +1,4 @@
+import titles from './data/song-titles.js';
 // 「全曲目總表」的資料與查詢邏輯（不碰 DOM）。畫面（ui-songtable.js 或之後重新設計的介面）只呼叫這裡的函式，
 // 方便換皮；Node 測試也直接用這份（tests/songtable-model.test.mjs）。
 // 資料來源：presets/song-table.json，由 tools/build-song-table.mjs 依 presets/my-account.json 產生。
@@ -87,6 +88,14 @@ export function savedSelection(table, k) {
   };
 }
 
+export function songTitle(song) {
+  return titles[song.id]?.[0] || song.title;
+}
+
+export function matchesTitle(song, q) {
+  return !q || [song.title,...(titles[song.id] || [])].some(t=>t?.toLowerCase().includes(q.toLowerCase()));
+}
+
 /**
  * 查詢歌曲列（搜尋歌名、依樂團篩選、排序），回傳畫面要的欄位。
  * @param opts { q?: string, band?: number|string, sort?: SORTS[].id, k?: number, savedN?: number（只看用存隊第 n 隊的歌） }
@@ -105,7 +114,7 @@ export function querySongs(table, opts = {}) {
       const ps = sel?.perSong?.[j];
       return {
         id: r.id,
-        title: r.title,
+        title: songTitle(r),
         bandIds: r.bandIds,
         level: r.level,
         notes: r.notes,
@@ -120,7 +129,7 @@ export function querySongs(table, opts = {}) {
         saved: ps ? { n: ps[0], lossPct: ps[1], isBest: ps[1] === 0, same: ps[1] > 0 && ps[1] < noise } : null,
       };
     })
-    .filter((r) => (!q || r.title.toLowerCase().includes(q)) && (!band || r.bandIds.includes(band)) && (!opts.savedN || r.saved?.n === opts.savedN))
+    .filter((r) => matchesTitle(r, q) && (!band || r.bandIds.includes(band)) && (!opts.savedN || r.saved?.n === opts.savedN))
     .sort(sort.cmp);
 }
 
@@ -131,6 +140,11 @@ export function pickTable(fileTable, cachedTable, state) {
   if (fileTable?.accountFingerprint === fp) return { table: fileTable, source: 'file' };
   const newest = [fileTable, cachedTable].filter(Boolean).sort((a, b) => String(b.generatedAt).localeCompare(String(a.generatedAt)))[0] ?? null;
   return { table: newest, source: newest === cachedTable ? 'browser' : 'file' };
+}
+
+/** 存隊數：沿用使用者選的 k；還沒選過（null）或總表沒有這個 k 時，用建議值。 */
+export function validK(table, k) {
+  return k && table.saved.strict[k - 1] ? k : table.saved.recommendedK;
 }
 
 /**

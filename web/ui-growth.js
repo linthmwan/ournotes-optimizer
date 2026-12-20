@@ -68,20 +68,23 @@ export function buildGrowth({ idx, A, loadChart }) {
         table(S.all.rows.filter((x) => x.avgGainPct > 0).slice(0, 12).map((x) => h('tr', {}, h('td', { class: 'l' }, x.cand.kind), h('td', { class: 'l' }, x.cand.label), h('td', { class: 'l sub' }, x.cand.detail), h('td', {}, `+${x.avgGainPct.toFixed(3)}%`))), [['種類', 1], ['對象', 1], ['變化', 1], ['全曲目平均增益']]));
     }
     const scopeSel = h('select', { 'aria-label': '全曲目試算範圍', disabled: !!S.running, onchange: (e) => { S.scope = e.target.value; } },
-      h('option', { value: 'relevant' }, `總表前 3 名隊伍用到的卡與快照（${nRel} 項，約 ${Math.max(1, Math.round((nRel * 100 * 0.045) / 60))} 分鐘）`),
+      h('option', { value: 'relevant' }, `前 3 名隊伍（${nRel} 項，約 ${Math.max(1, Math.round((nRel * 100 * 0.045) / 60))} 分鐘）`),
       h('option', { value: 'all' }, `全部單步升級（${nAll} 項，約 ${Math.round((nAll * 100 * 0.045) / 60)} 分鐘）`));
     scopeSel.value = S.scope;
     el.replaceChildren(
       h('h2', {}, '養成建議', h('span', { class: 'badge same' }, '試算、未實測')),
-      h('div', { class: 'note' }, `每次只升一步（演出技能 +1、卡片等級到上限、特訓 +1、覺醒 +1、快照等級到上限、快照突破 +1、樂團道具 +1、角色等級 +1），升完重新編隊，看最佳分數多多少。只算分數增益，不算素材成本（素材資料沒有驗證）。目前帳號共 ${nAll} 項可升級。`),
-      h('div', { class: 'actions' },
-        h('button', { class: 'primary', disabled: !!S.running || !A.pc, onclick: runSong }, `試算這首歌（${nAll} 項）`),
-        scopeSel,
-        h('button', { disabled: !!S.running, onclick: runAll }, '試算全曲目平均'),
-        S.running ? h('button', { onclick: () => S.ctl?.abort() }, '取消試算') : null),
+      h('div', { class: 'note' }, '比較每項升級能增加多少分。試算會重新編隊，不計素材成本。'),
+      h('details', { class: 'note' }, h('summary', {}, '試算哪些升級？'), '卡片和快照升至等級上限，其餘項目每次升一級，包含演出技能、特訓、覺醒、快照突破、樂團道具和角色等級。'),
+      ...(S.running ? [h('button', { onclick: () => S.ctl?.abort() }, '取消試算')] : []),
       progEl,
-      h('div', { class: 'growth-grid' }, h('div', {}, h('h3', {}, '這首歌'), ...(songBox.length ? songBox : [h('div', { class: 'note' }, '按「試算這首歌」（約 10～40 秒）。')])),
-        h('div', {}, h('h3', {}, '全曲目平均'), ...(allBox.length ? allBox : [h('div', { class: 'note' }, '按「試算全曲目平均」（時間較長，可以取消）。')]))));
+      h('div', { class: 'growth-grid' },
+        h('div', {}, h('h3', {}, A.song().title + ' · ' + A.diff.toUpperCase()),
+          h('div', { class: 'note' }, '約需 10～40 秒'),
+          h('button', { class: 'primary', disabled: !!S.running || !A.pc, onclick: runSong }, `試算這首歌（${nAll} 項）`),
+          h('div', { class: 'scroll' }, songBox)),
+        h('div', {}, h('h3', {}, '全曲目平均 · EXPERT'), scopeSel,
+          h('button', { disabled: !!S.running, onclick: runAll }, '試算全曲目平均'),
+          h('div', { class: 'scroll' }, allBox))));
     renderProgress();
   }
   return { el, render };

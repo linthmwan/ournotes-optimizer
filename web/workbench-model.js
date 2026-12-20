@@ -4,6 +4,14 @@ import * as E from '../src/engine/index.js';
 
 export const NOISE_PCT = 2; // 技能順序隨機的浮動約 ±2%：差距小於這個＝「差不多」
 
+// 活動總表有各技能順序的評價分布（挑戰曲沒有平均分），其他情況依顯示的分數查表。
+export function predictedRank(idx, songId, score, ranks) {
+  const likely = ranks?.filter(([, p]) => p > 0).sort((a, b) => b[1] - a[1])[0];
+  const rank = likely?.[0] ?? (Number.isFinite(score) ? E.scoreRankOf(idx, songId, Math.round(score)) : null);
+  if (rank == null) return null;
+  return { name: E.scoreRankName(idx, rank), probability: likely?.[1] ?? null };
+}
+
 /** 目前隊伍＋鎖定狀態 → 引擎的 locks。同一格的卡與快照都鎖 → 綁在一起（這張卡一定裝這張快照）。 */
 export function enginelocks(team, lockCards, lockSnaps) {
   const out = [];
@@ -23,6 +31,25 @@ export function enginelocks(team, lockCards, lockSnaps) {
 export function recommend(idx, state, song, pc, opts = {}, locks = []) {
   const r = E.optimizeTeam(idx, state, song, pc, { perfectRate: opts.perfectRate, lifeAtActivation: opts.lifeAtActivation, locks, topN: 3, pairCache: opts.pairCache });
   return { team: r.team, ranked: r.ranked ?? [], proven: r.proven, notes: r.notes, stats: r.stats };
+}
+
+/** 總表只涵蓋未鎖定的 EXPERT 全 PERFECT。重算候選分數，舊資料或條件不同就交回完整搜尋。 */
+export function tableRecommendation(idx, state, song, pc, table, diff, opts, locks) {
+  if (!table || diff !== 'expert' || opts.perfectRate !== 1 || opts.lifeAtActivation !== 1000 ||
+      locks.length || table.accountFingerprint !== E.stateFingerprint(state) ||
+      !(Date.parse(table.generatedAt) >= Date.parse(idx.game.meta.builtAt))) return null;
+  const row = table.songs.find(r => r.id === song.id);
+  if (!row?.proven || row.notes !== song.charts.expert.notes || !Array.isArray(row.alts)) return null;
+  const ranked = [];
+  for (const entry of [row, ...row.alts]) {
+    const team = table.teams[entry.team];
+    if (team?.leaderSlot !== E.LEADER_SLOT || team.slots?.length !== 5 ||
+        !team.slots.every(s => idx.cards.has(s?.cardId) && (s.snapId == null || idx.snaps.has(s.snapId)))) return null;
+    const { score, power } = E.evaluateTeam(idx, state, team, song, pc, opts);
+    if (score.total !== entry.mean || power.total !== entry.power) return null;
+    ranked.push({ team, score, power });
+  }
+  return { team: ranked[0].team, ranked, proven: true };
 }
 
 /** 評估隊伍（含 120 種發動順序的分數）。 */
@@ -177,8 +204,10 @@ export function slotDetails(idx, state, team) {
         title: sn.title,
         name: sn.name,
         type: sn.type,
+        typeName: idx.types.get(sn.type)?.name ?? '',
         level: rs.level,
         rank: rs.rank,
+        skillLevels: [...new Set(sn.skillIds.map((_, j) => lv[j] ?? 1))],
         typeLink: sn.type === c.type,
         percents: pct.map((x) => x / 100),
         effects: sn.skillIds.map((sid, j) => (idx.skills.snap[sid]?.levels?.[lv[j] ?? 1]?.text ?? idx.skills.snap[sid]?.name ?? '').replace(/\s+/g, '')).filter(Boolean),

@@ -92,8 +92,10 @@ export function buildOtoNote(apply) {
         show(messages.publishing, 4);
         try {
           const result = await readResult();
-          await apply(result);
-          finish('同步完成，已更新帳號、一般歌曲與活動總表。');
+          const applied = await apply(result);
+          finish(applied?.unchanged
+            ? '同步完成，養成數值與工作台相同，已更新一般歌曲與活動總表。'
+            : '同步完成，已更新帳號、一般歌曲與活動總表。');
         }
         catch { finish('資料已更新，工作台載入失敗。請重新開啟「帳號資料 → 載入我的帳號」。'); }
         return;

@@ -5,11 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Our Notes 組隊工作台（非官方）</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 10v4m4-8v12m4-16v20m4-15v10m4-13v16m4-11v6' stroke='%239aabff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="data/game.json" as="fetch" crossorigin>
+<link rel="preload" href="members.png" as="image">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="otonote.css">
 </head>
 <body>
-<div id="app"><p class="loading">載入資料中…</p></div>
-<script type="module" src="app.js"></script>
+<div id="app"><div class="loading" role="status">載入資料中…</div></div>
+<script>
+// 模組下載失敗時 app.js 本身無法顯示錯誤。整頁只重試一次，避免無限重新整理。
+const loading = document.querySelector('.loading');
+const retryKey = 'ournotes-optimizer:boot-retry';
+function showRetry(message) {
+  if (!loading.isConnected) return;
+  const button = document.createElement('button');
+  button.textContent = '重新載入';
+  button.onclick = () => location.reload();
+  loading.replaceChildren(message, button);
+}
+const timeout = setTimeout(() => showRetry('載入時間較長，請檢查連線或再試一次。'), 8000);
+import('./app.js').then(app => app.boot()).then(() => {
+  try { sessionStorage.removeItem(retryKey); } catch {}
+}).catch(error => {
+  console.error(error);
+  if (!loading.isConnected) return;
+  try {
+    if (!sessionStorage.getItem(retryKey)) {
+      sessionStorage.setItem(retryKey, '1');
+      location.reload();
+      return;
+    }
+  } catch {}
+  showRetry('無法載入工作台，請確認連線後再試。');
+}).finally(() => clearTimeout(timeout));
+</script>
 </body>
 </html>

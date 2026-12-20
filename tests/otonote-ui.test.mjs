@@ -56,11 +56,12 @@ test('本機登入只呼叫同源服務，完成後自動讀回卡庫和兩份�
     return Response.json(presets[url.slice('presets/'.length, -5)]);
   });
   let result;
-  const { button } = buildOtoNote(data => { result = data; });
+  const { button, banner } = buildOtoNote(data => { result = data; return { unchanged: true }; });
   assert.equal(urls.length, 0);
   button.click();
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(urls, ['/api/token', '/api/otonote/start', 'presets/my-account.json', 'presets/song-table.json', 'presets/event-table.json']);
   assert.deepEqual(result, { state: presets['my-account'].state, songs: presets['song-table'], events: presets['event-table'] });
   assert.equal(button.disabled, false);
+  assert.match(banner.children[1].textContent, /養成數值與工作台相同/);
 });

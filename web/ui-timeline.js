@@ -16,7 +16,7 @@ export function buildTimeline({ A, onOrderChange = () => {} }) {
   const matrixWrap = h('div', { class: 'scroll' });
   const details = h('details', { class: 'tl-matrix' }, h('summary', {}, '誰排哪個位置最賺（5×5：成員 × 技能 1～5 的加分）'), matrixWrap);
   const el = h('section', { class: 'panel', 'aria-label': '技能時間軸' },
-    h('h2', {}, '技能時間軸', h('span', { class: 'note', style: 'font-weight:400;letter-spacing:0' }, '演出技能每人發動一次、順序隨機（120 種等機率）；這張圖一次看一種順序。')),
+    h('div', { class: 'note' }, '技能每人發動一次，120 種順序的機率相同。選擇兩名團員就能交換發動順序。'),
     h('div', { class: 'tl-ctl' }, repBar, randBtn), head, orderRow, wrap, details);
   let picked = null; // 手動對調：先選中的技能位置
   let binCycle = { key: null, i: 0 };
@@ -169,6 +169,7 @@ export function buildTimeline({ A, onOrderChange = () => {} }) {
   }
 
   function render() {
+    if (!el.getClientRects().length) return;
     const tl = A.timeline;
     if (!tl) { repBar.replaceChildren(); head.replaceChildren(); orderRow.replaceChildren(); matrixWrap.replaceChildren(); wrap.replaceChildren(h('div', { class: 'note' }, '—')); return; }
     const sel = ensureSel();
@@ -178,7 +179,7 @@ export function buildTimeline({ A, onOrderChange = () => {} }) {
     renderChart(tl, one);
     renderMatrix(tl, sel);
   }
-  window.addEventListener('resize', debounce(() => { if (A.timeline) renderChart(A.timeline, X.singleOrderTimeline(A.timeline, ensureSel().order)); }, 150));
+  window.addEventListener('resize', debounce(() => { if (A.timeline && el.getClientRects().length) renderChart(A.timeline, X.singleOrderTimeline(A.timeline, ensureSel().order)); }, 150));
   /** 逐一檢視點了某一條：直接顯示那一種順序。 */
   function showOrder(order, label) {
     if (!A.timeline) return;

@@ -3,7 +3,8 @@ export { createIndex, cardLabel, snapLabel, STAT_NAMES, DIFFICULTIES, levelLimit
 export { emptyState, defaultAccount, resolveCard, resolveSnap, ownedCardIds, ownedSnapIds } from './state.js';
 export { computeTeamPower, cardBaseStats, mulRateF32, tgwRate, snapPercents, totalRankBonus, BREAKDOWN_KEYS, TYPE_LINK_BASE } from './power.js';
 export { prepareChart, estimateScore, liveSkillRates, snapLiveEffects, windowRange } from './score.js';
-export { estimateGekisouScore } from './gekisou.js';
+export { estimateGekisouScore, MISSION_NAMES } from './gekisou.js';
+export { arenaRuleAt, arenaSong, optimizeGekisouTeam } from './gekisou-optimize.js';
 export { evaluateTeam, optimizeTeam, assignSnapsExact, emptyTeam, LEADER_SLOT } from './optimize.js';
 export { stateFingerprint } from './fingerprint.js';
 export { LEADER_STAT_EFFECTS, LIVE_EFFECTS, SNAP_EFFECTS } from './skills.js';

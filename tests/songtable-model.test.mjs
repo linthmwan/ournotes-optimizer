@@ -33,7 +33,11 @@ test('總表查詢：搜尋、樂團篩選、排序、存隊欄位', async () =>
   const asc = M.querySongs(t, { sort: 'mean-asc' });
   assert.ok(asc.every((r, i) => i === 0 || asc[i - 1].mean <= r.mean));
   const kk = M.querySongs(t, { q: 'KILL' });
-  assert.deepEqual(kk.map((r) => r.title), ['KiLLKiSS']);
+  assert.ok(kk.some(r => r.title === 'KiLLKiSS'));
+  for (const term of ['黑色生日','黒のバースデイ','Black Birthday']) {
+    assert.deepEqual(M.querySongs(t,{q:term}).map(r=>r.title),['黒のバースデイ']);
+  }
+  assert.equal(M.querySongs(t,{q:'新人類會夢見'})[0].title,'新人類は仮想世界の夢を見るか？');
   const ave = M.querySongs(t, { band: '2' });
   assert.ok(ave.length > 0 && ave.every((r) => r.bandIds.includes(2)));
   assert.equal(M.querySongs(t, { band: 2, q: '迷星叫' }).length, 0);
@@ -61,4 +65,12 @@ test('總表的每一列：隊伍用引擎重算，綜合力與預估平均和�
     assert.equal(members.length, 5);
     assert.equal(members.filter((m) => m.isLeader).length, 1);
   }
+});
+
+test('存隊數：第一次匯入還沒選過 k 時用建議值，不會是 null；選過的有效值保留', () => {
+  const table = { saved: { strict: [{}, {}, {}, {}], recommendedK: 3 } };
+  assert.equal(M.validK(table, null), 3);
+  assert.equal(M.validK(table, undefined), 3);
+  assert.equal(M.validK(table, 2), 2);
+  assert.equal(M.validK(table, 9), 3);
 });

@@ -3,11 +3,79 @@
 // 資料邏輯在 event-model.js；計算由 app.js 串接（活動編隊在 Web Worker）。
 import { h, fmt, TYPE_VAR } from './ui-util.js';
 import * as EM from './event-model.js';
+import { icon, cover, bandArt, rankBadge } from './ui-music.js';
+import { memberSlot } from './ui-member.js';
+import { slotDetails } from './workbench-model.js';
+import { openTeamPicker } from './ui-picker.js';
+import { stateFingerprint } from '../src/engine/index.js';
+import { matchesTitle, songTitle } from './songtable-model.js';
 
-export function buildEvent({ idx, A, act }) {
+export function buildEvent({ idx, A, act, loadChart }) {
   const el = h('section', { class: 'panel event-panel', 'aria-label': '活動模式' });
   const pct = (x) => `${Number.isInteger(x) ? x : x.toFixed(1)}%`;
   const one = (x) => (x >= 100 ? fmt(x) : x.toFixed(1));
+
+  // 編輯只屬於目前的活動、樂曲與目標。保留手動隊，改變加速、消耗或 SKIP 評價時重新計價。
+  let edit, expanded = false;
+  function eventLineup(team, handlers, tags) {
+    return h('div', { class: 'slots' + (expanded ? ' expanded' : '') },
+      slotDetails(idx, A.state, team).map(d => memberSlot(idx, d, { ...handlers, tags, manualLocks:true })));
+  }
+  function editor(song, original, opts) {
+    const event = A.event.status.event;
+    const custom = opts.goal === 'custom';
+    const key = JSON.stringify([event.id, song.id, opts.goal, !!opts.challenge, stateFingerprint(A.state),
+      original.team, custom && [A.diff, A.event.objective, opts.perfectRate, opts.lifeAtActivation]]);
+    if (edit?.key !== key) edit = { key, lockCards: new Set(), lockSnaps: new Set() };
+    const current = edit;
+    const reset = () => { edit = null; render(); };
+    const pick = (kind, slot) => openTeamPicker({
+      idx, state: A.state, team: current.team ?? original.team, slot, kind, event,
+      locked: kind === 'card' ? current.lockCards : current.lockSnaps,
+      async onPick(team) {
+        if (current !== edit || current.pending) return;
+        if (EM.teamKey(team) === EM.teamKey(original.team)) { current.team = null; render(); return; }
+        current.error = '';
+        if (opts.goal !== 'skip' && !current.pc) {
+          current.pending = true;
+          render();
+          try {
+            current.pc = custom ? A.pc : await loadChart(song, 'expert');
+          } catch {
+            current.error = '無法載入譜面，請重新選擇卡片或快照。';
+          }
+          if (current !== edit) return;
+          current.pending = false;
+        }
+        if (!current.error) current.team = team;
+        render();
+      },
+    });
+    let result = original;
+    if (current.team) {
+      try {
+        result = EM.evaluateEventPick(idx, A.state, event, current.team, song, current.pc, opts);
+      } catch (e) {
+        current.error = '活動隊伍無法試算，已還原推薦。' + e.message;
+        current.team = null;
+      }
+    }
+    const changed = !!current.team;
+    const diff = n => n.toLocaleString('en-US', { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
+    const delta = changed && (opts.goal === 'trial' ? '本曲平均 ' + diff(result.mean - original.mean)
+      : '活動 pt ' + diff(result.point - original.point) + '　獎章 ' + diff(result.item - original.item));
+    const { lockCards, lockSnaps } = current;
+    const toggle = (set, id) => { if (!set.delete(id)) set.add(id); render(); };
+    const controls = h('div', { class: 'actions' },
+      h('span', { class: current.error ? 'err' : 'note', role: 'status' }, current.error ||
+        (current.pending ? '載入譜面中…' : changed ? '與推薦相比　' + delta : '點選角色或快照可更換')),
+      h('button', { 'aria-expanded': String(expanded), onclick() { expanded = !expanded; render(); } }, expanded ? '收合技能' : '技能詳情'),
+      !!(lockCards.size || lockSnaps.size) && h('button', { onclick() { lockCards.clear(); lockSnaps.clear(); render(); } }, '清除鎖定'),
+      changed && h('button', { onclick: reset }, '回到推薦'));
+    const handlers = current.pending ? {} : { onCard: i => pick('card', i), onSnap: i => pick('snap', i),
+      lockCards, lockSnaps, toggleCard: id => toggle(lockCards, id), toggleSnap: id => toggle(lockSnaps, id) };
+    return { result, changed, controls, handlers };
+  }
 
   function labelsTable(team, caption) {
     const L = EM.slotLabels(idx, A.state, team, A.event.status.event);
@@ -39,8 +107,9 @@ export function buildEvent({ idx, A, act }) {
       h('div', { class: 'note' }, `120 種技能順序的期望值；加速 ${A.event.boost} 個（${A.event.boost ? `×${A.event.boost * 5}` : '×1'}）。平均分數 ${fmt(ev.score.total)}，綜合力 ${fmt(ev.power.total)}。`));
   }
 
-  function compareTable(res) {
+  function compareTable(res, manual) {
     const rows = [
+      ...(manual ? [['手動隊', manual.evaluation, manual.team]] : []),
       ['推薦隊', res.evals.best, res.team],
       ['目前的隊', A.event.curEval, A.team],
       ['分數最高隊', res.evals.scoreBest, res.compare.scoreBest?.team],
@@ -49,7 +118,7 @@ export function buildEvent({ idx, A, act }) {
     const ev = A.event.status.event;
     return h('div', { class: 'tbl-wrap' },
       h('table', { class: 'ev-compare' },
-        h('thead', {}, h('tr', {}, ['隊伍', '平均分數', '評價分布', 'pt 加成', '獎章加成', '每場 pt', '每場獎章', ''].map((t) => h('th', {}, t)))),
+        h('thead', {}, h('tr', {}, ['隊伍', '平均分數', '評價分布', 'pt 加成', '獎章加成', '每場 pt', '每場獎章'].map((t) => h('th', {}, t)))),
         h('tbody', {}, rows.map(([name, e, team], i) => {
           const r = EM.rewardAtBoost(idx, ev, e.rankProbs, e.bonus, A.event.boost);
           const same = rows.slice(0, i).find((x) => EM.teamKey(x[2]) === EM.teamKey(team));
@@ -60,8 +129,7 @@ export function buildEvent({ idx, A, act }) {
             h('td', { class: 'num' }, `+${pct(e.bonus.point / 100)}`),
             h('td', { class: 'num' }, `+${pct(e.bonus.item / 100)}`),
             h('td', { class: 'num' }, one(r.point)),
-            h('td', { class: 'num' }, one(r.item)),
-            h('td', {}, name === '目前的隊' || !team ? null : h('button', { onclick: () => act.applyTeam(team, `已套用${name}`) }, '套用')));
+            h('td', { class: 'num' }, one(r.item)));
         }))));
   }
 
@@ -77,7 +145,7 @@ export function buildEvent({ idx, A, act }) {
           h('thead', {}, h('tr', {}, ['#', '歌（EXPERT）', '最佳隊的評價', '每場 pt', '每場獎章', '使用者活動隊 pt／獎章'].map((x) => h('th', {}, x)))),
           h('tbody', {}, rows.map((r, i) => h('tr', { class: r.id === A.songId ? 'on' : '' },
             h('td', { class: 'num' }, i + 1),
-            h('td', {}, h('button', { class: 'linkish', onclick: () => act.selectSong(r.id) }, `${r.title}`), h('small', { class: 'note' }, ` Lv${r.level}${r.proven ? '' : '・未證明'}`)),
+            h('td', {}, h('button', { class: 'linkish', onclick: () => act.selectSong(r.id) }, songTitle(r)), h('small', { class: 'note' }, ` Lv${r.level}${r.proven ? '' : '・未證明'}`)),
             h('td', {}, r.ranks.slice().sort((a, b) => b[0] - a[0]).filter((x) => x[1] > 0).map((x) => `${idx.game.eventCommon.scoreRankNames[x[0]]} ${Math.round(x[1] * 100)}%`).join('・')),
             h('td', { class: 'num' }, one(r.point)),
             h('td', { class: 'num' }, one(r.item)),
@@ -87,128 +155,129 @@ export function buildEvent({ idx, A, act }) {
         : `每首都是在模型內求出的最佳隊（${A.event.objective === 'point' ? 'pt' : '獎章'}）；最右欄是使用者 11/30 的活動隊在那首歌的值。`));
   }
 
-  // ---- 依目的顯示：每一塊直接回答「打哪首、用哪隊、每場拿多少」（資料來自活動總表） ----
-  const RARITY = (r) => (r === 'SP' ? 'EX' : r); // 遊戲畫面上寫 EX（使用者 2026-12-10 口述：［事前預約KV］）
-  const man = (x) => `${(x / 10000).toFixed(x >= 1e8 ? 0 : 1)} 萬`;
-  // 每場的期望值常有小數（例：1,477.5），這幾塊固定顯示到小數一位，整數就不帶小數
-  const val = (x) => (Number.isInteger(x) ? fmt(x) : x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
-  const playable = (id) => EM.songPlayable(idx, id);
-  const signPct = (x) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%`;
-
-  /** 隊伍五格的清單。tags(i)＝那一格卡和快照後面的小標籤 [卡的, 快照的] */
-  function teamList(team, tags) {
-    return h('ol', { class: 'ev-team' }, team.slots.map((s, i) => {
-      const c = idx.cards.get(s.cardId);
-      const sn = idx.snaps.get(s.snapId);
-      const [ct, st] = tags(i);
-      return h('li', { class: i === team.leaderSlot ? 'leader' : '', style: `--tc:${TYPE_VAR(c?.type)}` },
-        h('span', { class: 'who' }, h('span', { class: 'bar' }), i === team.leaderSlot ? h('b', { class: 'star', title: '隊長' }, '★') : null,
-          c ? h('small', { class: 'rar' }, RARITY(c.rarity)) : null, c ? ` ${idx.characters.get(c.characterId)?.name ?? '?'}［${c.title}］` : '（空）', ' ', ct),
-        h('span', { class: 'snap' }, sn ? h('small', { class: 'rar' }, RARITY(sn.rarity)) : null, sn ? `［${sn.title}］` : '（無快照）', ' ', st));
+  const val = x => Number(x).toLocaleString('en-US',{maximumFractionDigits:1});
+  let goal = 'point', skipChallenge = false, query = '', filter = '';
+  const records = new Map();
+  const library = h('aside',{class:'songs event-library','aria-label':'活動歌曲列表'});
+  const list = h('div',{class:'songlist'});
+  const count = h('span',{class:'note'});
+  const search = h('input',{type:'search',placeholder:'搜尋歌名','aria-label':'搜尋活動歌曲',oninput:e=>{query=e.target.value.trim();paintList();}});
+  const chips = h('div',{class:'chips'});
+  const caption = h('div',{class:'note'});
+  library.append(h('div',{class:'tools'},h('div',{class:'list-h'},icon('list',22),h('b',{},'歌曲列表'),count),
+    h('label',{class:'search-box'},icon('search',16),search),chips,caption),list);
+  let rows = [], pick;
+  function paintList() {
+    const visible = rows.filter(r=>matchesTitle(r,query) && (!filter || idx.songs.get(r.id)?.bandIds.includes(filter)));
+    count.textContent = visible.length+' 首';
+    const band = (id,name)=>h('button',{class:'chip'+(filter===id?' on':''),'aria-pressed':String(filter===id),
+      onclick(){ filter=id; paintList(); }},name);
+    chips.replaceChildren(...(rows.length>5?[band('','全部'),...idx.game.bands.map(b=>band(b.id,b.name))]:[]));
+    caption.textContent = goal==='skip'?'選歌設定最高評價 · 編隊不變':goal==='challenge'?'本期挑戰曲':goal==='trial'?'試煉樂曲':'EXPERT · 依活動收益排序';
+    const scroll = list.scrollTop;
+    list.replaceChildren(...visible.map(r=>{
+      const song=idx.songs.get(r.id), active=r.id===pick.id;
+      const amount=goal==='skip'?rankName(r):goal==='trial'?fmt(r.mean):goal==='item'?val(r.item)+' 枚':val(r.point)+' pt';
+      return h('button',{class:'songrow'+(active?' sel':''),'aria-pressed':String(active),onclick:()=>chooseSong(r.id)},
+        cover(song),h('span',{class:'t',title:song.title},song.title),h('span',{class:'m'},amount),
+        h('span',{class:'sub'},h('span',{},song.bandIds.map(id=>idx.bands.get(id)?.name).join(' ')),
+          h('span',{class:'song-level'},goal!=='skip' && rankBadge(idx,r.id,r.mean,r.ranks),'Lv '+(song.charts.expert?.displayLevel??'—'))));
     }));
+    if (!visible.length) list.append(h('p',{class:'loading'},'找不到歌曲'));
+    list.scrollTop=scroll;
   }
-
-  function goalCard(goal, ev, ptTeam) {
-    const more = !!A.event.more[goal.id];
-    const rows = EM.goalSongs(A.event.table, goal.id, A.event.boost, more ? EM.GOAL_ROWS_MORE : EM.GOAL_ROWS, playable);
-    if (!rows.length) return null;
-    // 選的歌不在目前列出的範圍（例：收起「顯示更多」）時，仍然顯示選的那一首
-    const pick = rows.find((r) => r.id === A.event.pick[goal.id]) ?? EM.goalSongs(A.event.table, goal.id, A.event.boost, 9999, playable).find((r) => r.id === A.event.pick[goal.id]) ?? rows[0];
-    const L = EM.slotLabels(idx, A.state, pick.team, ev);
-    const big = (label, v, cls) => h('div', { class: 'ev-num ' + cls }, h('small', {}, label), h('b', {}, val(v)));
-    const nums = goal.id === 'item' ? [big('每場獎章', pick.item, 'main'), big('每場 pt', pick.point, 'sub')]
-      : goal.id === 'point' ? [big('每場 pt', pick.point, 'main'), big('每場獎章', pick.item, 'sub')]
-        : [big('每場 pt', pick.point, 'main'), big('每場獎章', pick.item, 'main')];
-    const topName = idx.game.eventCommon.scoreRankNames[Math.max(...Object.keys(idx.game.eventCommon.scoreRankNames).map(Number))];
-    const diff = goal.id !== 'point' && ptTeam ? EM.teamDiffText(EM.teamDiff(idx, ptTeam, pick.team), '活動 pt 那一隊') : '';
-    return h('article', { class: 'ev-goal', 'aria-label': goal.label },
-      h('h3', {}, goal.label, h('span', { class: 'note' }, goal.hint)),
-      h('div', { class: 'ev-song' }, `〈${pick.title}〉`, h('small', { class: 'note' }, ` EXPERT Lv${pick.level}${pick.proven ? '' : '・未證明最佳'}`)),
-      h('div', { class: 'ev-nums' }, nums),
-      h('div', { class: 'note' }, `加成 pt +${pct(pick.bonus.point)}・獎章 +${pct(pick.bonus.item)}。${topName} ${Math.round(pick.topProb * 100)}%`,
-        pick.margin === null ? null : `，平均分比 ${topName} 門檻 ${signPct(pick.margin)}`,
-        pick.tight ? h('b', { class: 'warn-inline' }, '（要接近全 PERFECT）') : null),
-      teamList(pick.team, (i) => [h('b', { class: 'ev-pt' + (L.slots[i].point ? '' : ' zero') }, `♪ ${pct(L.slots[i].point)}`), h('b', { class: 'ev-it' + (L.slots[i].item ? '' : ' zero') }, `獎章 ${pct(L.slots[i].item)}`)]),
-      diff ? h('div', { class: 'note ev-diff' }, diff) : null,
-      h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: () => act.applyEventPick(pick.id, pick.team, `已套用〈${pick.title}〉的${goal.label}隊`) }, '套用到工作區')),
-      h('table', { class: 'ev-alts' },
-        h('thead', {}, h('tr', {}, h('th', {}, '歌'), h('th', { class: 'num', title: 'EXPERT 的等級' }, 'Lv'), h('th', { class: 'num' }, 'pt'), h('th', { class: 'num' }, '獎章'), h('th', { class: 'num', title: `平均分比 ${topName} 門檻高多少` }, `${topName} 餘裕`))),
-        h('tbody', {}, rows.map((r) => h('tr', { class: r.id === pick.id ? 'on' : '' },
-          h('td', {}, h('button', { class: 'linkish', 'aria-pressed': String(r.id === pick.id), onclick: () => act.setEventPick(goal.id, r.id) }, r.title)),
-          h('td', { class: 'num' }, r.level),
-          h('td', { class: 'num' }, val(r.point)),
-          h('td', { class: 'num' }, val(r.item)),
-          h('td', { class: 'num' + (r.tight ? ' warn-inline' : '') }, r.margin === null ? '—' : signPct(r.margin)))))),
-      h('div', { class: 'actions' }, h('button', { 'aria-expanded': String(more), onclick: () => act.setEventMore(goal.id, !more) }, more ? '只看前幾名' : `顯示更多（前 ${EM.GOAL_ROWS_MORE} 名，可以找等級低一點的歌）`)));
+  const rankKey = r => (skipChallenge?'challenge-'+A.event.status.event.id:'live')+'-'+r.id;
+  const rankName = r => idx.game.eventCommon.scoreRankNames[records.get(rankKey(r))] ?? '未設定';
+  function chooseSong(id) {
+    act.setEventPick(goal==='skip' && skipChallenge?'skipChallenge':goal,id);
+    window.scrollTo(0,0);
   }
-
-  function challengeCard(ev) {
-    const cv = EM.challengeView(idx, A.event.table, A.event.challengeCost);
-    if (!cv) return null;
-    const pick = cv.songs.find((s) => s.id === A.event.pick.challenge) ?? cv.songs[0];
-    const L = EM.slotLabels(idx, A.state, pick.team, ev);
-    const diff = pick !== cv.songs[0] && !cv.sameTeam ? EM.teamDiffText(EM.teamDiff(idx, cv.songs[0].team, pick.team), `〈${cv.songs[0].title}〉那一隊`) : '';
-    const sel = h('select', { 'aria-label': '消耗的挑戰 pt', onchange: (e) => act.setChallengeCost(Number(e.target.value)) },
-      cv.costs.map((c) => h('option', { value: c.cost, selected: c.cost === cv.cost }, `${fmt(c.cost)}（×${c.rate}）`)));
-    sel.value = String(cv.cost);
-    return h('article', { class: 'ev-goal ev-challenge', 'aria-label': '挑戰演出' },
-      h('h3', {}, '挑戰演出', h('span', { class: 'note' }, '用挑戰 pt 打；pt 和獎章一起考慮')),
-      h('div', { class: 'chips', role: 'group', 'aria-label': '挑戰樂曲' }, cv.songs.map((s) =>
-        h('button', { class: 'chip' + (s === pick ? ' on' : ''), 'aria-pressed': String(s === pick), onclick: () => act.setEventPick('challenge', s.id) }, `〈${s.title}〉`))),
-      cv.sameTeam && cv.songs.length > 1 ? h('div', { class: 'note' }, `${cv.songs.length} 首都用同一隊。`) : null,
-      h('div', { class: 'ev-nums' },
-        h('div', { class: 'ev-num main' }, h('small', {}, '每場 pt'), h('b', {}, val(Math.round(pick.point * 10) / 10))),
-        h('div', { class: 'ev-num main' }, h('small', {}, '每場獎章'), h('b', {}, val(Math.round(pick.item * 10) / 10)))),
-      h('label', { class: 'note' }, '消耗挑戰 pt ', sel),
-      h('div', { class: 'note' }, `加成 pt +${pct(pick.bonus.point)}・獎章 +${pct(pick.bonus.item)}。${pick.topName} ${Math.round(pick.topProb * 100)}%，最低的順序分數比 ${pick.topName} 門檻 ${signPct(pick.margin)}`,
-        pick.margin < EM.TIGHT_MARGIN ? h('b', { class: 'warn-inline' }, '（要接近全 PERFECT）') : null),
-      teamList(pick.team, (i) => [h('b', { class: 'ev-pt' + (L.slots[i].point ? '' : ' zero') }, `♪ ${pct(L.slots[i].point)}`), h('b', { class: 'ev-it' + (L.slots[i].item ? '' : ' zero') }, `獎章 ${pct(L.slots[i].item)}`)]),
-      diff ? h('div', { class: 'note ev-diff' }, diff) : null,
-      cv.missing.length ? h('div', { class: 'warn' }, `還沒有譜面、算不出來的：${cv.missing.map((x) => `〈${x}〉`).join('、')}`) : null,
-      h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: () => act.applyEventPick(pick.id, pick.team, `已套用〈${pick.title}〉的挑戰隊`) }, '套用到工作區')),
-      h('div', { class: 'note' }, `開打前綜合力應該是 ${fmt(pick.power)}，對一下遊戲的「樂團確認」。${pick.proven ? '' : '這一隊是在分數和加成之間取捨找出來的，不保證最佳。'}套用後工作區顯示的是一般演出的分數，會比挑戰演出低。`));
-  }
-
-  function trialCard() {
-    const tv = EM.trialView(A.event.table);
-    if (!tv) return null;
-    const pick = tv.songs.find((s) => s.id === A.event.pick.trial) ?? tv.songs[0];
-    const TL = EM.trialSlotLabels(idx, pick.team, pick.stat);
-    const diff = pick !== tv.songs[0] ? EM.teamDiffText(EM.teamDiff(idx, tv.songs[0].team, pick.team), `〈${tv.songs[0].title}〉那一隊`) : '';
-    return h('article', { class: 'ev-goal ev-trial', 'aria-label': '最高分（試煉樂曲）' },
-      h('h3', {}, '最高分', h('span', { class: 'note' }, '試煉樂曲：報酬看每首最高分的合計')),
-      h('div', { class: 'ev-nums' },
-        h('div', { class: 'ev-num main' }, h('small', {}, `${tv.songs.length} 首合計（預估）`), h('b', {}, man(tv.total))),
-        tv.last ? h('div', { class: 'ev-num sub' }, h('small', {}, '最後一級報酬'), h('b', {}, man(tv.last))) : null),
-      tv.last ? h('div', { class: 'ev-prog', role: 'img', 'aria-label': `合計是最後一級門檻的 ${Math.round(tv.ratio * 100)}%` }, h('span', { style: `width:${Math.min(100, tv.ratio * 100).toFixed(1)}%` })) : null,
-      tv.last ? h('div', { class: 'note' }, `達到 ${tv.reached}／${tv.steps.length} 級`, tv.next ? `，下一級 ${man(tv.next)}（還差 ${man(tv.next - tv.total)}）` : `，比最後一級多 ${man(tv.total - tv.last)}`) : null,
-      h('div', { class: 'chips', role: 'group', 'aria-label': '試煉樂曲' }, tv.songs.map((s) =>
-        h('button', { class: 'chip' + (s === pick ? ' on' : ''), 'aria-pressed': String(s === pick), onclick: () => act.setEventPick('trial', s.id) }, `〈${s.title}〉${man(s.mean)}`))),
-      h('div', { class: 'ev-song' }, `〈${pick.title}〉`, h('small', { class: 'note' }, ` EXPERT・平均 ${fmt(pick.mean)}（${fmt(pick.min)}～${fmt(pick.max)}）・綜合力 ${fmt(pick.power)}`)),
-      teamList(pick.team, (i) => [h('b', { class: 'ev-st' + (TL[i].cardStat ? '' : ' zero') }, `能力值 +${pct(TL[i].cardStat)}`), h('b', { class: 'ev-st' + (TL[i].snapStat ? '' : ' zero') }, `+${pct(TL[i].snapStat)}`)]),
-      diff ? h('div', { class: 'note ev-diff' }, diff) : null,
-      h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: () => act.applyEventPick(pick.id, pick.team, `已套用〈${pick.title}〉的試煉隊`) }, '套用到工作區')),
-      h('div', { class: 'note' }, '全 PERFECT、120 種技能順序的平均；找法是反覆換卡換快照，不保證最佳。套用後工作區顯示的是一般演出的分數（沒有試煉的能力值加成），會比這裡低。'));
-  }
-
-  function goals(ev) {
-    const t = A.event.table;
-    if (!t) return [h('div', { class: 'note' }, `沒有活動總表，無法直接列出各目的的隊伍（產生：${EM.EVENT_TABLE_COMMAND}）。`)];
-    const stale = EM.eventTableStale(t, A.state, ev);
-    const ptRows = EM.goalSongs(t, 'point', A.event.boost, 9999, playable);
-    const ptTeam = (ptRows.find((r) => r.id === A.event.pick.point) ?? ptRows[0])?.team;
-    const cards = [...EM.GOALS.map((g) => goalCard(g, ev, ptTeam)), challengeCard(ev), trialCard()].filter(Boolean);
-    return [
-      stale ? h('div', { class: 'warn' }, `下面的隊伍是用別的持有資料或別期活動算的，可能不準（重算：${EM.EVENT_TABLE_COMMAND}）。`) : null,
-      h('div', { class: 'ev-goals' }, cards),
-      h('div', { class: 'note' }, `每場的數字以全 PERFECT 估計（120 種技能順序的期望值），加速 ${A.event.boost} 個（${A.event.boost ? `×${A.event.boost * 5}` : '×1'}）。點歌名可以看那首歌的隊。`,
-        ev.type === 2 ? ' 這一期一般演出每場的 pt／獎章算法還沒有用結算畫面對過。' : ''),
-    ];
+  function resetFilter() { filter=''; query=''; search.value=''; list.scrollTop=0; }
+  function rewards(ev, boostSel) {
+    const t=A.event.table, cv=EM.challengeView(idx,t,A.event.challengeCost);
+    let tv=EM.trialView(t);
+    const options = [...EM.GOALS.filter(g=>t?.songs?.some(r=>r[g.id]))];
+    if(cv) options.push({id:'challenge',label:'挑戰演出'});
+    if(tv) options.push({id:'trial',label:'試煉高分'});
+    options.push({id:'skip',label:'SKIP'});
+    if (!options.some(g=>g.id===goal)) goal=options[0].id;
+    const skip=goal==='skip', challenge=goal==='challenge'||!!(skip && skipChallenge && ev.challengeMusics?.length);
+    const nav=h('nav',{class:'tool-nav','aria-label':'活動目標'},options.map(g=>
+      h('button',{'aria-pressed':String(goal===g.id),onclick(){goal=g.id;resetFilter();render();}},g.label)));
+    if(skip) rows=challenge ? ev.challengeMusics.map(x=>idx.songs.get(x.songId)).filter(Boolean)
+      : idx.game.songs.filter(r=>EM.songPlayable(idx,r.id));
+    else if(challenge) rows=cv.songs;
+    else if(goal==='trial') rows=tv.songs;
+    else rows=EM.goalSongs(t,goal,A.event.boost,Infinity,id=>EM.songPlayable(idx,id));
+    const key=skip&&challenge?'skipChallenge':goal;
+    pick=rows.find(r=>r.id===A.event.pick[key])??rows[0];
+    if(!pick) { edit=null; paintList(); return [nav,h('p',{},'目前沒有可用的歌曲。')]; }
+    const song=idx.songs.get(pick.id);
+    const controls=h('div',{class:'ev-ctl'});
+    if(skip && ev.challengeMusics?.length) controls.append(h('div',{class:'seg-btns'},['一般演出','挑戰演出'].map((name,i)=>
+      h('button',{class:skipChallenge===!!i?'on':'','aria-pressed':String(skipChallenge===!!i),onclick(){skipChallenge=!!i;resetFilter();render();}},name))));
+    if (challenge) {
+      const costs=idx.game.eventCommon.challengeBoost;
+      const sel=h('select',{'aria-label':'消耗的挑戰 pt',onchange:e=>act.setChallengeCost(+e.target.value)},
+        costs.map(c=>h('option',{value:c.cost},fmt(c.cost)+'（×'+c.eventPointRate+'）')));
+      sel.value=A.event.challengeCost;
+      controls.append(h('label',{},'消耗挑戰 pt ',sel));
+    } else if (!tv || goal!=='trial') controls.append(h('label',{},'加速 ',boostSel));
+    let result=pick, rank;
+    if(skip){
+      rank=records.get(rankKey(pick));
+      const select=h('select',{'aria-label':'最高評價',onchange(e){records.set(rankKey(pick),+e.target.value);render();}},
+        Object.entries(idx.game.eventCommon.scoreRankNames).reverse().map(([id,name])=>h('option',{value:id},name)));
+      select.value=rank??7;
+      controls.append(h('label',{},challenge?'本期最高評價 ':'歷來最高評價 ',select));
+      result=EM.skipReward(idx,A.state,ev,{rank:rank??7,boost:A.event.boost,cost:A.event.challengeCost,challenge});
+    }
+    if (!result?.team) edit=null;
+    const manual = result?.team && editor(song,result,{goal,challenge,boost:A.event.boost,rank:rank??7,
+      cost:cv?.cost ?? A.event.challengeCost,perfectRate:t?.perfectRate ?? 1});
+    if (manual?.changed) {
+      result=manual.result;
+      if (!skip) {
+        pick={...pick,...result};
+        rows=rows.map(r=>r.id===pick.id?pick:r);
+        if (goal==='trial') tv=EM.trialView({trial:{...t.trial,songs:rows}});
+      }
+    }
+    paintList();
+    const mobile=h('select',{class:'event-mobile','aria-label':'選擇活動歌曲',onchange:e=>chooseSong(+e.target.value)},
+      rows.map(r=>h('option',{value:r.id},idx.songs.get(r.id).title)));
+    mobile.value=pick.id;
+    const head=h('div',{class:'song-bar'},h('div',{class:'song-h'},cover(song),
+      h('div',{},h('h1',{class:'title'},song.title),h('div',{class:'song-info'},skip?(manual?.changed?'SKIP · 手動編隊':'SKIP · 雙加成最高'):challenge?'本期挑戰曲':'EXPERT · 全 PERFECT',
+        !skip && rankBadge(idx,pick.id,pick.mean,pick.ranks,true)))),mobile,controls);
+    if(!result?.team) return [nav,head,h('p',{class:'warn'},'目前持有的角色不足五人。')];
+    const team=result.team, L=EM.slotLabels(idx,A.state,team,ev);
+    const trial=goal==='trial'?EM.trialSlotLabels(idx,team,pick.stat):null;
+    const tags=i=>trial?[h('b',{class:'ev-st'},'能力 +'+pct(trial[i].cardStat)),h('b',{class:'ev-st'},'+'+pct(trial[i].snapStat))]:
+      [h('b',{class:'ev-pt'},'活動 pt +'+pct(L.slots[i].point)),h('b',{class:'ev-it'},'獎章 +'+pct(L.slots[i].item))];
+    const metric=(label,x)=>h('div',{class:'ev-num main'},h('small',{},label),h('b',{},val(x)));
+    const summary=h('section',{class:'panel summary event-result'});
+    const metrics=trial?[metric('本曲平均',pick.mean),metric('試煉合計',tv.total)]:
+      [metric('每場活動 pt',result.point),metric('每場獎章',result.item)];
+    if(goal==='item') metrics.reverse();
+    summary.append(h('div',{class:'score-hero'},bandArt(summary,song),h('div',{class:'ev-nums'},metrics),
+      !trial&&h('div',{class:'note'},'活動 pt +'+pct(L.point)+'　獎章 +'+pct(L.item),
+        skip && !rank ? '　以 SS 試算，請選擇實際最高評價' : skip ? '　以 '+rankName(pick)+' 試算' : '　SS '+Math.round(pick.topProb*100)+'%')));
+    const info=skip ? h('p',{class:'note'},'按本期加成選卡。評價由你指定，挑戰演出以本期紀錄為準。'):
+      h('details',{class:'report'},h('summary',{},'活動報酬與隊伍明細'),
+        h('div',{class:'panel'},'綜合力 '+fmt(pick.power),
+          trial ? ' · 已達 '+tv.reached+' / '+tv.steps.length+' 級'+(tv.next?' · 距下一級 '+fmt(tv.next-tv.total):'') :
+          ' · '+pick.ranks.map(([rank,p])=>idx.game.eventCommon.scoreRankNames[rank]+' '+Math.round(p*100)+'%').join(' / '),
+          !manual.changed && !pick.proven && h('p',{class:'note'},'試算結果，尚未證明最佳。'),
+          challenge && cv.missing.length>0 && h('p',{},'缺少譜面 · '+cv.missing.join('、'))));
+    return [nav,head,!skip && EM.eventTableStale(t,A.state,ev) && h('div',{class:'warn'},'活動總表與帳號或期別不符，請改用自選歌曲重算。'),
+      h('div',{class:'team-head'},h('h2',{},icon('team',21),manual.changed?'手動隊伍':skip?'SKIP 專用隊':'推薦隊伍'),manual.controls),
+      eventLineup(team,manual.handlers,tags),summary,info];
   }
 
   function render() {
     el.hidden = !A.event.on;
-    if (!A.event.on) return;
+    if (!A.event.on) { edit=null; return; }
     const st = A.event.status;
     const ev = st.event;
     const objChips = h('div', { class: 'chips', role: 'group', 'aria-label': '最佳化目標' }, EM.OBJECTIVES.map((o) =>
@@ -221,10 +290,19 @@ export function buildEvent({ idx, A, act }) {
       h('h2', {}, '活動模式', h('span', { class: 'note', style: 'font-weight:400;letter-spacing:0' }, st.text)),
     ];
     if (!ev) {
+      edit=null;
       el.replaceChildren(...parts);
       return;
     }
-    parts.push(h('div', { class: 'ev-ctl' }, h('label', {}, '加速 ', boostSel)), ...goals(ev));
+    parts.push(h('div', { class: 'ev-ctl' },
+      h('div', { class: 'seg-btns' }, ['推薦歌曲', '自選歌曲'].map((name, i) =>
+        h('button', { class: A.event.adv === !!i ? 'on' : '', 'aria-pressed': String(A.event.adv === !!i),
+          onclick: () => { if (A.event.adv !== !!i) act.setEventAdv(!!i); } }, name))),
+      A.event.adv && h('label', {}, '加速 ', boostSel)));
+    if (!A.event.adv) {
+      el.replaceChildren(...parts, ...rewards(ev,boostSel).filter(Boolean));
+      return;
+    }
     const top = parts;
     parts = [];
     parts.push(
@@ -232,29 +310,34 @@ export function buildEvent({ idx, A, act }) {
         h('span', {}, '目標'), objChips,
         h('button', { class: 'primary', disabled: A.event.busy, onclick: () => act.runEvent() }, A.event.busy ? '計算中…' : '活動編隊'),
         A.event.busy ? h('span', { class: 'note' }, `背景計算中（兩者各半約 20 秒～1 分半，pt 或獎章約 2～10 秒；可以繼續操作）`) : null),
-      h('div', { class: 'warn' }, EM.POWER_GAP_NOTE),
+
     );
     if (A.event.err) parts.push(h('div', { class: 'err' }, A.event.err));
     if (A.event.curEval) {
-      parts.push(h('h3', {}, '目前的隊伍'), labelsTable(A.team, '目前隊伍每欄的活動加成（與遊戲樂團確認畫面的標籤相同）'), h('div', { class: 'ev-row' }, rankBars(A.event.curEval), rewardLine(A.event.curEval)));
+      parts.push(h('h3', {}, '目前的隊伍'), eventLineup(A.team), h('details',{},h('summary',{},'活動加成明細'),labelsTable(A.team,'目前隊伍')), h('div', { class: 'ev-row' }, rankBars(A.event.curEval), rewardLine(A.event.curEval)));
     }
-    if (res?.evals?.best) {
+    if (res?.evals?.best && A.pc?.musicId === A.songId) {
+      const base = res.evals.best;
+      const boost = A.event.boost;
+      const original = {team:res.team,...EM.rewardAtBoost(idx,ev,base.rankProbs,base.bonus,boost)};
+      const manual = editor(A.song(),original,{ goal:'custom', boost, ...A.evalOpts() });
+      const team = manual.result.team, evaluation = manual.result.evaluation ?? base;
       parts.push(
-        h('h3', {}, '推薦隊伍', h('span', { class: 'note' }, ` ${res.proven ? '在模型內已證明最佳' : `未能證明最佳（上界 ${res.upperBound?.toFixed(3)}）`}・${(res.stats.ms / 1000).toFixed(1)} 秒`)),
-        labelsTable(res.team, '推薦隊每欄的活動加成'),
-        h('div', { class: 'ev-row' }, rankBars(res.evals.best), rewardLine(res.evals.best)),
-        h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: () => act.applyTeam(res.team, '已套用活動推薦隊') }, '套用推薦隊'), EM.teamKey(res.team) === EM.teamKey(A.team) ? h('span', { class: 'note' }, '目前的隊就是推薦隊') : null),
-        h('h3', {}, '比較'), compareTable(res),
+        h('div',{class:'team-head'}, h('h3', {}, manual.changed?'手動隊伍':'推薦隊伍',
+          !manual.changed && h('span', { class: 'note' }, ` ${res.proven ? '在模型內已證明最佳' : `未能證明最佳（上界 ${res.upperBound?.toFixed(3)}）`}・${(res.stats.ms / 1000).toFixed(1)} 秒`)),manual.controls),
+        eventLineup(team,manual.handlers),h('details',{},h('summary',{},'活動加成明細'),labelsTable(team,manual.changed?'手動隊伍':'推薦隊伍')),
+        h('div', { class: 'ev-row' }, rankBars(evaluation), rewardLine(evaluation)),
+        !manual.changed && EM.teamKey(res.team) === EM.teamKey(A.team) && h('span', { class: 'note' }, '目前的隊就是推薦隊'),
+        h('h3', {}, '比較'), compareTable(res,manual.changed && manual.result),
         h('div', { class: 'note' }, res.notes.join(' ')),
       );
-    } else if (!A.event.busy) {
-      parts.push(h('div', { class: 'note', style: 'margin-top:8px' }, '按「活動編隊」找這首歌每場期望報酬最高的隊伍（沿用上方的鎖卡／鎖快照與 PERFECT 率）。'));
+    } else {
+      edit=null;
+      if (!A.event.busy) parts.push(h('div', { class: 'note', style: 'margin-top:8px' }, '按「活動編隊」找這首歌每場期望報酬最高的隊伍（沿用上方的鎖卡／鎖快照與 PERFECT 率）。'));
     }
-    parts.push(h('h3', {}, '全曲目：每場期望報酬最高的歌'), topList());
-    const adv = h('details', { class: 'ev-adv', open: A.event.adv, ontoggle: (e) => { if (e.target.open !== A.event.adv) act.setEventAdv(e.target.open); } },
-      h('summary', {}, `進階：指定歌曲重新編隊（現在選的是〈${A.song()?.title ?? ''}〉；可以鎖卡、選「兩者各半」的比例、和目前的隊比較）`),
-      A.event.adv ? parts : null);
-    el.replaceChildren(...top.filter(Boolean), adv);
+    parts.push(h('details',{},h('summary',{},'全曲目報酬排行'),topList()));
+    el.replaceChildren(...top, h('div', { class: 'ev-adv' },
+      h('p', { class: 'note' }, '推薦隊沿用一般組隊的鎖定設定。手動換卡只影響這裡的試算。'), parts));
   }
-  return { el, render };
+  return { el, library, render };
 }

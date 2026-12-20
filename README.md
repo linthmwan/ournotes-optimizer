@@ -7,6 +7,10 @@
 
 ![組隊工作台（1280×800）](docs/screenshots/workbench-1280-2026-11-28.png)
 
+## 激奏舞台與活動組隊
+
+在[激奏舞台](docs/gekisou.md)選樂團及歌曲，分別試算總分優先與挑戰優先的隊伍。拖曳角色和快照到中央可更換隊長。滑過卡面能查看技能和目前生效的樂團加成。活動模式也可以手動換卡，比較活動 pt 和獎章變化。
+
 ## 使用 OtoNote 更新帳號
 
 - **[網頁版](https://linthmwan.github.io/ournotes-optimizer/web/)**　在手機或電腦按「匯入 OtoNote」，前往 OtoNote 登入並匯出養成備份，再回工作台選取 JSON。匯入後會自動配隊。
