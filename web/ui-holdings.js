@@ -114,7 +114,7 @@ export function buildHoldings({ idx, game, A, onChange, holdWrap }) {
     const th = (...t) => h('thead', {}, h('tr', {}, t.map((x, i) => h('th', { class: i === 1 ? 'l' : '' }, x))));
     const searchIn = h('input', { type: 'search', placeholder: '搜尋卡片／Snap', oninput: debounce((e) => { q = e.target.value.trim().toLowerCase(); filterRows(); }, 150) });
     holdWrap.replaceChildren(h('div', { class: 'hold' },
-      h('div', { class: 'panel' }, h('h2', {}, '持有資料'), h('div', { class: 'note' }, '沒有勾選／填寫的項目一律視為「持有、滿等、滿特訓、滿覺醒、技能 Lv.5」。修改後會自動儲存。特訓（1～5）會改變等級上限；覺醒階 = 隊長技能等級（紫色星 = 5；金色星涵蓋 2～4，請看卡片的隊長技能等級來填）。'), h('div', { class: 'filters', style: 'margin-top:6px' }, searchIn)),
+      h('div', { class: 'panel' }, h('h2', {}, '持有資料'), h('div', { class: 'note' }, '只有勾選「持有」的卡片與快照會參與配隊。匯入 OtoNote 後，清單中未取得的項目會取消勾選。修改後會自動儲存。特訓（1～5）會改變等級上限；覺醒階 = 隊長技能等級（紫色星 = 5；金色星涵蓋 2～4，請看卡片的隊長技能等級來填）。'), h('div', { class: 'filters', style: 'margin-top:6px' }, searchIn)),
       h('div', { class: 'panel' }, h('h2', {}, `卡片（${game.cards.length}）`), btns('card'),
         h('div', { class: 'tbl' }, h('table', {}, th('持有', '卡片', '等級', '特訓', '覺醒（星）', 'Live 技能 Lv'), h('tbody', {}, game.cards.map(cardRow))))),
       h('div', { class: 'panel' }, h('h2', {}, `Snap（${game.snaps.length}）`), btns('snap'),

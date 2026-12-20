@@ -22,3 +22,4 @@
   .wb { grid-template-columns: minmax(0, 1fr); }
   .songs { height: max(42vh, 335px); }
 }
+.brand .owned-summary { font-size: 12px; color: var(--ink); margin: 3px 0; }

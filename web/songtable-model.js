@@ -141,10 +141,14 @@ export function pickTable(fileTable, cachedTable, state) {
 export async function rebuildSongTable(idx, state, loadChart, opts = {}) {
   const songs = idx.game.songs.filter((s) => s.charts?.expert?.available !== false && s.charts?.expert);
   const list = [];
-  for (let i = 0; i < songs.length; i++) {
+  // 將網路等待重疊，仍沿用曲目順序與原本的計分流程。
+  const batchSize = 4;
+  for (let i = 0; i < songs.length; i += batchSize) {
     if (opts.signal?.aborted) throw Object.assign(new Error('已取消'), { name: 'AbortError' });
-    list.push({ song: idx.songs.get(songs[i].id), pc: await loadChart(songs[i]) });
-    opts.onProgress?.(i + 1, songs.length, '讀取譜面');
+    const batch = await Promise.all(songs.slice(i, i + batchSize).map(async song =>
+      ({ song: idx.songs.get(song.id), pc: await loadChart(song) })));
+    list.push(...batch);
+    opts.onProgress?.(list.length, songs.length, '讀取譜面');
   }
   return buildSongTableData(idx, state, list, { ...opts, yieldEvery: 1, source: '由瀏覽器依當時的持有資料重算。' });
 }
