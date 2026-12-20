@@ -20,6 +20,7 @@ const presetDir = path.join(ROOT, 'web/presets');
 const accountFile = path.join(ROOT, 'validation/otonote-account.json');
 const skipAccount = flag('--skip-account') || flag('--skip-capture');
 const noTables = flag('--no-tables');
+const progress = stage => { if (flag('--sync-status')) console.log('@sync ' + stage); };
 const eventArg = arg('event', null);
 const eventArgs = eventArg ? ['--event', eventArg] : [];
 /** 這次要算的活動（讀轉好的資料）與提醒 */
@@ -82,11 +83,14 @@ function refresh() {
   write('my-account.json', preset);
   const note = eventNote();
   if (!note.event) throw new Error(note.warn);
+  progress('challenge');
   run('challenge-teams', ...eventArgs, '--cost', arg('cost', '1600'), '--perfect', arg('perfect', '0.98'));
   if (!noTables) {
     console.log('重算歌曲總表…');
+    progress('songs');
     run('build-song-table');
     console.log('重算活動總表，可能需要幾分鐘…');
+    progress('event');
     run('build-event-table', ...(eventArg ? [eventArg] : []));
     console.log('兩份總表帳號一致，共 ' + verifyTables(stage, preset.state) + ' 首歌');
     for (const name of ['song-table.json', 'event-table.json']) targets.set(name, path.join(presetDir, name));
@@ -94,6 +98,7 @@ function refresh() {
   if (original !== (fs.existsSync(accountFile) ? fs.readFileSync(accountFile, 'utf8') : null))
     throw new Error('其他更新程序已套用新帳號，本次停止，請確認目前結果');
   targets.set('my-account.json', path.join(presetDir, 'my-account.json'));
+  progress('publishing');
   publish(stage, targets);
   console.log('上版備份：' + path.relative(ROOT, path.join(stage, 'previous')));
   console.log('更新完成，共 ' + mmss(Date.now() - t0));

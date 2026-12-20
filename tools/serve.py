@@ -24,6 +24,7 @@ import time
 import unicodedata
 import urllib.parse
 from pathlib import Path
+from otonote_sync import AccountSync
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -88,6 +89,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header('Cache-Control', 'no-cache')
+        self.send_header('X-Frame-Options', 'DENY')
         self.send_header('X-Content-Type-Options', 'nosniff')
         super().end_headers()
 
@@ -115,6 +117,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not self._host_ok():
             return self._json(403, {'error': 'Host 不允許'})
         path = urllib.parse.urlparse(self.path).path
+        if path == '/api/otonote':
+            if not self._origin_ok(required=False):
+                return self._json(403, {'error': 'Origin 不允許'})
+            return self._json(200, self.server.sync.snapshot())
         if path == '/api/token':
             if not self._origin_ok(required=False):
                 return self._json(403, {'error': 'Origin 不允許'})
@@ -146,12 +152,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         if not self._host_ok():
             return self._json(403, {'error': 'Host 不允許'})
-        if urllib.parse.urlparse(self.path).path != '/api/upload':
+        path = urllib.parse.urlparse(self.path).path
+        if path not in ('/api/upload', '/api/otonote/start', '/api/otonote/cancel'):
             return self._json(404, {'error': '找不到'})
         if not self._origin_ok(required=True):
             return self._json(403, {'error': 'Origin 不允許'})
         if not secrets.compare_digest(self.headers.get('X-Upload-Token', ''), self.server.token):
             return self._json(403, {'error': 'token 不對'})
+        if path != '/api/upload':
+            if self.headers.get('Content-Length', '0') != '0' or self.headers.get('Transfer-Encoding'):
+                return self._json(400, {'error': '同步操作不接受檔案或帳密'})
+            sync = self.server.sync
+            ok = sync.start() if path == '/api/otonote/start' else sync.cancel()
+            return self._json(202 if ok else 409, sync.snapshot())
         try:
             length = int(self.headers.get('Content-Length', ''))
         except ValueError:
@@ -217,6 +230,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Our Notes 組隊工具的本機伺服器')
+    ap.add_argument('--open-online', action='store_true', help='連接 GitHub Pages 線上工作台')
     ap.add_argument('--open-account', action='store_true', help='在瀏覽器套用剛更新的帳號')
     ap.add_argument('--port', type=int, default=8000)
     ap.add_argument('--import-dir', default=None, help='上傳寫入的資料夾（預設：專案的 import/）')
@@ -224,10 +238,14 @@ def main(argv=None):
     ap.add_argument('--max-total-mb', type=float, default=5000)
     ap.add_argument('--quiet', action='store_true')
     a = ap.parse_args(argv)
-    if a.open_account:
+    if a.open_account or a.open_online:
         import webbrowser
         from http.client import HTTPConnection
         url = f'http://127.0.0.1:{a.port}/web/?load=my-account'
+        if a.open_online:
+            if a.port != 8000:
+                ap.error('線上工作台只支援連接埠 8000。')
+            url = 'https://linthmwan.github.io/ournotes-optimizer/web/'
         # 已開啟的工作台可以沿用。避免連到其他專案或其他服務。
         conn = HTTPConnection('127.0.0.1', a.port, timeout=3)
         try:
@@ -235,6 +253,10 @@ def main(argv=None):
             response = conn.getresponse()
             preset = (ROOT / 'web/presets/my-account.json').read_bytes()
             if response.status == 200 and response.read(len(preset) + 1) == preset:
+                if a.open_online:
+                    conn.request('GET', '/api/otonote')
+                    if conn.getresponse().status != 200:
+                        raise SystemExit('請先關閉舊版工作台服務，再重新啟動。')
                 webbrowser.open(url)
                 return
             raise SystemExit('此連接埠正由另一個服務使用，請確認工作台位置。')
@@ -243,6 +265,7 @@ def main(argv=None):
         finally:
             conn.close()
     srv = Server(('127.0.0.1', a.port), Handler)
+    srv.sync = AccountSync()
     srv.token = secrets.token_urlsafe(32)
     srv.import_dir = Path(a.import_dir).resolve() if a.import_dir else ROOT / 'import'
     srv.import_dir_is_default = a.import_dir is None
@@ -251,12 +274,16 @@ def main(argv=None):
     srv.quiet = a.quiet
     host, port = srv.server_address[:2]
     print(f'SERVING http://{host}:{port}/web/', flush=True)
-    if a.open_account:
+    if a.open_account or a.open_online:
         webbrowser.open(url)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        if srv.sync.cancel():
+            srv.sync.worker.join(timeout=7)
+        srv.server_close()
 
 
 if __name__ == '__main__':

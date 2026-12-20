@@ -7,7 +7,11 @@
 
 ![組隊工作台（1280×800）](docs/screenshots/workbench-1280-2026-11-28.png)
 
-## 怎麼打開
+## [直接使用線上版](https://linthmwan.github.io/ournotes-optimizer/web/)
+
+按「同步 OtoNote」即可在瀏覽器匯入台港澳服養成 JSON。Windows 使用者可搭配同步工具，登入後自動重算歌曲及活動總表。詳見[設定說明](docs/otonote-sync.md)。
+
+## 本機工作台
 
 1. 雙擊 **`start.bat`**：會開一個黑色視窗（本機伺服器 `tools/serve.py`），幾秒後瀏覽器自動打開 `http://127.0.0.1:8000/web/`。
 2. 用完關掉黑色視窗即可。

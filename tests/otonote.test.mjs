@@ -98,3 +98,16 @@ test('比對兩份總表指紋和曲目，發布途中失敗還原上版', t => 
   assert.throws(() => publish(stage, [['song-table.json', target], ['missing', path.join(dir, 'missing')]]));
   assert.equal(fs.readFileSync(target, 'utf8'), 'previous');
 });
+
+test('網頁版在瀏覽器轉換養成，與本機工具結果一致，拒絕缺漏區段和錯誤區服', async t => {
+  const levels = readJSON(path.join(root, 'web/data/account-progress.json'));
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url, 'data/account-progress.json');
+    return { json: () => levels };
+  });
+  const { convertGrowth } = await import('../web/otonote-link.js');
+  const input = fixture();
+  assert.deepEqual(await convertGrowth(input, game), convertSnapshot(input, game, example).state);
+  await assert.rejects(convertGrowth({ ...input, coverage: {} }, game), /缺少/);
+  await assert.rejects(convertGrowth({ ...input, source: { serverId: 'global-en' } }, game), /台港澳/);
+});

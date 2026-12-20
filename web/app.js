@@ -1,5 +1,6 @@
 // 組隊工作台：左欄選歌 → 主區直接給推薦隊伍＋分數；可鎖卡／鎖快照、手動換、看分數分布、存隊建議；帳號資料在抽屜裡。
 // 資料邏輯在 workbench-model.js／songtable-model.js（不碰 DOM、有測試），這裡只負責狀態與串接畫面模組。
+import { buildSync, local, convertGrowth } from './otonote-link.js';
 import * as E from '../src/engine/index.js';
 import { h, fmt, store, debounce, toast, nextFrame } from './ui-util.js';
 import * as W from './workbench-model.js';
@@ -27,7 +28,7 @@ async function boot() {
   try {
     game = await (await fetch('data/game.json')).json();
   } catch (e) {
-    root.replaceChildren(h('div', { class: 'err', style: 'margin:14px' }, '無法載入 data/game.json。請雙擊專案資料夾的 start.bat，再開啟 http://localhost:8000/web/'));
+    root.replaceChildren(h('div', { class: 'err', style: 'margin:14px' }, '無法載入遊戲資料，請重新整理網頁。'));
     return;
   }
   start(game);
@@ -161,17 +162,18 @@ function start(game) {
   const prLabel = h('span', { class: 'num' });
   const prSlider = h('input', { type: 'range', min: 80, max: 100, step: 1, 'aria-label': 'PERFECT 率', oninput: (e) => { A.opts.perfectRate = Number(e.target.value) / 100; prLabel.textContent = e.target.value + '%'; optsChanged(); } });
   const lifeSel = h('select', { 'aria-label': '技能發動時的 LIFE', onchange: (e) => { A.opts.life = Number(e.target.value); optsChanged(); } }, LIFE_OPTS.map(([v, t]) => h('option', { value: v }, t)));
+  const sync = buildSync(applyGrowth, importFile);
   const topbar = h('header', { class: 'topbar' },
     h('div', { class: 'brand' }, h('b', {}, 'Our Notes 組隊工作台'), h('small', {}, '非官方粉絲工具，與 Bushiroad 及官方無關')),
     h('div', { class: 'ctl' }, h('span', {}, '難度'), diffsEl),
     h('div', { class: 'ctl' }, h('span', {}, 'PERFECT 率'), prSlider, prLabel),
     h('div', { class: 'ctl' }, h('span', {}, '技能發動時 LIFE'), lifeSel),
     h('span', { class: 'spacer' }),
-    eventBtn,
+    eventBtn, sync.button,
     h('button', { onclick: () => drawer.open(), title: '持有的卡片、快照、帳號加成；匯入／匯出' }, '帳號資料'));
   const songHead = h('div', { class: 'song-h' });
   const main = h('main', { class: 'main' }, songHead, eventPanel.el, score.card, team.el, h('div', { class: 'top-grid' }, score.hist, why.el), timeline.el, growth.el, saved.el, analysis.el);
-  root.replaceChildren(topbar, h('div', { class: 'wb' }, songs.el, main));
+  root.replaceChildren(topbar, sync.banner, h('div', { class: 'wb' }, songs.el, main));
 
   document.addEventListener('keydown', (e) => {
     const tag = (e.target?.tagName || '').toLowerCase();
@@ -388,13 +390,14 @@ function start(game) {
     let cached = null;
     try { cached = JSON.parse(store.get(PREFIX + 'songtable') || 'null'); } catch (e) { cached = null; }
     const p = M.pickTable(A.fileTable, cached, A.state);
-    A.table = p.table;
+    A.table = !local && p.table?.accountFingerprint !== E.stateFingerprint(A.state) ? null : p.table;
     A.tableSource = p.source;
     if (A.table && (!A.k || !A.table.saved.strict[A.k - 1])) A.k = A.table.saved.recommendedK;
   }
   let rebuildCtl = null;
   async function rebuildTable() {
     if (rebuildCtl) return;
+    const source = A.state;
     rebuildCtl = new AbortController();
     let last = 0;
     try {
@@ -402,6 +405,7 @@ function start(game) {
         signal: rebuildCtl.signal,
         onProgress: (done, total, phase) => { const now = performance.now(); if (now - last > 80 || done === total) { last = now; songs.renderFoot({ done, total, phase }); } },
       });
+      if (A.state !== source) return;
       try { store.set(PREFIX + 'songtable', JSON.stringify(t)); } catch (e) { /* 存不下就只用這次 */ }
       A.table = t;
       A.tableSource = 'browser';
@@ -447,11 +451,46 @@ function start(game) {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast('已匯出 JSON');
   }
+  async function applyGrowth({ state, songs: songTable, events }) {
+    if (!state?.cards || !state.snaps || !state.account ||
+        Object.keys(state.cards).some(id => !idx.cards.has(Number(id))) ||
+        Object.keys(state.snaps).some(id => !idx.snaps.has(Number(id)))) {
+      throw Error('網站卡表與同步工具不一致，請更新後重試。');
+    }
+    const fp = E.stateFingerprint(state);
+    if ((songTable || events) && [songTable, events].some(t => t?.accountFingerprint !== fp || !t.songs?.length))
+      throw Error('總表與帳號不一致，未更新。');
+    if (rebuildCtl) {
+      rebuildCtl.abort();
+      while (rebuildCtl) await new Promise(resolve => setTimeout(resolve, 40));
+    }
+    eventJob++;
+    eventWorker?.terminate();
+    A.event.cache.clear();
+    Object.assign(A.event, { busy: false, result: null, err: '', table: events || null, pick: {}, more: {} });
+    A.lockCards.clear();
+    A.lockSnaps.clear();
+    A.team = E.emptyTeam();
+    A.prevTeam = A.rec = A.savedN = null;
+    if (songTable) {
+      A.fileTable = songTable;
+      store.set(PREFIX + 'songtable', JSON.stringify(songTable));
+      store.set(PREFIX + 'otonote-events', JSON.stringify(events));
+    }
+    drawer.close();
+    await replaceState({ state }, '已更新 ' + Object.keys(state.cards).length + ' 張團員卡、' +
+      Object.keys(state.snaps).length + ' 張快照，T.G.W Rank ' + state.account.tgwCardRank);
+    if (!songTable) await rebuildTable();
+  }
   function importFile(f) {
     const fr = new FileReader();
     fr.onerror = () => toast('讀取檔案失敗');
     fr.onload = async () => {
-      try { await replaceState(JSON.parse(String(fr.result)), '匯入成功'); } catch (err) { toast('匯入失敗：' + err.message); }
+      try {
+        const data = JSON.parse(String(fr.result).replace(/^\uFEFF/, ''));
+        if (data?.format === 'ournotes-growth-snapshot') await applyGrowth({ state: await convertGrowth(data, game) });
+        else await replaceState(data, '匯入成功');
+      } catch (err) { toast('匯入失敗：' + err.message); }
     };
     fr.readAsText(f);
   }
@@ -459,16 +498,23 @@ function start(game) {
   // ---- 啟動 ----
   (async () => {
     // ?load=my-account：開啟時直接載入專案裡的帳號資料（新瀏覽器、截圖用）
-    if (new URLSearchParams(location.search).get('load') === 'my-account') {
+    if (local && new URLSearchParams(location.search).get('load') === 'my-account') {
       try { const b = await (await fetch('presets/my-account.json', { cache: 'no-store' })).json(); applyBundle({ state: b.state }, true); hadTeam = false; } catch (e) { /* 載不到就用原本的 */ }
     }
     renderTopbar();
-    try { A.fileTable = await M.fetchSongTable(); } catch (e) { A.fileTable = null; }
-    A.event.table = await EM.fetchEventTable();
+    if (local) {
+      try { A.fileTable = await M.fetchSongTable(); } catch (e) { A.fileTable = null; }
+      A.event.table = await EM.fetchEventTable();
+    }
+    try {
+      const cached = JSON.parse(store.get(PREFIX + 'otonote-events'));
+      if (cached && !EM.eventTableStale(cached, A.state, A.event.status.event)) A.event.table = cached;
+    } catch {}
     chooseTable();
     songs.render();
     saved.render();
     await selectSong(A.songId, { keepTeam: hadTeam });
+    sync.resume();
   })();
 }
 
