@@ -42,12 +42,14 @@ export function buildDrawer({ idx, game, A, act }) {
   body.append(
     h('div', { class: 'panel' }, h('h2', {}, '快速設定'),
       h('div', { class: 'actions', style: 'margin-top:0' },
-        h('button', { class: 'primary', onclick: () => act.loadMyAccount(), title: '25 位角色等級、25 個樂團道具、帳號持有的全部卡片與快照（遊戲畫面抄錄）；其他卡視為未持有' }, '載入我的帳號'),
+        h('button', { class: 'primary', onclick: () => act.loadMyAccount(), title: '載入最新的團員卡、快照、角色等級、樂團道具與 T.G.W' }, '載入我的帳號'),
         h('button', { onclick: () => act.loadFullPool(), title: '全部卡片與快照都持有、滿等滿特訓滿覺醒；帳號加成歸零' }, '改成全卡池滿等'),
         h('button', { onclick: () => act.exportJson() }, '匯出 JSON'),
         h('button', { onclick: () => fileIn.click() }, '匯入 JSON'), fileIn)),
-    h('div', { class: 'panel' }, h('h2', {}, '大量更新'),
-      h('div', { class: 'note' }, '升級了很多張卡、拿到新卡或新快照時，逐張改很花時間：把遊戲的「團員詳情」「快照詳情」截圖或錄影交給 Claude，整理成帳號資料後再按「載入我的帳號」。少量變動直接在下面改就好。'),
+    h('div', { class: 'panel' }, h('h2', {}, '用 OtoNote 更新帳號'),
+      h('div', { class: 'note' }, '下載台港澳服養成 JSON 後，雙擊專案中的 import-otonote.bat。工具會從下載資料夾讀取最新一份、重新配隊並開啟工作台。檔案若已改名，可以拖到同一個批次檔。'),
+      h('div', { class: 'note' }, '上方的「匯入 JSON」供工作台備份使用。更新前若在瀏覽器手動改過數值，請先匯出備份。')),
+    h('details', { class: 'panel' }, h('summary', {}, '其他工具 · 上傳遊戲畫面'),
       h('div', { class: 'actions' }, h('button', { onclick: () => upIn.click() }, '選擇檔案上傳'), upIn, h('span', { class: 'note' }, '截圖或錄影會存進專案的 import/ 資料夾（只收 png、jpg、webp、mp4、mov、webm）。')),
       upStatus),
     holdWrap);

@@ -4,7 +4,12 @@ MuMu_*.exe
 *.mov
 *.webm
 import/
+validation/otonote-account.json
+ournotes-growth*.json
 node_modules/
 __pycache__/
 *.pyc
 .claude/settings.local.json
+tools/capture/glyph-clusters.json
+# update-data.mjs 轉檔失敗時留下的版本資料夾
+data/raw/*.failed/

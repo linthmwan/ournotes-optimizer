@@ -11,13 +11,14 @@ import { buildSongTableData } from '../src/engine/songtable.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const game = JSON.parse(fs.readFileSync(path.join(ROOT, 'web/data/game.json'), 'utf8'));
 const idx = E.createIndex(game);
-const preset = JSON.parse(fs.readFileSync(path.join(ROOT, 'web/presets/my-account.json'), 'utf8'));
+const dir = process.env.OURNOTES_PRESET_DIR || path.join(ROOT, 'web/presets');
+const preset = JSON.parse(fs.readFileSync(path.join(dir, 'my-account.json'), 'utf8'));
 
 const songs = game.songs
   .filter((s) => s.charts?.expert && fs.existsSync(path.join(ROOT, `web/data/charts/${s.id}/expert.json`)))
   .map((s) => ({ song: idx.songs.get(s.id), pc: E.prepareChart(idx, JSON.parse(fs.readFileSync(path.join(ROOT, `web/data/charts/${s.id}/expert.json`), 'utf8'))) }));
 const out = await buildSongTableData(idx, preset.state, songs, { source: '由 tools/build-song-table.mjs 依 web/presets/my-account.json 產生。' });
-fs.writeFileSync(path.join(ROOT, 'web/presets/song-table.json'), JSON.stringify(out));
+fs.writeFileSync(path.join(dir, 'song-table.json'), JSON.stringify(out));
 const n = out.songs.length;
 console.log(`wrote web/presets/song-table.json：${n} 首（已證明最佳 ${out.stats.proven}）、候選隊伍 ${out.stats.candidates}、卡組 ${out.stats.cardSets}，耗時 ${out.stats.ms} ms`);
 console.log('只存 k 隊（嚴格：卡＋隊長＋快照都固定）');

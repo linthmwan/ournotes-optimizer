@@ -11,6 +11,13 @@
 //   - 長押接 guide 的終點：+789（COMBO 263）、+792（COMBO 273）＝ 10%
 //   - 滑條的 tap 終點（沒接 guide）、flick 終點、起點：100%
 //   - 修正後〈KiLLKiSS〉的換算音符數 656 → 631，單顆基礎分 6689.22＝影片的 +6689
+//   3. trace 音符（滑過就算、不用點的那種；chartdb 的 type 'trace'）→ 10%，不管是單獨一顆還是長押的起點／終點
+//      （2026-12-06，〈反照は背理〉挑戰演出錄影逐顆驗證；docs/decisions.md D21）
+//      - master 的 MasterLiveNoteParameter：操作種類 60～63 的 _scorePercent 是 10。
+//      - 〈反照は背理〉EXPERT 有 59 顆單獨的 trace：開頭的 trace 畫面是 +826（100% 的一顆是 8,264），
+//        無技能時段的單點全部是「綜合力 × 係數 ÷ 824」再乘連擊加成（824＝877−59×0.9，進位）；修正前我們除以 877，每顆低 6%。
+//      - 〈KiLLKiSS〉規則 2 對上的兩個終點（+789、+792）在 chartdb 裡剛好就是 trace 型的終點，所以那兩顆同時是這條規則的證據。
+//      - 規則 2 仍保留（另有 5 個「長押接 guide」的終點是 tap 型，沒有畫面可以分辨，維持 10%）。
 // 其餘（單點、flick、critical、一般長押的起點／終點、長押中間的 10% COMBO 判定）照 chartdb；COMBO 判定本身由 tools/combo-ticks.mjs 產生（D19）。
 
 /**
@@ -24,11 +31,16 @@ export function tenPercentFlips(doc) {
     .filter((n) => n.type === 'guide' && n.node?.length)
     .map((g) => ({ t: Math.round(g.node[0].timeMs), pos: g.node[0].position }));
   for (const n of doc.notes || []) {
-    if (!n.container || !n.node?.length) continue;
+    if (!n.container) {
+      if (n.type === 'trace' && n.visible !== false) add(n.timeMs); // 規則 3：單獨的 trace
+      continue;
+    }
+    if (!n.node?.length) continue;
     n.node.forEach((x, i) => {
       if (x.visible === false) return;
       const pos = i === 0 ? 'start' : i === n.node.length - 1 ? 'end' : 'mid';
       if (pos === 'mid') return add(x.timeMs);
+      if (x.type === 'trace') return add(x.timeMs); // 規則 3：trace 型的起點／終點
       if (n.type === 'long' && pos === 'end' && x.type !== 'flick' && guideStarts.some((g) => g.t === Math.round(x.timeMs) && g.pos === x.position)) add(x.timeMs);
     });
   }

@@ -72,6 +72,8 @@ export function prepareChart(idx, chart, opts = {}) {
     levelFactor: level ? 1 + (level - 5) * 0.005 : 1,
     level,
     skillTimesMs: chart.skillTimesMs,
+    // [k] → 時間剛好等於第 k 個技能時間點的音符有沒有吃到加成；null＝這張譜面還沒從錄影看過（當成有）
+    skillStartBoost: chart.skillStartBoost ?? null,
     durationMs: chart.durationMs,
     confidence: chart.confidence,
     feverMs: chart.feverMs ?? [],
@@ -90,13 +92,30 @@ export function lowerBound(t, ms) {
   return lo;
 }
 
-/** 技能時間窗：第 k 個技能從 skillTimesMs[k] 開始，持續 durationSec；下一個技能開始時前一個結束（不疊加）。 */
+/** 第一個 time > ms 的判定索引 */
+export function upperBound(t, ms) {
+  let lo = 0;
+  let hi = t.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (t[mid] <= ms) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * 技能時間窗：第 k 個技能從 skillTimesMs[k] 開始，持續 durationSec；下一個技能開始時前一個結束（不疊加）。
+ * 涵蓋的判定是 [i0, i1)：結束那一刻的音符不算（12 場錄影都是這樣）。開始那一刻的音符算不算，每張譜面的每個時間點
+ * 是固定的（D22）：pc.skillStartBoost[k] === false 的不算；沒有資料的譜面當成算。
+ */
 export function windowRange(pc, k, durationSec) {
   const start = pc.skillTimesMs[k];
   let end = start + durationSec * 1000;
   const next = pc.skillTimesMs[k + 1];
   if (next !== undefined && next < end) end = next;
-  return { start, end, i0: lowerBound(pc.t, start), i1: lowerBound(pc.t, end) };
+  const startBoost = pc.skillStartBoost?.[k] !== false;
+  return { start, end, startBoost, i0: startBoost ? lowerBound(pc.t, start) : upperBound(pc.t, start), i1: lowerBound(pc.t, end) };
 }
 
 /** 一位成員的 Live 技能在目前假設下的加成（萬分比）。 */
@@ -155,6 +174,12 @@ export function snapLiveEffects(idx, rs, memberCard) {
     // 同一個技能常有兩列：一般值、以及「裝備成員符合條件」的強化值 → 取符合條件的那一列
     const applicable = effects.filter((e) => evalCondition(e.condition, { member: memberCard }) === true);
     for (const e of applicable) {
+      // 不影響分數的效果（LIFE 相關）：什麼時候觸發都無所謂。
+      // 例：技能 77「LIFE減少無效」是「出現 BAD 以下判定時發動」（觸發條件 1020，活動 8 的［熙來攘往］）
+      if (e.type === 3001 || e.type === 3003) {
+        out.noScore.push(SNAP_EFFECTS[e.type]);
+        continue;
+      }
       // 觸發條件：4010 = 裝備成員的演出技能發動時；5000 = 裝備成員符合對象（整首歌有效）
       if (e.trigger && !(e.trigger.condition || []).every((c) => c.type === 4010 || c.type === 5000)) {
         out.unsupported.push(`Snap 技能觸發條件（技能 ${sid}）`);
@@ -321,6 +346,9 @@ export function estimateScoreForOrder(idx, state, team, pc, power, opts, order) 
       skillText: live.skill?.levels[rc.liveSkillLevel]?.text ?? '',
       startMs: win.start,
       endMs: win.end,
+      i0: win.i0, // 涵蓋的判定 [i0, i1)
+      i1: win.i1,
+      startBoost: win.startBoost, // 開始那一刻的音符有沒有吃到（false＝沒有；見 windowRange）
       durationSec: dur,
       extendSec: snap.extendSec,
       judgements: count,

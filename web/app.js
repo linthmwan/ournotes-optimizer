@@ -55,7 +55,7 @@ function start(game) {
     table: null, tableSource: 'file', fileTable: null, k: null, savedN: null,
     list: { q: '', band: '', sort: 'mean-desc' }, drawerOpen: false, target: null,
     // 活動模式：result＝目前這首（同條件）的活動編隊結果；cache 依條件存；curEval＝目前隊伍的活動報酬
-    event: { on: false, objective: 'mix', mixWeight: 0.5, boost: 0, busy: false, result: null, err: '', table: null, curEval: null, status: EM.eventStatus(idx), cache: new Map() },
+    event: { on: false, objective: 'mix', mixWeight: 0.5, boost: 0, busy: false, result: null, err: '', table: null, curEval: null, status: EM.eventStatus(idx), cache: new Map(), pick: {}, more: {}, adv: false, challengeCost: 1600 },
   };
   A.song = () => idx.songs.get(A.songId);
   // 填了判定數時，其他區塊（分布、時間軸、推薦）用判定數換算的 PERFECT 率；分數卡另外用斷連擊模型（A.cur.jscore）
@@ -120,7 +120,13 @@ function start(game) {
     stateChanged: debounce(() => { save(); afterStateEdit(); }, 250),
     loadMyAccount, loadFullPool, exportJson, importFile,
     selectSong: (id) => selectSong(id),
-    toggleEvent() { A.event.on = !A.event.on; renderTopbar(); if (A.event.on) { refreshEventCur(); if (!showCachedEvent()) runEvent(); } eventPanel.render(); save(); },
+    toggleEvent() { A.event.on = !A.event.on; renderTopbar(); if (A.event.on) { refreshEventCur(); if (A.event.adv && !showCachedEvent()) runEvent(); } eventPanel.render(); save(); },
+    // 依目的顯示的那幾塊：pick＝每一塊現在看的是哪首歌（沒選就是第一名）；adv＝「進階」有沒有展開（展開才當場編隊）
+    setEventPick(goal, id) { A.event.pick[goal] = id; eventPanel.render(); },
+    setChallengeCost(n) { A.event.challengeCost = n; eventPanel.render(); },
+    setEventMore(goal, on) { A.event.more[goal] = on; eventPanel.render(); },
+    setEventAdv(open) { A.event.adv = open; if (open && !showCachedEvent()) runEvent(); eventPanel.render(); },
+    async applyEventPick(songId, t, msg) { if (songId !== A.songId) await selectSong(songId, { keepTeam: true }); setTeam(validTeam(t), msg); },
     setEventObjective(o) { A.event.objective = o; if (!showCachedEvent()) A.event.result = null; eventPanel.render(); save(); if (!A.event.result) runEvent(); },
     setEventBoost(n) { A.event.boost = n; eventPanel.render(); save(); },
     runEvent: () => runEvent(),
@@ -302,7 +308,7 @@ function start(game) {
       return;
     }
     await recommendNow(null, keepTeam);
-    if (A.event.on && !showCachedEvent()) runEvent();
+    if (A.event.on && A.event.adv && !showCachedEvent()) runEvent();
     eventPanel.render();
     save();
   }

@@ -344,3 +344,35 @@ button.linkish { background: none; border: 0; padding: 0; color: var(--acc); tex
 @media (max-width: 600px) {
   .ev-slots td, .ev-slots th { font-size: 12px; padding: 3px 4px; }
 }
+
+/* ---- 活動模式：依目的顯示的幾塊（ui-event.js 的 goalCard／trialCard） ---- */
+.ev-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; margin-top: 10px; align-items: start; }
+.ev-goal { background: var(--s2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.ev-goal h3 { margin: 0 0 6px; font-size: 14px; color: var(--ink); }
+.ev-goal h3 .note { font-weight: 400; }
+.ev-song { font-size: 15px; font-weight: 700; margin-top: 2px; }
+.ev-song .note { font-weight: 400; }
+.ev-nums { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: flex-end; margin: 4px 0; }
+.ev-num small { display: block; color: var(--mute); font-size: 12px; }
+.ev-num b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.ev-num.main b { font-size: 26px; line-height: 1.1; }
+.ev-num.sub b { color: var(--mute); }
+.ev-team { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.ev-team li { display: grid; gap: 1px; padding: 4px 6px; background: var(--s1); border-radius: 6px; font-size: 13px; }
+.ev-team li.leader { outline: 1px solid var(--line2); }
+.ev-team .bar { display: inline-block; width: 4px; height: 12px; margin-right: 6px; border-radius: 2px; background: var(--tc); vertical-align: -1px; }
+.ev-team .star { color: var(--t4); margin-right: 3px; }
+.ev-team .rar { color: var(--dim); font-size: 11px; }
+.ev-team .snap { padding-left: 10px; color: var(--mute); }
+.ev-st { font-size: 12px; padding: 0 6px; border-radius: 999px; white-space: nowrap; background: #46d39a26; color: var(--ok); }
+.ev-st.zero { background: transparent; color: var(--dim); font-weight: 400; }
+.ev-diff { margin-top: 6px; }
+.event-panel table.ev-alts { min-width: 0; width: 100%; margin-top: 10px; font-size: 12px; }
+.ev-alts tr.on td { background: var(--acc-soft); }
+.ev-alts td.warn-inline { color: var(--warn-ink); }
+.ev-prog { height: 8px; background: var(--s1); border-radius: 4px; overflow: hidden; margin: 2px 0 4px; }
+.ev-prog span { display: block; height: 100%; background: var(--ok); }
+.ev-trial .chips, .ev-challenge .chips { margin: 8px 0 6px; }
+.ev-adv { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 8px; }
+.ev-adv > summary { cursor: pointer; color: var(--mute); font-size: 13px; }
+.ev-adv[open] > summary { margin-bottom: 8px; }

@@ -1,0 +1,100 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { stateFingerprint } from '../src/engine/fingerprint.js';
+import { buildAccountState } from '../tools/account-state.mjs';
+import { latestDownload, convertSnapshot, makePreset, publish, readJSON, verifyTables } from '../tools/otonote.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const game = readJSON(path.join(root, 'web/data/game.json'));
+const example = { example: true };
+const fixture = () => ({
+  format: 'ournotes-growth-snapshot', schemaVersion: 1, exportedAt: '2026-12-20T03:39:19.675+00:00',
+  source: { serverId: 'global-hmt', region: 'global', edition: 'global', extra: 'omit-me' },
+  complete: false,
+  coverage: { memberCards: 'observed', supportCards: 'observed', bandItems: 'observed', characterRanks: 'observed', tgw: 'observed' },
+  growth: {
+    memberCards: [{ masterId: 1, exp: 209, cardRank: 1, awakeCount: 1, liveSkillLevel: 2, gekisouSkillLevel: 3, performanceSkillLevel: 4 }],
+    supportCards: [{ masterId: 1, exp: '210', cardRank: 1 }],
+    characterRanks: game.characters.map(c => ({ characterId: c.id, exp: 1 })),
+    bandItems: game.account.bandItems.map(i => ({ masterId: i.id, level: 1 })),
+    tgw: { point: 6000 },
+  },
+});
+
+function temp(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'otonote-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  return dir;
+}
+
+test('讀檔只選最新下載的養成 JSON，最新檔損壞時不退回舊版', t => {
+  const dir = temp(t);
+  const write = (name, content, sec) => {
+    const f = path.join(dir, name);
+    fs.writeFileSync(f, content);
+    fs.utimesSync(f, sec, sec);
+    return f;
+  };
+  write('other.json', '{}', 99);
+  write('ournotes-growth (2).json.crdownload', '', 90);
+  assert.throws(() => latestDownload(dir), /找不到/);
+  write('ournotes-growth.json', JSON.stringify(fixture()), 5);
+  const latest = write('ournotes-growth (1).json', '{', 10);
+  assert.equal(latestDownload(dir), latest);
+  assert.throws(() => readJSON(latest), /無法讀取/);
+});
+
+test('OtoNote 完整五區段、經驗值門檻、正本重建與重複匯入', t => {
+  const dir = temp(t);
+  const data = fixture();
+  const account = convertSnapshot(data, game, example);
+  const preset = makePreset(account, example);
+  assert.deepEqual(preset.state.cards[1], { owned:true, level:2, rank:1, awake:1, liveSkillLevel:2, gekisouSkillLevel:3 });
+  assert.equal(preset.state.snaps[1].level, 3);
+  assert.equal(preset.state.account.characterRanks[1], 2);
+  assert.equal(preset.state.account.tgwCardRank, 3);
+  assert.ok(!JSON.stringify(preset).includes('omit-me'));
+  assert.deepEqual(convertSnapshot(data, game, preset).changes, []);
+  fs.mkdirSync(path.join(dir, 'validation'));
+  fs.writeFileSync(path.join(dir, 'validation/otonote-account.json'), JSON.stringify(preset));
+  assert.deepEqual(buildAccountState(game, dir).state, preset.state);
+});
+
+test('拒絕錯服、舊檔、缺少持有卡或技能、數值倒退及未讀取區段', () => {
+  const prev = convertSnapshot(fixture(), game, example);
+  for (const change of [
+    d => d.source.serverId = 'global-en', d => d.exportedAt = '2026-12-10',
+    d => d.growth.memberCards.pop(), d => d.growth.supportCards[0].exp = 1,
+    d => delete d.growth.memberCards[0].gekisouSkillLevel,
+    d => d.growth.memberCards.push(d.growth.memberCards[0]), d => d.growth.bandItems.pop(),
+    ...Object.keys(fixture().coverage).map(key => d => d.coverage[key] = 'not_observed'),
+  ]) {
+    const data = fixture();
+    data.exportedAt = '2026-12-21T00:00:00Z';
+    change(data);
+    assert.throws(() => convertSnapshot(data, game, prev));
+  }
+});
+
+test('比對兩份總表指紋和曲目，發布途中失敗還原上版', t => {
+  const dir = temp(t), stage = path.join(dir, 'stage');
+  fs.mkdirSync(stage);
+  const state = convertSnapshot(fixture(), game, example).state;
+  const write = (name, id, fp = stateFingerprint(state)) =>
+    fs.writeFileSync(path.join(stage, name), JSON.stringify({ accountFingerprint: fp, songs: [{ id }] }));
+  write('song-table.json', 1);
+  write('event-table.json', 2);
+  assert.throws(() => verifyTables(stage, state), /曲目/);
+  write('event-table.json', 1, 'old');
+  assert.throws(() => verifyTables(stage, state), /帳號/);
+  write('event-table.json', 1);
+  assert.equal(verifyTables(stage, state), 1);
+  const target = path.join(dir, 'song-table.json');
+  fs.writeFileSync(target, 'previous');
+  assert.throws(() => publish(stage, [['song-table.json', target], ['missing', path.join(dir, 'missing')]]));
+  assert.equal(fs.readFileSync(target, 'utf8'), 'previous');
+});

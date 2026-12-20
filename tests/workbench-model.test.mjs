@@ -162,7 +162,7 @@ test('目標分數線：位置↔分數換算（橫軸、縱軸倒過來），�
   assert.deepEqual(W.niceTicks(5, 5), [5]);
 });
 
-test('判定數：轉檔後 400 張全部＝master fullComboCount（D19，自己產生長押 COMBO 判定）；遊戲畫面的實際判定數＝master（第 9～14 筆、激奏畫面）', () => {
+test('判定數：轉檔後每一張譜面＝master fullComboCount（D19，自己產生長押 COMBO 判定）；遊戲畫面的實際判定數＝master（第 9～14 筆、激奏畫面）', () => {
   const ke = idx.songs.get(100027).charts.expert; // KiLLKiSS 749
   assert.equal(ke.chartJudgements, 749);
   assert.equal(W.chartMismatch(ke), null);
@@ -178,8 +178,8 @@ test('判定數：轉檔後 400 張全部＝master fullComboCount（D19，自己
     if (W.chartMismatch(c)) n++;
     if (c.chartdbJudgements !== c.notes) old++;
   }
-  assert.equal(n, 0, '400 張全部相符');
-  assert.equal(old, 145, 'chartdb 原本 145 張不符（對照用）');
+  assert.equal(n, 0, '全部相符');
+  assert.equal(old, 147, 'chartdb 原本 147 張不符（對照用；2026-12-10 加〈葉有燈〉145→146，2026-12-19 加兩首新歌→147）');
 });
 
 test('每張譜面檔的判定總數＝master fullComboCount（D19；鎖住轉檔規則）', () => {
@@ -190,5 +190,6 @@ test('每張譜面檔的判定總數＝master fullComboCount（D19；鎖住轉�
     assert.equal(doc.totalJudgements, c.notes);
     checked++;
   }
-  assert.equal(checked, 400);
+  assert.equal(checked, idx.songs.size * 4, '每首歌四個難度');
+  assert.ok(checked >= 404);
 });

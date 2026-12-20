@@ -1,0 +1,71 @@
+{
+  "_about": "每張譜面的每個技能時間點：譜面時間剛好等於技能開始時間的音符，有沒有吃到那個技能的加成（Y＝有、N＝沒有）。同一張譜面每次打都一樣（三張譜面各打兩次、隊伍與技能順序不同，15 個時間點沒有例外），跟按得早晚無關；規則還沒找到（多半跟拍號／BPM 變更點有關），所以只能一張一張從錄影定出來。來源：validation/2026-12-06-skill-start-notes.json（60 個時間點）。沒列在這裡的譜面，引擎當成全部有吃到（上限）。新增一張：任何一場該譜面的錄影（任何隊伍、有斷連擊也行）就能定出五個字。tools/build-data.mjs 會把它寫進 web/data/charts/<id>/<難度>.json 的 skillStartBoost。",
+  "charts": {
+    "100016": {
+      "title": "聿日箋秋",
+      "expert": "YYYYY",
+      "videos": [
+        "1130-play-4"
+      ]
+    },
+    "100021": {
+      "title": "青春コンプレックス",
+      "expert": "YYYNN",
+      "videos": [
+        "1201-play-2"
+      ]
+    },
+    "100069": {
+      "title": "起死開戰",
+      "expert": "YYYYY",
+      "videos": [
+        "1201-play-3",
+        "1130-play-1"
+      ]
+    },
+    "100070": {
+      "title": "everscape",
+      "expert": "YNYNY",
+      "videos": [
+        "1130-rec"
+      ]
+    },
+    "100071": {
+      "title": "鳴らす",
+      "expert": "YNNYN",
+      "videos": [
+        "1201-ch-1"
+      ]
+    },
+    "100075": {
+      "title": "unravel",
+      "expert": "YYYYY",
+      "videos": [
+        "1130-play-3"
+      ]
+    },
+    "100110": {
+      "title": "カーネーションの咲く日に",
+      "expert": "YYYYY",
+      "videos": [
+        "1201-play-1",
+        "1130-play-2"
+      ]
+    },
+    "100111": {
+      "title": "Odd Dice",
+      "expert": "NYYYY",
+      "videos": [
+        "1130-rec0"
+      ]
+    },
+    "100119": {
+      "title": "反照は背理",
+      "expert": "NNYNN",
+      "videos": [
+        "1201-ch-2",
+        "1206-ch"
+      ]
+    }
+  }
+}

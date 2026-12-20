@@ -1,0 +1,131 @@
+{
+  "_about": "活動 8〈聖夜華燈下，迷途的孩子們〉的暫定資料。2026-12-09 社群主資料還停在 12-02（自動更新失敗），這些是從遊戲畫面抄的（validation/2026-12-09-event8-screens.json、import/2026-12-09/ 的截圖）。主資料有了同名的卡／快照／活動之後，這裡對應的那一筆會自動不用（tools/provisional.mjs）。",
+  "_skills": "技能沒有自己發明算法。演出技能三張都和現有技能的文字一字不差，直接用現有的 id。隊長技能：立希＝現有的 23；愛音是「樂團＋屬性」型（現有 53、69 同型，數字不同）；爽世是「每編入 1 名○○以外的團員」型（現有 61、62 同型同數字，條件從屬性改成激奏技能種類：COMBO 以外＝LUCK 或 JUST）。seenLevels 是畫面上實際看到的等級，其他等級的數字是照同型技能的級距推的。",
+  "skills": {
+    "leader": [
+      {
+        "id": 900001,
+        "name": "MyGO!!!!!＆紺碧技巧值UP",
+        "seenLevels": [4],
+        "levels": {
+          "1": { "effects": [{ "type": 1001, "value": 7000, "targets": [{ "id": 3, "kind": 3, "bandId": 1 }] }, { "type": 1001, "value": 2000, "targets": [{ "id": 9, "kind": 3, "type": 2 }] }], "text": "MyGO!!!!!團員的技巧值70%UP，且紺碧團員的技巧值20%UP" },
+          "2": { "effects": [{ "type": 1001, "value": 8000, "targets": [{ "id": 3, "kind": 3, "bandId": 1 }] }, { "type": 1001, "value": 2000, "targets": [{ "id": 9, "kind": 3, "type": 2 }] }], "text": "MyGO!!!!!團員的技巧值80%UP，且紺碧團員的技巧值20%UP" },
+          "3": { "effects": [{ "type": 1001, "value": 9000, "targets": [{ "id": 3, "kind": 3, "bandId": 1 }] }, { "type": 1001, "value": 2000, "targets": [{ "id": 9, "kind": 3, "type": 2 }] }], "text": "MyGO!!!!!團員的技巧值90%UP，且紺碧團員的技巧值20%UP" },
+          "4": { "effects": [{ "type": 1001, "value": 10000, "targets": [{ "id": 3, "kind": 3, "bandId": 1 }] }, { "type": 1001, "value": 2000, "targets": [{ "id": 9, "kind": 3, "type": 2 }] }], "text": "MyGO!!!!!團員的技巧值100%UP，且紺碧團員的技巧值20%UP" },
+          "5": { "effects": [{ "type": 1001, "value": 13000, "targets": [{ "id": 3, "kind": 3, "bandId": 1 }] }, { "type": 1001, "value": 2000, "targets": [{ "id": 9, "kind": 3, "type": 2 }] }], "text": "MyGO!!!!!團員的技巧值130%UP，且紺碧團員的技巧值20%UP" }
+        }
+      },
+      {
+        "id": 900002,
+        "name": "MyGO!!!!!＆激奏技能【COMBO】以外形象值UP",
+        "seenLevels": [4],
+        "levels": {
+          "1": { "effects": [{ "type": 1002, "value": 4200, "targets": [{ "id": 3, "kind": 3, "bandId": 1 }] }, { "type": 1502, "value": 2400, "condition": [{ "type": 3000, "negate": false, "values": [], "targets": [{ "id": 51, "kind": 3, "gekisouMissionType": 2 }, { "id": 53, "kind": 3, "gekisouMissionType": 3 }] }], "cumulative": { "type": 3000, "values": [1], "targets": [{ "id": 51, "kind": 3, "gekisouMissionType": 2 }, { "id": 53, "kind": 3, "gekisouMissionType": 3 }], "max": 2 } }], "text": "MyGO!!!!!團員的形象值42%UP，此外，每編入1名激奏技能為【COMBO】以外的團員（最多2名），所有團員的形象值24%UP（最高48%）" },
+          "2": { "effects": [{ "type": 1002, "value": 5200, "targets": [{ "id": 3, "kind": 3, "bandId": 1 }] }, { "type": 1502, "value": 2400, "condition": [{ "type": 3000, "negate": false, "values": [], "targets": [{ "id": 51, "kind": 3, "gekisouMissionType": 2 }, { "id": 53, "kind": 3, "gekisouMissionType": 3 }] }], "cumulative": { "type": 3000, "values": [1], "targets": [{ "id": 51, "kind": 3, "gekisouMissionType": 2 }, { "id": 53, "kind": 3, "gekisouMissionType": 3 }], "max": 2 } }], "text": "MyGO!!!!!團員的形象值52%UP，此外，每編入1名激奏技能為【COMBO】以外的團員（最多2名），所有團員的形象值24%UP（最高48%）" },
+          "3": { "effects": [{ "type": 1002, "value": 6200, "targets": [{ "id": 3, "kind": 3, "bandId": 1 }] }, { "type": 1502, "value": 2400, "condition": [{ "type": 3000, "negate": false, "values": [], "targets": [{ "id": 51, "kind": 3, "gekisouMissionType": 2 }, { "id": 53, "kind": 3, "gekisouMissionType": 3 }] }], "cumulative": { "type": 3000, "values": [1], "targets": [{ "id": 51, "kind": 3, "gekisouMissionType": 2 }, { "id": 53, "kind": 3, "gekisouMissionType": 3 }], "max": 2 } }], "text": "MyGO!!!!!團員的形象值62%UP，此外，每編入1名激奏技能為【COMBO】以外的團員（最多2名），所有團員的形象值24%UP（最高48%）" },
+          "4": { "effects": [{ "type": 1002, "value": 7200, "targets": [{ "id": 3, "kind": 3, "bandId": 1 }] }, { "type": 1502, "value": 2400, "condition": [{ "type": 3000, "negate": false, "values": [], "targets": [{ "id": 51, "kind": 3, "gekisouMissionType": 2 }, { "id": 53, "kind": 3, "gekisouMissionType": 3 }] }], "cumulative": { "type": 3000, "values": [1], "targets": [{ "id": 51, "kind": 3, "gekisouMissionType": 2 }, { "id": 53, "kind": 3, "gekisouMissionType": 3 }], "max": 2 } }], "text": "MyGO!!!!!團員的形象值72%UP，此外，每編入1名激奏技能為【COMBO】以外的團員（最多2名），所有團員的形象值24%UP（最高48%）" },
+          "5": { "effects": [{ "type": 1002, "value": 10200, "targets": [{ "id": 3, "kind": 3, "bandId": 1 }] }, { "type": 1502, "value": 2400, "condition": [{ "type": 3000, "negate": false, "values": [], "targets": [{ "id": 51, "kind": 3, "gekisouMissionType": 2 }, { "id": 53, "kind": 3, "gekisouMissionType": 3 }] }], "cumulative": { "type": 3000, "values": [1], "targets": [{ "id": 51, "kind": 3, "gekisouMissionType": 2 }, { "id": 53, "kind": 3, "gekisouMissionType": 3 }], "max": 2 } }], "text": "MyGO!!!!!團員的形象值102%UP，此外，每編入1名激奏技能為【COMBO】以外的團員（最多2名），所有團員的形象值24%UP（最高48%）" }
+        }
+      }
+    ],
+    "snap": [
+      { "id": 900001, "cloneOf": 74, "bandId": [2, 1], "name": "PERFECT分數UP（MyGO!!!!!加成）", "seenLevels": [2] },
+      {
+        "id": 900002,
+        "name": "BAD以下LIFE不減少（MyGO!!!!!加成）",
+        "seenLevels": [1],
+        "levels": {
+          "1": { "effects": [], "text": "出現BAD以下判定時發動（最多1次） 2.5秒內即使出現BAD以下判定，LIFE也不會減少 若為「MyGO!!!!!」團員， 則在5秒內即使出現BAD以下判定，LIFE也不會減少" },
+          "2": { "effects": [], "text": "（沒看過這一級的說明；這個技能不影響分數）" },
+          "3": { "effects": [], "text": "（沒看過這一級的說明；這個技能不影響分數）" },
+          "4": { "effects": [], "text": "（沒看過這一級的說明；這個技能不影響分數）" },
+          "5": { "effects": [], "text": "（沒看過這一級的說明；這個技能不影響分數）" }
+        }
+      }
+    ],
+    "gekisouSnap": [
+      { "id": 900001, "cloneOf": 24, "bandId": [4, 1], "name": "激奏COMBO分數UP（MyGO!!!!!加成）", "seenLevels": [1] },
+      { "id": 900002, "cloneOf": 64, "bandId": [4, 1], "name": "COMBO激奏時機支援（MyGO!!!!!加成）", "seenLevels": [2] }
+    ]
+  },
+  "cards": [
+    {
+      "id": 900001, "title": "冬日的一瓣飛雪", "character": "長崎爽世", "band": "MyGO!!!!!", "rarity": "SSR", "type": "紺碧",
+      "observed": { "level": 90, "training": 5, "awakening": 4, "stats": [35615, 35948, 47264] },
+      "leaderSkillId": 900002, "liveSkillId": 9, "gekisouSkillId": 13, "releasedAt": "2026-12-09 15:00:00",
+      "_seen": "隊長技能 Lv4；演出技能 Lv3【判定】105%／115%＝現有的 9；激奏技能 Lv3「激奏COMBO持續40以上期間，獲得量5UP」＝現有的 13（COMBO 型）"
+    },
+    {
+      "id": 900002, "title": "Present for you!", "character": "千早愛音", "band": "MyGO!!!!!", "rarity": "SSR", "type": "紺碧",
+      "observed": { "level": 90, "training": 5, "awakening": 4, "stats": [34016, 48982, 35830] },
+      "leaderSkillId": 900001, "liveSkillId": 10, "gekisouSkillId": 19, "releasedAt": "2026-12-09 15:00:00",
+      "_seen": "隊長技能 Lv4；演出技能 Lv1【LIFE】60%／900以上90%＝現有的 10；激奏技能 Lv1「激奏COMBO持續期間，獲得量2UP…」＝現有的 19（COMBO 型）"
+    },
+    {
+      "id": 900003, "title": "沐浴在街燈下", "character": "椎名立希", "band": "MyGO!!!!!", "rarity": "SR", "type": "紺碧",
+      "observed": { "level": 80, "training": 5, "awakening": 3, "stats": [16816, 18198, 24879] },
+      "leaderSkillId": 23, "liveSkillId": 2, "gekisouSkillId": 5, "releasedAt": "2026-12-09 15:00:00",
+      "_seen": "隊長技能 Lv3「MyGO!!!!!團員的形象值60%UP」＝現有的 23；演出技能 Lv5【SIMPLE】100%＝現有的 2；激奏技能 Lv5「COMBO激奏中，獲得量2UP」＝現有的 5（COMBO 型）"
+    }
+  ],
+  "snaps": [
+    {
+      "id": 900001, "title": "神出鬼沒的野貓", "name": "樂奈&立希", "characters": ["要樂奈", "椎名立希"], "rarity": "SR", "type": "紺碧",
+      "observed": { "level": 40, "percents": [980, 1050, 1540] },
+      "skillIds": [6], "gekisouSkillIds": [900001], "releasedAt": "2026-12-09 15:00:00",
+      "_seen": "演出支援 Lv1「演出技能延長0.75秒，MyGO!!!!!團員1.5秒」＝現有的 6"
+    },
+    {
+      "id": 900002, "title": "給妳一口！", "name": "MyGO!!!!!", "characters": ["千早愛音", "高松燈", "要樂奈", "長崎爽世", "椎名立希"], "rarity": "SSR", "type": "紺碧",
+      "observed": { "level": 60, "percents": [2480, 2480, 3200] },
+      "skillIds": [900001], "gekisouSkillIds": [900002], "releasedAt": "2026-12-09 15:00:00",
+      "_seen": "演出支援 Lv2「每獲得4次PERFECT分數提升12%（最高72%），MyGO!!!!!團員每2次（最高144%）」＝現有的 74（Ave Mujica 版）數字完全相同"
+    },
+    {
+      "id": 900003, "title": "熙來攘往", "name": "高松燈", "characters": ["高松燈"], "rarity": "SSR", "type": "紺碧",
+      "observed": { "level": 50, "percents": [2126, 3079, 2273] },
+      "skillIds": [900002], "gekisouSkillIds": [], "releasedAt": "2026-12-09 15:00:00",
+      "_seen": "演出支援 Lv1 是保護 LIFE 的技能（現有資料沒有同型），不影響分數，所以效果留空"
+    }
+  ],
+  "events": [
+    {
+      "id": 8,
+      "name": "聖夜華燈下，迷途的孩子們",
+      "kindOnScreen": "試煉演出活動",
+      "startAt": "2026/12/09 15:00:00",
+      "endAt": "2026/12/18 13:59:59",
+      "copyTablesFrom": 7,
+      "itemName": "活動道具",
+      "trialMusics": [{ "songId": 100004, "musicType": 2 }, { "songId": 100105, "musicType": 2 }, { "title": "葉有燈", "musicType": 2, "note": "新歌，還沒有譜面" }],
+      "assumptions": [
+        "開始時間 12/09 15:00 是照前幾期的慣例推的（畫面上只有結束時間 12/18 13:59）",
+        "一般演出每場的活動 pt、道具基礎值沿用前七期（七期都相同），還沒有用結算畫面驗證",
+        "這一期是「試煉演出活動」，沒有挑戰演出；試煉樂曲比的是三首最高分的總和。試煉樂曲的綜合力和挑戰演出同一套算法（能力值加成有算，已用樂團確認畫面對過）；三首在清單上都顯示紺碧",
+        "15～25% 那一列畫面顯示 15／17／20／22／25%；活動 7 同一列在主資料是 15／17.5／20／22.5／25%（畫面只顯示整數），這裡照活動 7 寫"
+      ],
+      "effects": [
+        { "resource": 2, "bonusType": 0, "values": [3000, 3500, 4000, 4500, 5000], "card": "Present for you!" },
+        { "resource": 2, "bonusType": 2, "values": [3000, 3500, 4000, 4500, 5000], "card": "Present for you!" },
+        { "resource": 2, "bonusType": 0, "values": [3000, 3500, 4000, 4500, 5000], "card": "冬日的一瓣飛雪" },
+        { "resource": 2, "bonusType": 2, "values": [3000, 3500, 4000, 4500, 5000], "card": "冬日的一瓣飛雪" },
+        { "resource": 2, "bonusType": 0, "values": [1500, 1750, 2000, 2250, 2500], "card": "沐浴在街燈下" },
+        { "resource": 2, "bonusType": 2, "values": [1500, 1750, 2000, 2250, 2500], "card": "沐浴在街燈下" },
+        { "resource": 2, "bonusType": 0, "values": [2000, 2300, 2600, 2900, 3200], "band": "MyGO!!!!!" },
+        { "resource": 2, "bonusType": 2, "values": [2000, 2300, 2600, 2900, 3200], "band": "MyGO!!!!!" },
+        { "resource": 2, "bonusType": 0, "values": [1000, 1200, 1400, 1600, 1800], "type": "紺碧" },
+        { "resource": 2, "bonusType": 2, "values": [1000, 1200, 1400, 1600, 1800], "type": "紺碧" },
+        { "resource": 3, "bonusType": 1, "values": [3000, 3500, 4000, 4500, 5000], "snap": "給妳一口！" },
+        { "resource": 3, "bonusType": 2, "values": [3000, 3500, 4000, 4500, 5000], "snap": "給妳一口！" },
+        { "resource": 3, "bonusType": 1, "values": [3000, 3500, 4000, 4500, 5000], "snap": "熙來攘往" },
+        { "resource": 3, "bonusType": 2, "values": [3000, 3500, 4000, 4500, 5000], "snap": "熙來攘往" },
+        { "resource": 3, "bonusType": 1, "values": [1500, 1750, 2000, 2250, 2500], "snap": "神出鬼沒的野貓" },
+        { "resource": 3, "bonusType": 2, "values": [1500, 1750, 2000, 2250, 2500], "snap": "神出鬼沒的野貓" },
+        { "resource": 3, "bonusType": 1, "values": [2000, 2300, 2600, 2900, 3200], "band": "MyGO!!!!!" },
+        { "resource": 3, "bonusType": 2, "values": [2000, 2300, 2600, 2900, 3200], "band": "MyGO!!!!!" },
+        { "resource": 3, "bonusType": 1, "values": [1000, 1200, 1400, 1600, 1800], "type": "紺碧" },
+        { "resource": 3, "bonusType": 2, "values": [1000, 1200, 1400, 1600, 1800], "type": "紺碧" }
+      ]
+    }
+  ]
+}

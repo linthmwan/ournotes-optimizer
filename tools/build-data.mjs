@@ -7,22 +7,44 @@
 // docs/mvp-assumptions.md。
 
 import { applyWeightFixes } from './chart-weights.mjs';
+import { compareVersions } from './update-lib.mjs';
+import { applyProvisional } from './provisional.mjs';
 import { generateComboTicks } from './combo-ticks.mjs';
+import { writeProgress } from './account-progress.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = path.join(ROOT, 'data', 'raw');
-const version = process.argv[2] || fs.readdirSync(RAW).filter((d) => fs.statSync(path.join(RAW, d)).isDirectory()).sort().pop();
+// 省略版本時用最新的：版本號逐段比數字（1.2.0.1000 > 1.2.0.103），跳過 update-data.mjs 標成 .failed 的
+// 技能時間點上的音符有沒有吃到加成（每張譜面固定，從錄影定出來；見 tools/skill-start-table.json、D22）
+const SKILL_START = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'skill-start-table.json'), 'utf8')).charts;
+const skillStartOf = (musicId, difficulty) => {
+  const s = SKILL_START[musicId]?.[difficulty];
+  if (s === undefined) return undefined;
+  if (!/^[YN]{5}$/.test(s)) throw new Error(`skill-start-table.json：${musicId} ${difficulty} 要是五個 Y／N，現在是 ${JSON.stringify(s)}`);
+  return [...s].map((c) => c === 'Y');
+};
+const version = process.argv[2] || fs.readdirSync(RAW).filter((d) => !d.endsWith('.failed') && fs.statSync(path.join(RAW, d)).isDirectory()).sort(compareVersions).pop();
 const MASTER = path.join(RAW, version, 'master');
-const CHARTDB = path.join(RAW, version, 'chartdb', 'unpacked');
+// 譜面資料庫沒有跟著出新版時，SOURCE.json 的 chartdbFrom 指向放著譜面的那個版本資料夾（不重複存一份）
+const chartdbVersion = JSON.parse(fs.readFileSync(path.join(RAW, version, 'SOURCE.json'), 'utf8').replace(/^﻿/, '')).chartdbFrom ?? version;
+const CHARTDB = path.join(RAW, chartdbVersion, 'chartdb', 'unpacked');
 const OUT = path.join(ROOT, 'web', 'data');
 
 const load = (t) => JSON.parse(fs.readFileSync(path.join(MASTER, `${t}.json`), 'utf8').replace(/^﻿/, ''))._allData;
 const textRows = load('MasterText');
 const T = new Map(textRows.map((r) => [r._id, r._traditionalChinese || r._japanese || '']));
 const txt = (id) => (id ? T.get(id) ?? '' : '');
+// 主資料的時間字串是日本時間（UTC+9）：活動 8 寫 12/18 14:59:59 結束，遊戲畫面（台港澳）顯示 12/18 13:59。
+// 轉成台灣時間（UTC+8）再輸出，介面直接顯示、event.js 的 gameTimeMs 直接用。空字串原樣保留。
+const twTime = (s) => {
+  const m = String(s ?? '').match(/^(\d{4})([/-])(\d{1,2})[/-](\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})$/);
+  if (!m) return s;
+  const d = new Date(Date.UTC(+m[1], +m[3] - 1, +m[4], +m[5] - 1, +m[6], +m[7])).toISOString();
+  return `${d.slice(0, 10).replace(/-/g, m[2])} ${d.slice(11, 19)}`;
+};
 const stripTags = (s) => s.replace(/<[^>]+>/g, '').replace(/\s*\n\s*/g, ' ').trim();
 const groupBy = (rows, key) => {
   const m = new Map();
@@ -186,7 +208,7 @@ const cards = mcRaw.map((c) => ({
   leaderSkillId: c._leaderSkillID,
   liveSkillId: c._liveSkillID,
   gekisouSkillId: c._gekisouSkillID,
-  releasedAt: c._startAt,
+  releasedAt: twTime(c._startAt),
 }));
 const snaps = scRaw.map((s) => ({
   id: s._id,
@@ -201,7 +223,7 @@ const snaps = scRaw.map((s) => ({
   rankGroup: s._supportCardRankGroup,
   skillIds: [s._supportSkillId01, s._supportSkillId02].filter(Boolean),
   gekisouSkillIds: [s._gekisouSupportSkillId01, s._gekisouSupportSkillId02].filter(Boolean),
-  releasedAt: s._startAt,
+  releasedAt: twTime(s._startAt),
 }));
 
 // ---------- 成長表 ----------
@@ -314,6 +336,7 @@ const songs = load('MasterLiveMusic')
           groups: fixed.groups,
           weightFixes: fixed.changed,
           skillTimesMs: (doc.timing.events.skills || []).map((x) => x.timeMs).sort((a, b) => a - b), // 有些譜面（例：Abracadabra）事件是倒序
+          skillStartBoost: skillStartOf(m._id, DIFFS[i]), // 沒看過的譜面沒有這一欄（JSON 會省略）
           feverMs: (doc.timing.events.fever || []).map((f) => [f.startTimeMs, f.endTimeMs]).sort((a, b) => a[0] - b[0]),
           durationMs: baseGroups.length ? baseGroups[baseGroups.length - 1][0] : 0,
           confidence: { skill: doc.metadata.fieldConfidence.skill, fever: doc.metadata.fieldConfidence.fever },
@@ -341,7 +364,7 @@ const songs = load('MasterLiveMusic')
       tagIds: m._bestMusicTagIDs ?? [],
       // 激奏區間類型（1 = COMBO、2 = LUCK、3 = JUST；依技能對象推得；注意〈顏〉資料是 3 但實測畫面是 COMBO）
       gekisouMissions: [m._gekisouMission1, m._gekisouMission2, m._gekisouMission3],
-      releasedAt: m._startAt,
+      releasedAt: twTime(m._startAt),
       charts,
     };
   });
@@ -356,15 +379,19 @@ const liveRewardRows = load('MasterLiveEventReward');
 const chPointRows = load('MasterChallengeLiveEventPoint');
 const chRewardRows = load('MasterChallengeLiveEventReward');
 const effectRows = groupBy(load('MasterEventEffect'), '_eventId');
+const challengeMusicRows = groupBy(load('MasterChallengeMusic'), '_eventId');
+// 試煉演出活動（活動種類 2，活動 8 起）：試煉樂曲與「三首最高分總和」的報酬門檻
+const tryMusicRows = groupBy(load('MasterTryMusic'), '_eventId');
+const tryTotalRows = groupBy(load('MasterTryMusicTotalScoreReward'), '_eventId');
 const events = load('MasterEvent')
   .sort((a, b) => a._id - b._id)
   .map((e) => ({
     id: e._id,
     name: txt(e._nameTextId),
     type: e._eventType,
-    startAt: e._startAt, // 遊戲時間（UTC+8）字串，原樣保留
-    endAt: e._endAt,
-    displayEndAt: e._displayEndAt,
+    startAt: twTime(e._startAt), // 台灣時間（UTC+8）
+    endAt: twTime(e._endAt),
+    displayEndAt: twTime(e._displayEndAt),
     musicId: e._musicId,
     rankingDisabled: !!e._isRankingDisabled,
     item: { id: e._eventItemId, name: txt(itemRows.get(e._eventItemId)?._nameTextId) },
@@ -373,6 +400,11 @@ const events = load('MasterEvent')
     liveItem: byRank(liveRewardRows.filter((r) => r._eventGroup === e._liveEventRewardGroup && r._resourceId === e._eventItemId), '_resourceCount'),
     challengePoint: byRank(chPointRows.filter((r) => r._group === e._challengeLiveEventPointGroup)),
     challengeItem: byRank(chRewardRows.filter((r) => r._eventGroup === e._challengeLiveEventRewardGroup && r._resourceId === e._eventItemId), '_resourceCount'),
+    // 挑戰樂曲（MasterChallengeMusic）：musicType＝挑戰演出時這首歌的屬性（可能和一般演出不同；例：活動 7〈鳴らす〉一般 3、挑戰 2）
+    challengeMusics: (challengeMusicRows.get(e._id) || []).sort((a, b) => a._id - b._id).map((r) => ({ songId: r._liveMusicId, musicType: r._musicType })),
+    // 試煉樂曲（MasterTryMusic）：musicType＝試煉樂曲時這首歌的屬性（活動 8〈ホワイトノイズ〉一般 3、試煉 2）。綜合力和挑戰演出同一套算法（event.js 的 challengeSong）
+    trialMusics: (tryMusicRows.get(e._id) || []).sort((a, b) => a._id - b._id).map((r) => ({ songId: r._liveMusicId, musicType: r._liveMusicType })),
+    trialTotalScoreSteps: (tryTotalRows.get(e._id) || []).map((r) => r._totalScore).sort((a, b) => a - b),
     // 加成條件：resource 2＝團員卡、3＝快照；bonusType 是 _eventBonusType 原值；values[rank-1] 萬分比（rank＝卡的覺醒／快照的開放上限）
     effects: (effectRows.get(e._id) || [])
       .sort((a, b) => a._id - b._id)
@@ -426,6 +458,8 @@ const game = {
   events,
   eventCommon,
 };
+// 暫定資料（主資料還沒更新時，從遊戲畫面抄的新卡、新快照、新活動）。主資料已經有同名的就自動不用。
+const provisional = applyProvisional(game, path.join(ROOT, 'data', 'provisional'));
 // 判定數必須逐張等於 master fullComboCount（D19）；不符就停下來，不寫出半對的資料
 if (tickMismatch.length) {
   console.error(`判定數與 master fullComboCount 不符 ${tickMismatch.length} 張：${tickMismatch.join(', ')}`);
@@ -433,7 +467,13 @@ if (tickMismatch.length) {
 }
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, 'game.json'), JSON.stringify(game));
+writeProgress(version, load);
 console.log(
   `built ${version}: ${cards.length} cards, ${snaps.length} snaps, ${songs.length} songs, ${chartCount} charts (judgements = master fullComboCount on all; weight fixes ${weightFixes}), ` +
     `skills L${Object.keys(skills.leader).length}/V${Object.keys(skills.live).length}/S${Object.keys(skills.snap).length}`,
 );
+if (provisional.added.length) {
+  console.log(`※ 加了 ${provisional.added.length} 筆暫定資料（從遊戲畫面抄的，主資料更新後自動讓位）：`);
+  for (const t of provisional.added) console.log(`   - ${t}`);
+}
+for (const t of provisional.superseded) console.log(`※ 暫定資料讓位：${t}`);

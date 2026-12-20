@@ -78,7 +78,8 @@ export const BREAKDOWN_KEYS = [
 
 /**
  * 計算隊伍綜合力。
- * @param team { slots: [{ cardId, snapId|null, detailOverride?: [p,t,v] } ×5], leaderSlot }
+ * @param team { slots: [{ cardId, snapId|null, detailOverride?: [p,t,v], statBonus?: { card, snap } } ×5], leaderSlot }
+ *   statBonus：挑戰演出的能力值加成（萬分比；event.js 的 challengeTeamPower 會填）
  *   detailOverride：直接指定卡片詳情頁數值（實測驗證用；平常不用）
  * @param song 可為 null（不算樂曲加成）
  * @returns {{ total, totalByStat, breakdown, members, unsupported, totalRank }}
@@ -126,7 +127,12 @@ export function computeTeamPower(idx, state, team, song) {
     const rc = resolveCard(idx, state, s.cardId);
     const card = rc.card;
     const rs = s.snapId ? resolveSnap(idx, state, s.snapId) : null;
-    const cardStats = s.detailOverride ? s.detailOverride.slice() : cardBaseStats(idx, rc);
+    // 挑戰演出的能力值加成（statBonus，萬分比）：卡的 % 乘在詳情頁數值上（各自捨去），之後每一項加成都用乘過的值算；
+    // 快照的 % 直接加在快照的三項百分比上（快照 32%＋能力值 90% → 122%）。六支隊伍的九項明細全部相等（validation/2026-12-06-challenge-power.json）。
+    const cardBoost = s.statBonus?.card ?? 0;
+    const snapBoost = s.statBonus?.snap ?? 0;
+    const detail = s.detailOverride ? s.detailOverride.slice() : cardBaseStats(idx, rc);
+    const cardStats = cardBoost ? detail.map((v) => Math.floor((v * (R + cardBoost)) / R)) : detail;
     const crank = acct.characterRanks?.[card.characterId] ?? 1;
     const flatChar = idx.account.characterRankBonus[crank - 1] ?? 0;
     const flat = flatChar + tr.bonus;
@@ -137,7 +143,7 @@ export function computeTeamPower(idx, state, team, song) {
       bonuses.push({ key, label, rate, stats: base.map((b, i) => Math.floor((b * rate[i]) / R)) });
     };
 
-    if (rs) add('snap', `快照：${rs.snap.name}［${rs.snap.title}］`, snapPercents(idx, rs));
+    if (rs) add('snap', `快照：${rs.snap.name}［${rs.snap.title}］`, snapPercents(idx, rs).map((p) => p + snapBoost));
     if (rs && rs.snap.type === card.type) {
       const link = TYPE_LINK_BASE + (idx.curves.snapRank[rs.snap.rankGroup]?.[rs.rank]?.typeLinkBonus ?? 0);
       add('typeLink', '屬性連結（Snap 與卡片同屬性）', [link, link, link]);

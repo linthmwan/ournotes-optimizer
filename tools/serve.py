@@ -217,12 +217,31 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Our Notes 組隊工具的本機伺服器')
+    ap.add_argument('--open-account', action='store_true', help='在瀏覽器套用剛更新的帳號')
     ap.add_argument('--port', type=int, default=8000)
     ap.add_argument('--import-dir', default=None, help='上傳寫入的資料夾（預設：專案的 import/）')
     ap.add_argument('--max-file-mb', type=float, default=500)
     ap.add_argument('--max-total-mb', type=float, default=5000)
     ap.add_argument('--quiet', action='store_true')
     a = ap.parse_args(argv)
+    if a.open_account:
+        import webbrowser
+        from http.client import HTTPConnection
+        url = f'http://127.0.0.1:{a.port}/web/?load=my-account'
+        # 已開啟的工作台可以沿用。避免連到其他專案或其他服務。
+        conn = HTTPConnection('127.0.0.1', a.port, timeout=3)
+        try:
+            conn.request('GET', '/web/presets/my-account.json')
+            response = conn.getresponse()
+            preset = (ROOT / 'web/presets/my-account.json').read_bytes()
+            if response.status == 200 and response.read(len(preset) + 1) == preset:
+                webbrowser.open(url)
+                return
+            raise SystemExit('此連接埠正由另一個服務使用，請確認工作台位置。')
+        except ConnectionRefusedError:
+            pass
+        finally:
+            conn.close()
     srv = Server(('127.0.0.1', a.port), Handler)
     srv.token = secrets.token_urlsafe(32)
     srv.import_dir = Path(a.import_dir).resolve() if a.import_dir else ROOT / 'import'
@@ -232,6 +251,8 @@ def main(argv=None):
     srv.quiet = a.quiet
     host, port = srv.server_address[:2]
     print(f'SERVING http://{host}:{port}/web/', flush=True)
+    if a.open_account:
+        webbrowser.open(url)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

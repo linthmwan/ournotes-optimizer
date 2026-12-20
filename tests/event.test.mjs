@@ -35,7 +35,9 @@ test('依日期選到本期活動〈光，自指縫間灑落。〉（MasterEvent
   assert.equal(E.eventAt(idx, E.gameTimeMs('2026/11/28 12:00:00')).id, 6); // 活動 6 結束、7 還沒開始
   assert.equal(E.eventAt(idx, E.gameTimeMs('2026/10/01 00:00:00')).id, 1);
   assert.equal(E.eventAt(idx, E.gameTimeMs('2026/09/01 00:00:00')), null);
-  assert.equal(game.events.length, 7);
+  // 活動 8 起可能是暫定資料（data/provisional）或主資料；這裡只確認前七期都在、而且活動 7 期間內選到的是 7
+  assert.deepEqual(game.events.filter((e) => e.id <= 7).map((e) => e.id), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(E.eventAt(idx, E.gameTimeMs('2026/12/08 14:00:00')).id, 7);
 });
 
 test('2026-11-30 帳號變動檔：5 張卡、3 張快照都對應到資料，詳情頁數值＝主資料', () => {

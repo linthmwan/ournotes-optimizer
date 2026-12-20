@@ -10,10 +10,10 @@ export const OBJECTIVES = [
 ];
 export const BOOSTS = Array.from({ length: 11 }, (_, i) => i); // 0～10
 // 背景執行緒的搜尋預算（節點數）：〈起死開戦〉兩者各半要約 390 萬個節點才證明完；超過就停下並顯示上界
-export const WORKER_MAX_NODES = 5_000_000;
-// 帳號資料的提醒（docs/event.md「綜合力的差距」：已用綜合力詳情解開，但有兩項是反推的）
+export const WORKER_MAX_NODES = 40_000_000;
+// 帳號資料的提醒（docs/event.md「綜合力的差距」與「2026-12-01 推薦隊實打與挑戰演出」）
 export const POWER_GAP_NOTE =
-  '帳號資料：2026-12-01 的帳號影片（團員 54 張、樂團道具 25 個）＋T.G.W RANK 16（口述）；11-30 的活動隊綜合力與遊戲完全相等。角色等級還沒有畫面（millsage 5 人是由綜合力詳情反推）。帳號再升級時要更新抄錄檔並重算總表，否則評價機率會偏低。評價門檻附近（例：〈unravel〉實打只高 A 門檻 0.7%）每場會因技能順序上下跳一級。';
+  '帳號資料：團員 81 張、快照 89 張、角色等級 25 位、樂團道具 25 個、T.G.W RANK 16（都是 2026-12-10 的遊戲截圖）；編組畫面上那一隊的綜合力 1,392,775 與七項明細都和遊戲完全相等。帳號再升級時要更新抄錄檔並重算總表，否則評價機率會偏低。評價門檻附近（例：〈unravel〉實打只高 A 門檻 0.7%）每場會因技能順序上下跳一級。';
 
 const pad = (n) => String(n).padStart(2, '0');
 /** 「2026/11/29 15:00:00」→「11/29 15:00」 */
@@ -33,7 +33,9 @@ export function eventStatus(idx, now = Date.now()) {
   const period = `${shortTime(event.startAt)} ～ ${shortTime(event.endAt)}`;
   if (now <= end) {
     const days = Math.max(0, Math.ceil((end - now) / 86400000));
-    return { event, state: 'running', text: `〈${event.name}〉${period}（還有約 ${days} 天）` };
+    // 暫定資料（tools/provisional.mjs）：社群主資料還沒有這一期，加成條件是從遊戲畫面抄的
+    const note = event.provisional ? '・暫定資料：加成條件抄自遊戲畫面，每場的基礎 pt／道具沿用前幾期（還沒驗證）' : '';
+    return { event, state: 'running', text: `〈${event.name}〉${period}（還有約 ${days} 天）${note}` };
   }
   return { event, state: 'ended', text: `〈${event.name}〉已在 ${shortTime(event.endAt)} 結束；下一期的資料還沒有，以下用這一期的加成條件試算。` };
 }
@@ -145,4 +147,158 @@ export function topSongs(table, objective, boost = 0, n = 10) {
     }))
     .sort((a, b) => b.score - a.score)
     .slice(0, n);
+}
+
+// ---------------- 依目的顯示（活動頁最上面的幾塊） ----------------
+// 每一塊回答「為了這個目的，打哪首、用哪隊、每場拿多少」。資料全部來自活動總表（tools/build-event-table.mjs），不用當場算。
+export const GOALS = [
+  { id: 'point', label: '活動 pt', hint: '每場活動 pt 最高的歌和隊伍' },
+  { id: 'item', label: '活動獎章', hint: '每場活動獎章最高的歌和隊伍' },
+  { id: 'mix', label: '兩者兼顧', hint: 'pt 和獎章都盡量高：各自除以全曲目最高值後各佔一半' },
+];
+/** 平均分比最高評價（SS）門檻高不到這個比例時，提醒「要接近全 PERFECT」 */
+export const TIGHT_MARGIN = 0.02;
+
+/** 這首歌現在能不能在一般演出打：還沒到開放時間的不行（例：活動 8 的〈葉有燈〉活動結束後才開放，活動期間只在試煉樂曲出現） */
+export function songPlayable(idx, id, now = Date.now()) {
+  const s = idx.songs.get(id);
+  return !!s && (!s.releasedAt || E.gameTimeMs(s.releasedAt) <= now);
+}
+
+/** 歌單預設列幾首、按「顯示更多」後列幾首 */
+export const GOAL_ROWS = 8;
+export const GOAL_ROWS_MORE = 40;
+
+/** 平均分比最高評價門檻高多少（比例；0.012＝高 1.2%）。沒有門檻回傳 null */
+export function topRankMargin(row, entry) {
+  const top = (row.thresholds ?? []).reduce((a, b) => (b[0] > (a?.[0] ?? -1) ? b : a), null);
+  return top && top[1] > 0 && entry?.mean ? entry.mean / top[1] - 1 : null;
+}
+
+/**
+ * 某個目的的歌單（高到低）。同分時 SS 餘裕大的排前面（比較不容易掉評價）。playable(id)＝這首現在能不能在一般演出打（沒開放的不列）。
+ * @returns [{ id, title, level, point, item（這一隊每場的 pt／獎章，已乘加速倍率）, bonus: { point, item }（%）, ranks, topProb, margin, tight, mean, power, team, proven }]
+ */
+export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true) {
+  if (!table) return [];
+  const rate = boost ? 5 * boost : 1;
+  const all = table.songs.filter((r) => r.point && r.item && playable(r.id));
+  const maxP = Math.max(...all.map((r) => r.point.valuePoint));
+  const maxI = Math.max(...all.map((r) => r.item.valueItem));
+  const rows = all.filter((r) => r[goal]);
+  const key = (e) => (goal === 'point' ? e.valuePoint : goal === 'item' ? e.valueItem : 0.5 * (e.valuePoint / maxP) + 0.5 * (e.valueItem / maxI));
+  const topRank = (r) => Math.max(...(r.thresholds ?? [[0]]).map((x) => x[0]));
+  return rows
+    .map((r) => {
+      const e = r[goal];
+      const margin = topRankMargin(r, e);
+      return {
+        id: r.id,
+        title: r.title,
+        level: r.level,
+        score: key(e),
+        point: e.valuePoint * rate,
+        item: e.valueItem * rate,
+        bonus: { point: e.bonus.point / 100, item: e.bonus.item / 100 },
+        ranks: e.ranks,
+        topProb: e.ranks.find((x) => x[0] === topRank(r))?.[1] ?? 0,
+        margin,
+        tight: margin !== null && margin < TIGHT_MARGIN,
+        mean: e.mean,
+        power: e.power,
+        team: e.team,
+        proven: e.proven,
+      };
+    })
+    .sort((a, b) => b.score - a.score || (b.margin ?? -1) - (a.margin ?? -1))
+    .slice(0, n);
+}
+
+/**
+ * 兩支隊伍差在哪（換隊時要動哪幾張）：other 有、base 沒有的卡與快照；隊長有沒有換人。
+ * @returns {{ same, cards: [標籤], snaps: [標籤], leaderChanged }}
+ */
+export function teamDiff(idx, base, other) {
+  if (!base || !other) return null;
+  const bc = new Set(base.slots.map((s) => s.cardId));
+  const bs = new Set(base.slots.map((s) => s.snapId));
+  const cards = other.slots.filter((s) => s.cardId && !bc.has(s.cardId)).map((s) => cardName(idx, s.cardId));
+  const snaps = other.slots.filter((s) => s.snapId && !bs.has(s.snapId)).map((s) => snapName(idx, s.snapId));
+  const leaderChanged = base.slots[base.leaderSlot]?.cardId !== other.slots[other.leaderSlot]?.cardId;
+  // 卡和快照都一樣，但快照裝在不同人身上，也算不同隊
+  const pairs = (t) => t.slots.map((s) => `${s.cardId}:${s.snapId ?? '-'}`).sort().join(',');
+  const moved = !cards.length && !snaps.length && pairs(base) !== pairs(other);
+  return { same: !cards.length && !snaps.length && !leaderChanged && !moved, cards, snaps, leaderChanged, moved };
+}
+
+/** teamDiff 的一句話（baseName＝拿來比的那一隊叫什麼） */
+export function teamDiffText(d, baseName) {
+  if (!d) return '';
+  if (d.same) return `和${baseName}同一隊`;
+  const parts = [];
+  if (d.cards.length) parts.push(`換 ${d.cards.length} 張卡（${d.cards.join('、')}）`);
+  if (d.snaps.length) parts.push(`換 ${d.snaps.length} 張快照（${d.snaps.join('、')}）`);
+  if (d.moved) parts.push('快照換人裝');
+  if (d.leaderChanged) parts.push('隊長換人');
+  return `和${baseName}比：${parts.join('，')}`;
+}
+
+/** 試煉樂曲：每首的隊伍與分數、合計、報酬階段。總表沒有 trial 回傳 null */
+export function trialView(table) {
+  const t = table?.trial;
+  if (!t?.songs?.length) return null;
+  const steps = (t.steps ?? []).slice().sort((a, b) => a - b);
+  const total = t.songs.reduce((a, s) => a + s.mean, 0);
+  const last = steps.at(-1) ?? null;
+  return {
+    difficulty: t.difficulty ?? 'expert',
+    songs: t.songs,
+    total,
+    steps,
+    reached: steps.filter((s) => total >= s).length,
+    last,
+    next: steps.find((s) => total < s) ?? null,
+    ratio: last ? total / last : null,
+  };
+}
+
+/**
+ * 挑戰演出：每首的隊伍與每場報酬（cost＝消耗的挑戰 pt，倍率照遊戲的表）。總表沒有 challenge 回傳 null。
+ * @returns {{ costs: [{ cost, rate }], cost, rate, songs: [{ …總表的欄位, point, item（已乘倍率）, bonus（%）, maxBonus（%）, topProb, topName }], missing, sameTeam } | null}
+ */
+export function challengeView(idx, table, cost) {
+  const c = table?.challenge;
+  if (!c?.songs?.length) return null;
+  const costs = (idx.game.eventCommon.challengeBoost ?? []).map((b) => ({ cost: b.cost, rate: b.eventPointRate }));
+  const pick = costs.find((x) => x.cost === cost) ?? costs.at(-1) ?? { cost: 200, rate: 1 };
+  const names = idx.game.eventCommon.scoreRankNames;
+  const top = Math.max(...Object.keys(names).map(Number));
+  const pc = (b) => ({ point: b.point / 100, item: b.item / 100 });
+  // 遊戲是乘完消耗倍率才捨去小數，所以不能拿總表的值（消耗 200、已捨去）直接乘：那樣獎章會少幾個
+  const event = E.eventById(idx, table.event?.id);
+  const reward = (s) => {
+    if (!event?.challengePoint) return { point: s.point * pick.rate, item: s.item * pick.rate };
+    const sum = { point: 0, item: 0 };
+    for (const [rank, p] of s.ranks) {
+      const r = E.challengeEventReward(idx, event, { rank, cost: pick.cost, bonus: s.bonus });
+      sum.point += p * r.point;
+      sum.item += p * r.item;
+    }
+    return sum;
+  };
+  const songs = c.songs.map((s) => ({ ...s, ...reward(s), bonus: pc(s.bonus), maxBonus: pc(s.maxBonus), topName: names[top], topProb: s.ranks.find((x) => x[0] === top)?.[1] ?? 0 }));
+  return { costs, cost: pick.cost, rate: pick.rate, songs, missing: c.missing ?? [], sameTeam: songs.every((s) => teamKey(s.team) === teamKey(songs[0].team)) };
+}
+
+/** 試煉隊每欄的標籤（能力值加成 %）。stat＝總表存的 [{ card, snap }]（萬分比） */
+export function trialSlotLabels(idx, team, stat) {
+  return team.slots.map((s, i) => ({
+    slot: i,
+    isLeader: i === team.leaderSlot,
+    card: s.cardId ? cardName(idx, s.cardId) : '（空）',
+    snap: s.snapId ? snapName(idx, s.snapId) : '（無快照）',
+    cardType: idx.cards.get(s.cardId)?.type,
+    cardStat: (stat?.[i]?.card ?? 0) / 100,
+    snapStat: (stat?.[i]?.snap ?? 0) / 100,
+  }));
 }

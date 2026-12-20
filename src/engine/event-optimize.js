@@ -301,72 +301,211 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     return combine(ept, eit, bp, bi);
   };
 
-  // 快照指派（5 張卡固定）：members[i] 是第 i 格的卡
-  const assignSnaps = (members, P0, bp) => {
-    snapSearches++;
-    const rows = members.map((id) => {
-      const t = E.cards.get(id);
-      const forced = fixedPair.get(id);
-      let L = forced != null ? t.list.filter((x) => x.sid === forced) : t.list.filter((x) => x.sid == null || !fixedPairSids.has(x.sid));
-      if (forced == null) {
-        L = L.filter((x) => {
-          if (x.sid != null && requiredSnaps.has(x.sid)) return true;
-          let dom = 0;
-          for (const y of L) {
-            if (y === x) continue;
-            if (y.a < x.a || (wi > 0 && y.bi < x.bi)) continue;
-            let ge = true;
-            let gt = y.a > x.a || (wi > 0 && y.bi > x.bi);
-            for (let k = 0; k < K; k++) {
-              if (y.u[k] < x.u[k]) { ge = false; break; }
-              if (y.u[k] > x.u[k]) gt = true;
-            }
-            if (!ge) continue;
-            if (!gt && !(x.sid == null || (y.sid != null && y.sid < x.sid))) continue;
-            if (++dom >= 5) return false;
+  // ---- 只跟卡有關的準備：每張卡整理一次，之後每一組卡共用 ----
+  // （2026-12-19 以前每組卡都重做一遍，佔全部時間約八成。）
+  const fixedPairSids = new Set(fixedPair.values());
+  const thrRows = (idx.songs.get(song.id)?.scoreRanks ?? []).map(([r, need]) => [r, (need - 0.5) / c]).sort((a, b) => a[1] - b[1]);
+  const nuBase = (2 * Math.sqrt(Math.max(...thrRows.map((x) => x[1]), 1))) / (5 * R);
+  const NUS = [0, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64].map((x) => x * nuBase);
+  const NN = NUS.length;
+  // λ 用固定的格點（每格差 1.18 倍），這樣每張卡的表可以共用；任何 λ > 0 的證書都成立，所以格點只影響鬆緊、不影響正確性
+  const LAM_STEP = 1.18;
+  const lam0 = Math.sqrt(Math.max(jm * S, 1) / 1e6);
+  const lamAt = (j) => lam0 * LAM_STEP ** j;
+  const lamIndex = (lam) => Math.round(Math.log(lam / lam0) / Math.log(LAM_STEP));
+  const LAM_OFFSETS = [-2, -1, 0, 1, 2];
+  const NL = LAM_OFFSETS.length;
+  const rowCache = new Map();
+  /** 一張卡可以裝的快照（已剪掉被 ≥5 張全面壓過的）與各種最大值 */
+  const rowOf = (id) => {
+    let row = rowCache.get(id);
+    if (row) return row;
+    const t = E.cards.get(id);
+    const forced = fixedPair.get(id);
+    let L = forced != null ? t.list.filter((x) => x.sid === forced) : t.list.filter((x) => x.sid == null || !fixedPairSids.has(x.sid));
+    if (forced == null) {
+      L = L.filter((x) => {
+        if (x.sid != null && requiredSnaps.has(x.sid)) return true;
+        let dom = 0;
+        for (const y of L) {
+          if (y === x) continue;
+          if (y.a < x.a || (wi > 0 && y.bi < x.bi)) continue;
+          let ge = true;
+          let gt = y.a > x.a || (wi > 0 && y.bi > x.bi);
+          for (let k = 0; k < K; k++) {
+            if (y.u[k] < x.u[k]) { ge = false; break; }
+            if (y.u[k] > x.u[k]) gt = true;
           }
-          return true;
-        });
+          if (!ge) continue;
+          if (!gt && !(x.sid == null || (y.sid != null && y.sid < x.sid))) continue;
+          if (++dom >= 5) return false;
+        }
+        return true;
+      });
+    }
+    // 加成有算進目標時先試加成大的快照（剩餘加成的上界掉得快，剪得多）
+    L.sort((x, y) => (wi > 0 ? y.bi - x.bi : 0) || y.a - x.a);
+    for (const x of L) x.qm ??= Math.max(...x.u);
+    row = {
+      L,
+      amax: Math.max(...L.map((x) => x.a)),
+      bimax: Math.max(...L.map((x) => x.bi)),
+      uMax: Array.from({ length: K }, (_, k) => Math.max(...L.map((x) => x.u[k]))),
+      m1: new Map(),
+      m2: new Map(),
+    };
+    rowCache.set(id, row);
+    return row;
+  };
+  /** 證書用的表：max_x(λa + q/λ + ν·bi)（which＝1）或 max_x(λa + ν·bi)（which＝2），每個 ν 一格 */
+  const certRow = (row, which, j) => {
+    const map = which === 1 ? row.m1 : row.m2;
+    let t = map.get(j);
+    if (!t) {
+      const lam = lamAt(j);
+      t = new Float64Array(NN).fill(-Infinity);
+      for (const x of row.L) {
+        const base = lam * x.a + (which === 1 ? x.qm / lam : 0);
+        for (let n = 0; n < NN; n++) {
+          const v = base + NUS[n] * x.bi;
+          if (v > t[n]) t[n] = v;
+        }
       }
-      // 加成有算進目標時先試加成大的快照（剩餘加成的上界掉得快，剪得多）
-      return L.sort((x, y) => (wi > 0 ? y.bi - x.bi : 0) || y.a - x.a);
-    });
+      map.set(j, t);
+    }
+    return t;
+  };
+  /** 要贏過目前最佳，評價 r 需要的最小加成；Infinity＝加成全拿（biMax）也贏不了 */
+  const needBonus = (r, bp, biMax) => {
+    if (gain(r, bp, biMax) <= best.v + 1e-9) return Infinity;
+    const baseG = wp * ptOf(r) * (1 + bp / R);
+    if (wi <= 0) return baseG <= best.v + 1e-9 ? Infinity : 0;
+    if (capIt < Infinity && baseG + wi * capIt <= best.v + 1e-9) return Infinity; // pt 這邊不夠，獎章拿到最佳也贏不了
+    // 要「嚴格大於」目前最佳；加成是整數（萬分比）→ 需要 floor(x)+1（加一點容差避免 391.49999… 這種浮點誤差）
+    const needOf = (other) => Math.max(0, Math.floor(((best.v - other) / (wi * itOf(r)) - 1) * R + 1e-6) + 1);
+    const need = Math.max(needOf(baseG), capPt < Infinity ? needOf(wp * capPt) : 0);
+    return need > biMax ? Infinity : need;
+  };
+  const NP = PERMS.length;
+  /**
+   * 如果一隊最高的評價是 thrRows[t]，要贏過目前最佳，120 種順序裡至少要有幾種到這個評價（其餘最多低一級）。
+   * 加成用上限 biMax 算，所以是「最少」的種數（上界成立）。贏不了回傳 Infinity。
+   */
+  const needCount = (t, bp, biMax) => {
+    const r = thrRows[t][0];
+    const hi = gain(r, bp, biMax);
+    if (hi <= best.v + 1e-9) return Infinity;
+    if (t === 0 || capIt < Infinity || capPt < Infinity) return 1; // 有額外上界（mix）時目標不是線性的，保守取 1
+    const lo = gain(thrRows[t - 1][0], bp, biMax);
+    if (lo > best.v || hi <= lo) return 1;
+    return Math.max(1, Math.min(NP, Math.ceil(((best.v - lo) / (hi - lo)) * NP - 1e-6)));
+  };
+  const BONUS_PARTS = 5;
+  const scratch = new Float64Array(NP);
+  /** 120 個數裡第 N 大的（quickselect） */
+  const nthLargest = (sums, N) => {
+    scratch.set(sums);
+    const want = NP - N;
+    let lo = 0;
+    let hi = NP - 1;
+    while (lo < hi) {
+      const pivot = scratch[(lo + hi) >> 1];
+      let i = lo;
+      let j = hi;
+      while (i <= j) {
+        while (scratch[i] < pivot) i++;
+        while (scratch[j] > pivot) j--;
+        if (i <= j) {
+          const v = scratch[i];
+          scratch[i++] = scratch[j];
+          scratch[j--] = v;
+        }
+      }
+      if (want <= j) hi = j;
+      else if (want >= i) lo = i;
+      else break;
+    }
+    return scratch[want];
+  };
+  // POS[m][p]＝第 p 種順序裡，第 m 個人在哪個時間窗發動
+  const POS = Array.from({ length: 5 }, (_, m) => Int8Array.from(PERMS, (o) => o.indexOf(m)));
+  const permBuf = Array.from({ length: 6 }, () => new Float64Array(NP)); // 每一層的 120 種技能權重和
+  const ptSteps = thrRows.map(([r], i) => ptOf(r) - (i ? ptOf(thrRows[i - 1][0]) : 0));
+  const itSteps = thrRows.map(([r], i) => itOf(r) - (i ? itOf(thrRows[i - 1][0]) : 0));
+  /** 120 種順序的期望報酬上界（sums＝每種順序的技能權重和，含沒有技能的底） */
+  const expUbSums = (P, sums, qmax, bp, bi) => {
+    let ept = 0;
+    let eit = 0;
+    for (let t = 0; t < thrRows.length; t++) {
+      const q = (thrRows[t][1] / P) * (1 - 1e-12); // 逐層累加的浮點誤差：門檻放鬆一點點，仍是上界
+      let n = NP;
+      if (t === 0) n = NP; // 最低評價一定有
+      else if (q > qmax) break;
+      else {
+        n = 0;
+        for (let p = 0; p < NP; p++) if (sums[p] >= q) n++;
+      }
+      ept += ptSteps[t] * n;
+      eit += itSteps[t] * n;
+    }
+    return combine(ept / NP, eit / NP, bp, bi);
+  };
+
+  // 快照指派（5 張卡固定）：members[i] 是第 i 格的卡。limit：這一組最多看幾個節點；countNodes：算進整體的節點預算
+  // 回傳 { found（比目前最佳好的解，沒有是 null）, done（這一組看完了） }
+  const assignSnaps = (members, P0, bp, limit = Infinity, countNodes = true) => {
+    snapSearches++;
+    const info = members.map(rowOf);
+    const rows = info.map((x) => x.L);
     const order = [...rows.keys()].sort((i, j) => rows[i].length - rows[j].length);
     const n = rows.length;
     // 剩餘格的上界
     const sufA = new Array(n + 1).fill(0);
     const sufBi = new Array(n + 1).fill(0);
     for (let k = n - 1; k >= 0; k--) {
-      sufA[k] = sufA[k + 1] + Math.max(...rows[order[k]].map((x) => x.a));
-      sufBi[k] = sufBi[k + 1] + Math.max(...rows[order[k]].map((x) => x.bi));
+      sufA[k] = sufA[k + 1] + info[order[k]].amax;
+      sufBi[k] = sufBi[k + 1] + info[order[k]].bimax;
     }
-    const uMax = rows.map((L) => Array.from({ length: K }, (_, k) => Math.max(...L.map((x) => x.u[k]))));
-    for (const L of rows) for (const x of L) x.qm ??= Math.max(...x.u);
+    const uMax = info.map((x) => x.uMax);
+    const uTop = uMax.map((u) => Math.max(...u));
+    const U = uMax.slice();
+    const base = jm * S;
+    for (let p = 0; p < NP; p++) {
+      let q = base;
+      for (let m = 0; m < n; m++) q += uMax[m][POS[m][p]];
+      permBuf[0][p] = q;
+    }
+    let q0 = 0;
+    for (let p = 0; p < NP; p++) if (permBuf[0][p] > q0) q0 = permBuf[0][p];
     // 聯合可行性（Lagrange 證書）：要贏過目前最佳，某個評價 r 必須「最好的順序分數 ≥ 門檻」而且「加成 ≥ 那個評價需要的量」同時成立。
     //   P·Q ≥ T ⇒ λP + Q/λ ≥ 2√T（算幾）；加成 ≥ B。兩式相加（ν ≥ 0）：λP + Q/λ + ν·加成 ≥ 2√T + νB。
     //   左邊 ≤ 已定的部分 ＋ Σ 剩餘每格 max_x(λa + q/λ + ν·bi)（不管快照重複，是上界）。某組 (λ, ν) 讓不等式不可能成立 → r 不可行。
     //   證書 1：Q 的上界用「每人最好的時間窗」相加，可以和快照的技能權重一起取捨（λa + q/λ + ν·bi）。
     //   證書 2：Q 的上界用「120 種順序裡最好的一種」（已定的格用實際值、其餘用每個時間窗的最大值），比證書 1 緊很多，
-    //           但每格只剩 λa + ν·bi 可以取捨。兩個證書任一成立就不可行。
-    const permQ = () => {
-      let best2 = 0;
-      for (const o of PERMS) {
-        let q = 0;
-        for (let k = 0; k < K; k++) q += U[o[k]][k];
-        if (q > best2) best2 = q;
+    //           但每格只剩 λa + ν·bi 可以取捨。要贏過目前最佳需要至少 N 種順序到這個評價，所以看的是第 N 好的順序（needCount）。兩個證書任一成立就不可行。
+    let suf1 = null;
+    let suf2 = null;
+    let lams = null;
+    const prepareCerts = () => {
+      const j0 = lamIndex(Math.sqrt(q0 / (P0 + sufA[0])));
+      lams = LAM_OFFSETS.map((d) => lamAt(j0 + d));
+      const W2 = NL * NN;
+      suf1 = new Float64Array((n + 1) * W2);
+      suf2 = new Float64Array((n + 1) * W2);
+      for (let k = n - 1; k >= 0; k--) {
+        for (let l = 0; l < NL; l++) {
+          const a = certRow(info[order[k]], 1, j0 + LAM_OFFSETS[l]);
+          const b = certRow(info[order[k]], 2, j0 + LAM_OFFSETS[l]);
+          for (let ni = 0; ni < NN; ni++) {
+            const g = l * NN + ni;
+            suf1[k * W2 + g] = suf1[(k + 1) * W2 + g] + a[ni];
+            suf2[k * W2 + g] = suf2[(k + 1) * W2 + g] + b[ni];
+          }
+        }
       }
-      return best2;
     };
-    const U = uMax.map((r) => r.slice());
-    const lamBase = Math.sqrt((jm * S + permQ()) / (P0 + sufA[0]));
-    const LAMS = [0.7, 0.85, 1, 1.2, 1.4].map((x) => x * lamBase);
-    const thrRows = (idx.songs.get(song.id)?.scoreRanks ?? []).map(([r, need]) => [r, (need - 0.5) / c]);
-    const nuBase = (2 * Math.sqrt(Math.max(...thrRows.map((x) => x[1]), 1))) / (5 * R);
-    const NUS = [0, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64].map((x) => x * nuBase);
-    const M1 = rows.map((L) => LAMS.map((lam) => NUS.map((nu) => Math.max(...L.map((x) => lam * x.a + x.qm / lam + nu * x.bi)))));
-    const M2 = rows.map((L) => LAMS.map((lam) => NUS.map((nu) => Math.max(...L.map((x) => lam * x.a + nu * x.bi)))));
     // 剩餘格能拿的加成上界：未使用的快照裡前 (n−k) 名的和（快照不能重複，比「每格各取最大」緊）
-    const bonusPool = [...new Map(rows.flat().filter((x) => x.sid != null && x.bi > 0).map((x) => [x.sid, x.bi]))].sort((a, b) => b[1] - a[1]);
+    const bonusPool = wi > 0 ? [...new Map(rows.flat().filter((x) => x.sid != null && x.bi > 0).map((x) => [x.sid, x.bi]))].sort((a, b) => b[1] - a[1]) : [];
     const restBonus = (k) => {
       let s2 = 0;
       let left = n - k;
@@ -378,70 +517,71 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
       }
       return Math.min(s2, sufBi[k]);
     };
-    const jointFeasible = (k, A, Qfix, Bi) => {
-      const restBi = wi > 0 ? restBonus(k) : 0;
-      let Qperm = null;
-      for (const [r, T] of thrRows) {
-        if (gain(r, bp, Bi + restBi) <= best.v + 1e-9) continue; // 加成全拿也贏不了
-        // 這個評價需要的最小加成
-        const baseG = wp * ptOf(r) * (1 + bp / R);
-        let needBi = 0;
-        // 要「嚴格大於」目前最佳；加成是整數（萬分比）→ 需要 floor(x)+1（加一點容差避免 391.49999… 這種浮點誤差）
-        if (capIt < Infinity && baseG + wi * capIt <= best.v + 1e-9) continue; // pt 這邊不夠，獎章拿到最佳也贏不了
-        const needOf = (other) => Math.max(0, Math.floor(((best.v - other) / (wi * itOf(r)) - 1) * R + 1e-6) + 1);
-        if (wi > 0) needBi = Math.max(needOf(baseG), capPt < Infinity ? needOf(wp * capPt) : 0);
-        else if (baseG <= best.v + 1e-9) continue;
-        if (Bi + restBi < needBi) continue;
-        Qperm ??= jm * S + permQ();
-        const rhs0 = 2 * Math.sqrt(T);
-        let feasible = true;
-        for (let li = 0; li < LAMS.length && feasible; li++) {
-          const lam = LAMS[li];
-          for (let ni = 0; ni < NUS.length; ni++) {
-            const nu = NUS[ni];
-            if (nu > 0 && needBi <= Bi) break; // 加成已經夠，ν 只會讓證書變鬆
-            const rhs = rhs0 + nu * needBi;
-            let l1 = lam * (P0 + A) + Qfix / lam + nu * Bi;
-            let l2 = lam * (P0 + A) + Qperm / lam + nu * Bi;
-            for (let m = k; m < n; m++) {
-              l1 += M1[order[m]][li][ni];
-              l2 += M2[order[m]][li][ni];
-            }
-            if (l1 < rhs || l2 < rhs) {
-              feasible = false;
-              break;
-            }
-          }
+    const jointFeasible = (k, A, Qfix, sums, Bi, biMax) => {
+      if (!suf1) prepareCerts();
+      const off = k * NL * NN;
+      for (let t = thrRows.length - 1; t >= 0; t--) {
+        const [r, T] = thrRows[t];
+        const needBi = needBonus(r, bp, biMax);
+        if (needBi === Infinity) continue;
+        if (!certsPass(off, T, A, Qfix, sums, Bi, needBi, needCount(t, bp, biMax))) continue;
+        // 過得了整段，再把加成切成幾段各驗一次：加成只有 [b0, b1] 時，需要的順序種數照 b1 算（比照上限算的多）→ 緊很多
+        const from = Math.max(needBi, Bi);
+        const width = biMax - from;
+        if (wi <= 0 || width < BONUS_PARTS) return true;
+        for (let j = BONUS_PARTS - 1; j >= 0; j--) {
+          const b0 = from + (width * j) / BONUS_PARTS;
+          const b1 = from + (width * (j + 1)) / BONUS_PARTS;
+          const N = needCount(t, bp, b1);
+          if (N !== Infinity && certsPass(off, T, A, Qfix, sums, Bi, b0, N)) return true;
         }
-        if (feasible) return true;
       }
       return false;
+    };
+    /** 評價門檻 T、至少 N 種順序、加成至少 needBi：兩個證書都沒辦法排除時回傳 true */
+    const certsPass = (off, T, A, Qfix, sums, Bi, needBi, N) => {
+      const Qperm = nthLargest(sums, N) * (1 + 1e-12);
+      const rhs0 = 2 * Math.sqrt(T);
+      for (let li = 0; li < NL; li++) {
+        const lam = lams[li];
+        const pa = lam * (P0 + A);
+        for (let ni = 0; ni < NN; ni++) {
+          const nu = NUS[ni];
+          if (nu > 0 && needBi <= Bi) break; // 加成已經夠，ν 只會讓證書變鬆
+          const rhs = rhs0 + nu * (needBi - Bi) - pa;
+          const g = off + li * NN + ni;
+          if (Qfix / lam + suf1[g] < rhs || Qperm / lam + suf2[g] < rhs) return false;
+        }
+      }
+      return true;
     };
     const pick = new Array(n).fill(null);
     const used = new Set();
     const reqList = [...requiredSnaps].filter((s) => !fixedPairSids.has(s));
     let reqLeft = reqList.length;
     let localBest = null;
-    const dfs = (k, A, Bi) => {
-      if (exhausted) return;
+    let local = 0;
+    let stop = false;
+    const dfs = (k, A, Bi, qfix) => {
+      if (exhausted || stop) return;
       if (reqLeft > n - k) return;
-      nodes++;
-      if (nodes > maxNodes) {
+      if (++local > limit) {
+        stop = true;
+        return;
+      }
+      if (countNodes && ++nodes > maxNodes) {
         exhausted = true;
         return;
       }
       const P = P0 + A + sufA[k];
       const bi = Bi + (wi > 0 ? restBonus(k) : 0);
-      if (k < n) {
-        let qfix = jm * S;
-        for (let m = 0; m < k; m++) qfix += Math.max(...U[order[m]]);
-        if (!jointFeasible(k, A, qfix, Bi)) return;
-      }
-      // 便宜的上界（最好的順序）→ 再用 120 種順序的期望上界
+      const sums = permBuf[k];
       let qmax = 0;
-      for (let m = 0; m < n; m++) qmax += Math.max(...U[m]);
-      if (vRank(P, qmax, bp, bi) <= best.v + 1e-9) return;
-      if (expUb(P, U, bp, bi) <= best.v + 1e-9) return;
+      for (let p = 0; p < NP; p++) if (sums[p] > qmax) qmax = sums[p];
+      // 便宜的上界（最好的順序）→ 證書 → 120 種順序的期望上界
+      if (gain(toRank(Math.round(c * P * qmax * (1 + 1e-12))), bp, bi) <= best.v + 1e-9) return;
+      if (k < n && !jointFeasible(k, A, qfix, sums, Bi, bi)) return;
+      if (expUbSums(P, sums, qmax, bp, bi) <= best.v + 1e-9) return;
       if (k === n) {
         if (reqLeft) return;
         leaves++;
@@ -453,6 +593,10 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
         return;
       }
       const slot = order[k];
+      const top = uMax[slot];
+      const pos = POS[slot];
+      const next = permBuf[k + 1];
+      let lastU = null;
       for (const x of rows[slot]) {
         if (x.sid != null && used.has(x.sid)) continue;
         const isReq = x.sid != null && requiredSnaps.has(x.sid) && !fixedPairSids.has(x.sid);
@@ -460,17 +604,20 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
         if (isReq) reqLeft--;
         pick[slot] = x.sid;
         U[slot] = x.u;
-        dfs(k + 1, A + x.a, Bi + x.bi);
-        U[slot] = uMax[slot];
+        if (lastU !== x.u) {
+          for (let p = 0; p < NP; p++) next[p] = sums[p] + (x.u[pos[p]] - top[pos[p]]);
+          lastU = x.u;
+        }
+        dfs(k + 1, A + x.a, Bi + x.bi, qfix + x.qm);
+        U[slot] = top;
         if (isReq) reqLeft++;
         if (x.sid != null) used.delete(x.sid);
         pick[slot] = null;
       }
     };
-    dfs(0, 0, 0);
-    return localBest;
+    dfs(0, 0, 0, base);
+    return { found: localBest, done: !stop && !exhausted };
   };
-  const fixedPairSids = new Set(fixedPair.values());
 
   const materialize = (members, sids) => {
     const slots = Array(5);
@@ -479,26 +626,104 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     return { slots, leaderSlot: LEADER_SLOT };
   };
 
-  // 起始解再加強：對幾組「好的 5 張卡」先做精確的快照指派（pt 最佳隊的卡、獎章最佳隊的卡、分數最高隊、目前的隊），
-  // 讓主迴圈一開始就有好的下界，剪得更多。不影響正確性（主迴圈仍會看過所有組合）。
-  const seedSets = [sub.point?.team, sub.item?.team, scoreBest.team, compare.bonusBest?.team, opts.currentTeam].filter((t) => t?.slots?.every((s) => s.cardId));
-  for (const t of seedSets) {
-    const leaderId = t.slots[t.leaderSlot ?? LEADER_SLOT].cardId;
-    const members = [leaderId, ...t.slots.filter((_, i) => i !== (t.leaderSlot ?? LEADER_SLOT)).map((s) => s.cardId)];
-    if (locked.some((id) => !members.includes(id)) || members.some((id) => !E.cards.has(id))) continue;
-    const r = assignSnaps(members, model.teamPower(leaderId, members), members.reduce((s, id) => s + (wp > 0 ? E.cards.get(id).bp : 0), 0));
-    if (r) best.team = materialize(members, r.sids);
-    if (exhausted) break;
-  }
+  // 同樣五張卡換隊長只會改變綜合力（技能權重和加成都不變），所以只需要看綜合力最高的隊長；一樣高時取排在前面的
+  const cardOrder = new Map(cardIds.map((id, i) => [id, i]));
+  const bestLeader = (members) => {
+    let win = null;
+    for (const id of members) {
+      const p = model.teamPower(id, members);
+      if (!win || p > win.p || (p === win.p && cardOrder.get(id) < cardOrder.get(win.id))) win = { id, p };
+    }
+    return win;
+  };
+  const bpOf = (members) => (wp > 0 ? members.reduce((s, id) => s + E.cards.get(id).bp, 0) : 0);
 
+  // ---- 起始解再加強 ----
+  // 先對幾組「好的 5 張卡」做快照指派（pt／獎章最佳隊的卡、分數最高隊、加成最高隊、目前的隊），再從「綜合力＋ν×加成」的各種取捨各挑幾組，
+  // 最後從目前最佳的隊一次換一張卡往上爬。主迴圈一開始就有好的下界，剪得更多。不影響正確性（主迴圈仍會看過所有組合）。
+  const triedSets = new Set();
+  const trySet = (ids, limit) => {
+    if (locked.some((id) => !ids.includes(id)) || ids.some((id) => !E.cards.has(id))) return;
+    const key = [...ids].sort((a, b) => a - b).join(',');
+    if (triedSets.has(key)) return;
+    triedSets.add(key);
+    const lead = bestLeader(ids);
+    const members = [lead.id, ...ids.filter((id) => id !== lead.id)];
+    const info = members.map(rowOf);
+    const bp = bpOf(members);
+    if (expUb(lead.p + info.reduce((s, x) => s + x.amax, 0), info.map((x) => x.uMax), bp, biUbGlobal) <= best.v + 1e-9) return;
+    const r = assignSnaps(members, lead.p, bp, limit, false);
+    if (r.found) best.team = materialize(members, r.found.sids);
+  };
+  const SEED_LIMIT = 4000;
+  for (const t of [sub.point?.team, sub.item?.team, scoreBest.team, compare.bonusBest?.team, opts.currentTeam]) {
+    if (t?.slots?.every((s) => s.cardId)) trySet(t.slots.map((s) => s.cardId), SEED_LIMIT * 5);
+  }
+  const charOf = (id) => idx.cards.get(id).characterId;
+  const topT = thrRows.at(-1)?.[1] ?? 1;
+  // 最高評價剛好到門檻時 λ＝√(Q/P)＝√T/P；P 用目前最佳隊的綜合力估
+  const jMain = lamIndex(Math.sqrt(topT) / Math.max(1, compare.scoreBest?.eval.power.total ?? 1e6));
+  if (new Set(locked.map(charOf)).size === locked.length) {
+    const memo = new Map();
+    for (const leaderId of cardIds) {
+      const lam = lamAt(jMain);
+      for (let ni = 0; ni < NN; ni++) {
+        for (const beta of wp > 0 ? [0, 0.5, 1, 2, 4] : [0]) {
+          // pt 加成（卡）用和快照一樣的尺度取捨
+          const w = (id) => lam * model.upperMemberPower(id, leaderId) + certRow(rowOf(id), 1, jMain)[ni] + beta * nuBase * 4 * E.cards.get(id).bp;
+          const must = [...new Set([leaderId, ...locked])];
+          if (must.length > 5 || new Set(must.map(charOf)).size !== must.length) continue;
+          const usedCh = new Set(must.map(charOf));
+          const ids = [...must];
+          for (const id of cardIds.map((x) => [x, w(x)]).sort((a, b) => b[1] - a[1]).map((x) => x[0])) {
+            if (ids.length >= 5) break;
+            if (usedCh.has(charOf(id))) continue;
+            usedCh.add(charOf(id));
+            ids.push(id);
+          }
+          if (ids.length < 5) continue;
+          const tag = `${ni}|${beta}`;
+          if (!memo.has(tag)) memo.set(tag, []);
+          memo.get(tag).push({ ids, w: ids.reduce((s, id) => s + w(id), 0) });
+        }
+      }
+    }
+    for (const list of memo.values()) for (const x of list.sort((a, b) => b.w - a.w).slice(0, 4)) trySet(x.ids, SEED_LIMIT);
+    for (let round = 0; round < 6 && best.team; round++) {
+      const from = best.v;
+      const cur = best.team.slots.map((s) => s.cardId);
+      for (let i = 0; i < 5; i++) {
+        if (locked.includes(cur[i])) continue;
+        const rest = cur.filter((_, j) => j !== i);
+        for (const id of cardIds) if (!rest.some((x) => charOf(x) === charOf(id))) trySet([...rest, id], SEED_LIMIT);
+      }
+      if (best.v <= from + 1e-9) break;
+    }
+  }
+  const heuristicValue = best.v;
+
+  // ---- 主迴圈：列舉隊長＋4 名隊員 ----
+  // 每組卡先只看 FIRST_PASS 個節點，看不完的記下來，全部掃過一遍（目前最佳已經很好）之後再補完。
+  // 不然幾組難的卡會先把節點預算吃光，後面的卡組連看都沒看到。
+  const FIRST_PASS = 1500;
+  const hard = [];
+  const G = NL * NN;
+  const lamsMain = LAM_OFFSETS.map((d) => lamAt(jMain + d));
   for (const leaderId of cardIds) {
     const L = idx.cards.get(leaderId);
     if (locked.some((id) => id !== leaderId && idx.cards.get(id).characterId === L.characterId)) continue;
     const required = locked.filter((id) => id !== leaderId);
     if (required.length > 4) continue; // 鎖了 5 張卡時隊長只能是其中一張
     const mk = (id) => {
-      const t = E.cards.get(id);
-      return { id, ch: idx.cards.get(id).characterId, pu: model.upperMemberPower(id, leaderId) + t.amax, ua: t.uAll, bp: wp > 0 ? t.bp : 0 };
+      const row = rowOf(id);
+      const own = model.upperMemberPower(id, leaderId);
+      // 證書的每張卡份量：λ·(這張卡的綜合力上界) ＋ max_快照(λa + q/λ + ν·bi)
+      const w = new Float64Array(G);
+      for (let l = 0; l < NL; l++) {
+        const t = certRow(row, 1, jMain + LAM_OFFSETS[l]);
+        for (let ni = 0; ni < NN; ni++) w[l * NN + ni] = lamsMain[l] * own + t[ni];
+      }
+      return { id, ch: idx.cards.get(id).characterId, pu: own + row.amax, ua: Math.max(...row.uMax), bp: wp > 0 ? E.cards.get(id).bp : 0, w };
     };
     const reqInfo = required.map(mk);
     if (new Set([L.characterId, ...reqInfo.map((x) => x.ch)]).size !== reqInfo.length + 1) continue;
@@ -517,28 +742,78 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     const sPu = topSuf('pu');
     const sUa = topSuf('ua');
     const sBp = topSuf('bp');
+    // 證書份量也一樣：sW[(i·5＋m)·G＋g]＝pool[i..] 裡第 g 組 (λ, ν) 最大的 m 個之和
+    const sW = new Float64Array((pool.length + 1) * 5 * G);
+    {
+      const top = new Float64Array(4 * G).fill(-Infinity); // top[m·G＋g]＝第 m 大
+      for (let i = pool.length - 1; i >= 0; i--) {
+        const w = pool[i].w;
+        for (let g = 0; g < G; g++) {
+          let v = w[g];
+          let acc = 0;
+          for (let m = 0; m < 4; m++) {
+            const at = m * G + g;
+            if (v > top[at]) {
+              const t = top[at];
+              top[at] = v;
+              v = t;
+            }
+            acc += top[at];
+            sW[(i * 5 + m + 1) * G + g] = acc;
+          }
+        }
+      }
+    }
     const sum = (arr, n) => arr.slice(0, n).reduce((s, x) => s + x, 0);
+    // 選卡階段的聯合可行性：已選卡的份量＋剩餘前 left 名，對每個「還贏得了」的評價都要過得去
+    const cardsFeasible = (w, from, left, bp) => {
+      const off = (from * 5 + left) * G;
+      for (let t = thrRows.length - 1; t >= 0; t--) {
+        const needBi = needBonus(thrRows[t][0], bp, biUbGlobal);
+        if (needBi === Infinity) continue;
+        const rhs0 = 2 * Math.sqrt(thrRows[t][1]);
+        let ok = true;
+        for (let l = 0; l < NL && ok; l++) {
+          const rhs = rhs0 - (jm * S) / lamsMain[l];
+          for (let ni = 0; ni < NN; ni++) {
+            const g = l * NN + ni;
+            if (w[g] + sW[off + g] < rhs + NUS[ni] * needBi) {
+              ok = false;
+              break;
+            }
+          }
+        }
+        if (ok) return true;
+      }
+      return false;
+    };
     const chosen = [...reqInfo];
     const usedCh = new Set([L.characterId, ...reqInfo.map((x) => x.ch)]);
+    const wBuf = Array.from({ length: 6 }, () => new Float64Array(G));
+    wBuf[chosen.length].set(lead.w);
+    for (const x of reqInfo) for (let g = 0; g < G; g++) wBuf[chosen.length][g] += x.w[g];
     const dfs = (start) => {
       const need = 4 - chosen.length;
       if (need === 0) {
         const members = [leaderId, ...chosen.map((x) => x.id)];
-        const bp = members.reduce((s, id) => s + (wp > 0 ? E.cards.get(id).bp : 0), 0);
+        const bp = bpOf(members);
         const P0 = model.teamPower(leaderId, members);
-        const Pub = P0 + members.reduce((s, id) => s + E.cards.get(id).amax, 0);
-        const U = members.map((id) => E.cards.get(id).uW);
-        const ub = expUb(Pub, U, bp, biUbGlobal);
+        const info = members.map(rowOf);
+        const Pub = P0 + info.reduce((s, x) => s + x.amax, 0);
+        const ub = expUb(Pub, info.map((x) => x.uMax), bp, biUbGlobal);
+        if (ub <= best.v + 1e-9) return;
+        if (bestLeader(members).id !== leaderId) return;
         if (exhausted) {
           openUb = Math.max(openUb, ub);
           return;
         }
-        if (ub <= best.v + 1e-9) return;
-        const r = assignSnaps(members, P0, bp);
-        if (exhausted) openUb = Math.max(openUb, ub);
-        if (r) best.team = materialize(members, r.sids);
+        const r = assignSnaps(members, P0, bp, FIRST_PASS);
+        if (r.found) best.team = materialize(members, r.found.sids);
+        if (!r.done) hard.push({ members, P0, bp, ub });
         return;
       }
+      const w0 = wBuf[chosen.length];
+      const w1 = wBuf[chosen.length + 1];
       for (let i = start; i <= pool.length - need; i++) {
         const cc = pool[i];
         if (usedCh.has(cc.ch)) continue;
@@ -552,6 +827,8 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
           if (ubAny <= best.v + 1e-9) break;
           continue;
         }
+        for (let g = 0; g < G; g++) w1[g] = w0[g] + cc.w[g];
+        if (!cardsFeasible(w1, i + 1, need - 1, bp)) continue;
         if (exhausted) {
           openUb = Math.max(openUb, ub);
           continue;
@@ -564,6 +841,16 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
       }
     };
     dfs(0);
+  }
+  hard.sort((a, b) => b.ub - a.ub);
+  for (const h of hard) {
+    if (h.ub <= best.v + 1e-9) continue;
+    if (!exhausted) {
+      const r = assignSnaps(h.members, h.P0, h.bp);
+      if (r.found) best.team = materialize(h.members, r.found.sids);
+      if (r.done) continue;
+    }
+    openUb = Math.max(openUb, h.ub);
   }
 
   const proven = !exhausted;
@@ -589,7 +876,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     upperBound: proven ? value : Math.max(openUb, value ?? -Infinity),
     compare,
     sub: objective === 'mix' ? sub : undefined,
-    stats: { nodes, leaves, snapSearches, seedValue, ms: Date.now() - t0 },
+    stats: { nodes, leaves, snapSearches, hard: hard.length, seedValue, heuristicValue, ms: Date.now() - t0 },
     notes,
   };
 }

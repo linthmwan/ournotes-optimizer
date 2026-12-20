@@ -108,11 +108,20 @@ test('活動狀態：期間內、結束後、資料之前', () => {
   const running = EM.eventStatus(idx, E.gameTimeMs('2026/11/30 18:00:00'));
   assert.equal(running.state, 'running');
   assert.equal(running.event.id, 7);
-  assert.match(running.text, /11\/29 15:00 ～ 12\/8 14:59/);
-  const ended = EM.eventStatus(idx, E.gameTimeMs('2026/12/20 12:00:00'));
+  assert.match(running.text, /11\/29 14:00 ～ 12\/8 13:59/);
+  // 結束後：最後一期結束之後的時間，選到的是最後一期（是活動 8 還是更後面的，看資料更新到哪裡）
+  const last = game.events.at(-1);
+  const ended = EM.eventStatus(idx, E.gameTimeMs(last.endAt) + 86400000);
   assert.equal(ended.state, 'ended');
-  assert.equal(ended.event.id, 7);
-  assert.match(ended.text, /已在 12\/8 14:59 結束/);
+  assert.equal(ended.event.id, last.id);
+  assert.match(ended.text, /已在 .+ 結束/);
+  // 活動 7 和 8 之間的空檔（12/8 14:00～12/9 11:00，台灣時間）：還是算活動 7 已結束
+  const gap = EM.eventStatus(idx, E.gameTimeMs('2026/12/09 10:00:00'));
+  assert.deepEqual([gap.state, gap.event.id], ['ended', 7]);
+  assert.match(gap.text, /已在 12\/8 13:59 結束/);
+  // 暫定資料的活動：狀態文字要說出來
+  const prov = game.events.find((e) => e.provisional);
+  if (prov) assert.match(EM.eventStatus(idx, E.gameTimeMs(prov.startAt) + 3600000).text, /暫定資料/);
   assert.equal(EM.eventStatus(idx, E.gameTimeMs('2026/01/01 00:00:00')).state, 'none');
 });
 

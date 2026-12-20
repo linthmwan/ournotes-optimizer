@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validationToState } from './validation-lib.mjs';
 import { buildAccountState } from './account-state.mjs';
+import { makePreset } from './otonote.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = process.argv[2] || path.join(ROOT, 'validation', '2026-11-28-mygo-team.json');
@@ -25,7 +26,7 @@ if (problems.length) {
 }
 // 預設檔不帶 detailOverride：介面一律由主資料計算，使用者改等級時數字才會跟著變
 team.slots = team.slots.map((s) => ({ cardId: s.cardId, snapId: s.snapId }));
-const out = {
+const out = acct.exportedAt ? makePreset(acct, { team }) : {
   _about:
     `由 ${path.basename(src)} 產生（${new Date().toISOString().slice(0, 10)}）。` +
     `包含：25 位角色等級、25 個樂團道具等級、T.G.W CARD RANK ${state.account.tgwCardRank}（套用到 ${acct.asOf} 為止的帳號變動檔）、` +
