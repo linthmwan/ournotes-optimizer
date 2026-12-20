@@ -1,0 +1,25 @@
+.sync-status:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 16px; background: var(--s2); border-bottom: 1px solid var(--line2); }
+.sync-status span { flex: 1 1 240px; line-height: 1.65; }
+.sync-status a { color: var(--acc); text-underline-offset: 3px; }
+.sync-steps:not([hidden]) { display: flex; gap: 4px; flex-basis: 100%; }
+.sync-steps i { height: 3px; flex: 1; background: var(--line2); }
+.sync-steps i.lit { background: var(--acc); }
+#link { max-width: 490px; margin: 4vh auto; padding: 24px; line-height: 1.75; }
+#link h1 { font-size: 23px; }
+#link p { color: var(--mute); margin: 12px 0; }
+#link .sync-status { margin-top: 16px; border-radius: 12px; }
+.topbar { column-gap: 14px; }
+.sync-status .oto-mark { padding: 7px 10px; border-radius: 8px; border: 1px dashed var(--acc); text-decoration: none; cursor: grab; }
+@media (max-width: 760px) {
+  .topbar { position: static; gap: 8px; padding: 10px 12px; }
+  .topbar .brand { width: 100%; }
+  .topbar .spacer { display: none; }
+  .topbar button, .sync-status button, .sync-status a { min-height: 40px; }
+  .sync-status:not([hidden]) { padding: 12px; gap: 10px; }
+  .sync-status span { flex-basis: 100%; }
+  .sync-status .desktop-sync { display: none; }
+  .sync-status .oto-mark, .sync-status .primary { flex: 1 1 auto; text-align: center; }
+  .wb { grid-template-columns: minmax(0, 1fr); }
+  .songs { height: max(42vh, 335px); }
+}
+.brand .owned-summary { font-size: 12px; color: var(--ink); margin: 3px 0; }
