@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { stateFingerprint } from '../src/engine/fingerprint.js';
 import { buildAccountState } from '../tools/account-state.mjs';
@@ -62,6 +63,30 @@ test('OtoNote 完整五區段、經驗值門檻、正本重建與重複匯入', 
   fs.mkdirSync(path.join(dir, 'validation'));
   fs.writeFileSync(path.join(dir, 'validation/otonote-account.json'), JSON.stringify(preset));
   assert.deepEqual(buildAccountState(game, dir).state, preset.state);
+});
+
+test('只更新帳號會儲存卡庫，且略過活動編隊與總表', t => {
+  const dir = temp(t);
+  for (const name of ['tools/refresh.mjs', 'tools/otonote.mjs', 'tools/account-preview.mjs', 'src/engine',
+    'web/account-preview.js', 'web/data/game.json', 'web/data/account-progress.json']) {
+    fs.cpSync(path.join(root, name), path.join(dir, name), { recursive: true });
+  }
+  fs.mkdirSync(path.join(dir, 'validation'));
+  fs.mkdirSync(path.join(dir, 'web/presets'));
+  const preset = path.join(dir, 'web/presets/my-account.json');
+  const songTable = path.join(dir, 'web/presets/song-table.json');
+  const eventTable = path.join(dir, 'web/presets/event-table.json');
+  const input = path.join(dir, 'growth.json');
+  fs.writeFileSync(preset, JSON.stringify(example));
+  for (const table of [songTable, eventTable]) fs.writeFileSync(table, '{}');
+  fs.writeFileSync(input, JSON.stringify(fixture()));
+
+  const result = spawnSync(process.execPath, ['tools/refresh.mjs', '--account', input, '--account-only', '--sync-status'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.stdout.match(/^@sync .*$/gm), ['@sync publishing']);
+  assert.deepEqual(readJSON(preset).state, convertSnapshot(fixture(), game, example).state);
+  assert.deepEqual(readJSON(path.join(dir, 'validation/otonote-account.json')).state, readJSON(preset).state);
+  for (const table of [songTable, eventTable]) assert.equal(fs.readFileSync(table, 'utf8'), '{}');
 });
 
 test('拒絕錯服、舊檔、缺少持有卡或技能、數值倒退及未讀取區段', () => {

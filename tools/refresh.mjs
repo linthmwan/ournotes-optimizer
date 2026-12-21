@@ -19,6 +19,7 @@ const mmss = (ms) => `${Math.floor(ms / 60000)} 分 ${Math.floor((ms % 60000) / 
 const presetDir = path.join(ROOT, 'web/presets');
 const accountFile = path.join(ROOT, 'validation/otonote-account.json');
 const skipAccount = flag('--skip-account') || flag('--skip-capture');
+const accountOnly = flag('--account-only');
 const noTables = flag('--no-tables');
 const progress = stage => { if (flag('--sync-status')) console.log('@sync ' + stage); };
 const eventArg = arg('event', null);
@@ -42,6 +43,7 @@ function eventNote() {
 function refresh() {
   if (flag('--capture')) throw new Error('請改用 --account 指定 OtoNote JSON');
   if (flag('--account') && (skipAccount || !arg('account'))) throw new Error('請指定一份養成 JSON，且不要同時略過帳號');
+  if (accountOnly && skipAccount) throw new Error('只更新帳號時需要 OtoNote 養成 JSON');
   const dir = path.join(ROOT, 'import');
   fs.mkdirSync(dir, { recursive: true });
   const targets = new Map();
@@ -61,7 +63,7 @@ function refresh() {
   }
   const stage = fs.mkdtempSync(path.join(dir, 'refresh-'));
   const write = (name, obj) => fs.writeFileSync(path.join(stage, name), JSON.stringify(obj, null, 2) + '\n', { flag: 'wx' });
-  if (!flag('--skip-data')) run('update-data');
+  if (!accountOnly && !flag('--skip-data')) run('update-data');
   const previous = readJSON(path.join(presetDir, 'my-account.json'));
   const original = fs.existsSync(accountFile) ? fs.readFileSync(accountFile, 'utf8') : null;
   const saved = original === null ? previous : JSON.parse(original);
@@ -81,11 +83,14 @@ function refresh() {
   const { cards, snaps, account } = preset.state;
   console.log('團員 ' + Object.keys(cards).length + ' 張，快照 ' + Object.keys(snaps).length + ' 張，T.G.W Rank ' + account.tgwCardRank);
   write('my-account.json', preset);
-  const note = eventNote();
-  if (!note.event) throw new Error(note.warn);
-  progress('challenge');
-  run('challenge-teams', ...eventArgs, '--cost', arg('cost', '1600'), '--perfect', arg('perfect', '0.98'));
-  if (!noTables) {
+  let note;
+  if (!accountOnly) {
+    note = eventNote();
+    if (!note.event) throw new Error(note.warn);
+    progress('challenge');
+    run('challenge-teams', ...eventArgs, '--cost', arg('cost', '1600'), '--perfect', arg('perfect', '0.98'));
+  }
+  if (!accountOnly && !noTables) {
     console.log('重算歌曲總表…');
     progress('songs');
     run('build-song-table');
@@ -102,8 +107,8 @@ function refresh() {
   publish(stage, targets);
   console.log('上版備份：' + path.relative(ROOT, path.join(stage, 'previous')));
   console.log('更新完成，共 ' + mmss(Date.now() - t0));
-  if (note.warn) console.log(note.warn);
-  if (noTables) console.log('已略過總表，排行仍是舊版。');
+  if (note?.warn) console.log(note.warn);
+  if (accountOnly || noTables) console.log('已略過總表，排行仍是舊版。');
   console.log('工作台請使用「帳號資料 → 載入我的帳號」套用最新養成。');
 }
 

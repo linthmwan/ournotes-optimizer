@@ -40,28 +40,45 @@ test('網頁版只開啟獨立 OtoNote 分頁及選取 JSON，不連接本機服
   assert.equal(network.mock.callCount(), 0);
 });
 
-test('本機登入只呼叫同源服務，完成後自動讀回卡庫和兩份總表', async t => {
+test('本機帳號更新只呼叫同源服務並讀回卡庫', async t => {
   dom(t);
   const urls = [];
-  const presets = { 'my-account': { state: { version: 1 } }, 'song-table': { songs: [1] }, 'event-table': { songs: [2] } };
+  const state = { version: 1 };
   t.mock.method(globalThis, 'fetch', async (url, opts) => {
     urls.push(url);
     if (url === '/api/token') return Response.json({ token: 'local-test' });
-    if (url === '/api/otonote/start') {
+    if (url === '/api/otonote/start?mode=account') {
       assert.equal(opts.method, 'POST');
       assert.equal(opts.headers['X-Upload-Token'], 'local-test');
       assert.equal(opts.body, undefined);
-      return Response.json({ job: 1, stage: 'done' });
+      return Response.json({ job: 1, stage: 'done', accountOnly: true });
     }
-    return Response.json(presets[url.slice('presets/'.length, -5)]);
+    assert.equal(url, 'presets/my-account.json');
+    return Response.json({ state });
   });
   let result;
   const { button, banner } = buildOtoNote(data => { result = data; return { unchanged: true }; });
   assert.equal(urls.length, 0);
   button.click();
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(urls, ['/api/token', '/api/otonote/start', 'presets/my-account.json', 'presets/song-table.json', 'presets/event-table.json']);
-  assert.deepEqual(result, { state: presets['my-account'].state, songs: presets['song-table'], events: presets['event-table'] });
+  assert.deepEqual(urls, ['/api/token', '/api/otonote/start?mode=account', 'presets/my-account.json']);
+  assert.deepEqual(result, { state, accountOnly: true });
   assert.equal(button.disabled, false);
   assert.match(banner.children[1].textContent, /養成數值與工作台相同/);
+});
+
+test('相容回傳完整總表的本機服務', async t => {
+  dom(t);
+  const account = { state: { version: 1 } };
+  const songs = { songs: [1] }, events = { songs: [2] };
+  const fixtures = {
+    '/api/token': { token: 'local-test' }, '/api/otonote/start?mode=account': { job: 1, stage: 'done' },
+    'presets/my-account.json': account, 'presets/song-table.json': songs, 'presets/event-table.json': events,
+  };
+  t.mock.method(globalThis, 'fetch', async url => Response.json(fixtures[url]));
+  let result;
+  const { button } = buildOtoNote(data => { result = data; });
+  button.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(result, { state: account.state, songs, events });
 });

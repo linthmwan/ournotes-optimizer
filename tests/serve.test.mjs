@@ -125,7 +125,7 @@ test('OtoNote 只允許本機工作台帶 token 操作，不接受跨站請求�
   assert.equal((await req('GET', '/web/index.html')).headers['x-frame-options'], 'DENY');
   assert.equal((await req('GET', '/web/otonote-bridge.html')).status, 404);
   const headers = { Origin: origin(), 'X-Upload-Token': await token() };
-  for (const action of ['/start', '/cancel']) {
+  for (const action of ['/start', '/start?mode=account', '/cancel']) {
     const post = options => req('POST', base + action, options);
     assert.equal((await post({ headers: { Origin: origin() } })).status, 403);
     assert.equal((await post({ headers: { ...headers, Origin: 'https://linthmwan.github.io' } })).status, 403);

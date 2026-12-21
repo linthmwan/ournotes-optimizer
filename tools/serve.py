@@ -152,7 +152,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         if not self._host_ok():
             return self._json(403, {'error': 'Host 不允許'})
-        path = urllib.parse.urlparse(self.path).path
+        url = urllib.parse.urlparse(self.path)
+        path = url.path
         if path not in ('/api/upload', '/api/otonote/start', '/api/otonote/cancel'):
             return self._json(404, {'error': '找不到'})
         if not self._origin_ok(required=True):
@@ -163,7 +164,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if self.headers.get('Content-Length', '0') != '0' or self.headers.get('Transfer-Encoding'):
                 return self._json(400, {'error': '同步操作不接受檔案或帳密'})
             sync = self.server.sync
-            ok = sync.start() if path == '/api/otonote/start' else sync.cancel()
+            ok = sync.start(account_only=url.query == 'mode=account') if path == '/api/otonote/start' else sync.cancel()
             return self._json(202 if ok else 409, sync.snapshot())
         try:
             length = int(self.headers.get('Content-Length', ''))

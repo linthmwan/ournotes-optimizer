@@ -610,7 +610,7 @@ function start(game, localLogin, initial, imported = false) {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast('已匯出 JSON');
   }
-  async function applyGrowth({ state, songs: songTable, events }) {
+  async function applyGrowth({ state, songs: songTable, events, accountOnly }) {
     if (!state?.cards || !state.snaps || !state.account ||
         Object.keys(state.cards).some(id => !idx.cards.has(Number(id))) ||
         Object.keys(state.snaps).some(id => !idx.snaps.has(Number(id)))) {
@@ -640,7 +640,7 @@ function start(game, localLogin, initial, imported = false) {
     drawer.close();
     await replaceState({ state }, '已更新 ' + Object.keys(state.cards).length + ' 張團員卡、' +
       Object.keys(state.snaps).length + ' 張快照，T.G.W Rank ' + state.account.tgwCardRank);
-    if (!songTable) await rebuildTable();
+    if (!songTable && !accountOnly) await rebuildTable();
     return { unchanged };
   }
   function importFile(f) {

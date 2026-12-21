@@ -14,17 +14,17 @@
 ## 使用 OtoNote 更新帳號
 
 - **[網頁版](https://linthmwan.github.io/ournotes-optimizer/web/)**　在手機或電腦按「匯入 OtoNote」，前往 OtoNote 登入並匯出養成備份，再回工作台選取 JSON。匯入後會自動配隊。
-- **Windows 本機版**　雙擊 `start.bat`，按「OtoNote 本機登入」並在獨立的本機頁面讀取養成。工作台會自動更新帳號及重算一般歌曲、活動總表。初次使用請看[安裝與操作說明](docs/otonote-sync.md)。
+- **Windows 與 Apple Silicon Mac 本機版**　啟動工作台，按「OtoNote 本機登入」並在獨立的本機頁面讀取養成。工作台會自動更新帳號並推薦目前歌曲。初次使用請看[安裝與操作說明](docs/otonote-sync.md)。
 
 ## 本機工作台
 
-1. 雙擊 **`start.bat`**：會開一個黑色視窗（本機伺服器 `tools/serve.py`），幾秒後瀏覽器自動打開 `http://127.0.0.1:8000/web/`。
-2. 用完關掉黑色視窗即可。
+1. 在 Windows 雙擊 **`start.bat`**。在 Mac 於專案根目錄執行 `python3 -B tools/serve.py --open-local`。本機伺服器會啟動並在瀏覽器開啟 `http://127.0.0.1:8000/web/`。
+2. 保持伺服器執行，使用完畢可在終端機按 Ctrl+C 或關閉視窗。
 
 - 需要 Python 3（這台電腦已安裝）。直接雙擊 `web/index.html` 打不開（瀏覽器不允許 `file://` 載入模組）。
 - 伺服器只聽 127.0.0.1：同一個網路的其他裝置（手機、平板）連不到（D14）。
 - 網址加 `?load=my-account` 會直接載入專案裡的帳號資料。
-- 如果改了程式卻看到舊畫面：關掉黑色視窗、重新雙擊 `start.bat`（`serve.py` 會叫瀏覽器不要快取）。
+- 如果改了程式卻看到舊畫面，可重新啟動本機伺服器並重新整理瀏覽器。
 
 ## 有什麼功能
 
