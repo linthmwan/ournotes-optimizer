@@ -16,7 +16,8 @@ const arg = (name, def) => {
 const t0 = Date.now();
 const mmss = (ms) => `${Math.floor(ms / 60000)} 分 ${Math.floor((ms % 60000) / 1000)} 秒`;
 
-const presetDir = path.join(ROOT, 'web/presets');
+// 本機發佈目錄由 tools/serve.py 提供。web/presets 只存放版本庫的範例。
+const presetDir = path.join(ROOT, 'import/local-presets');
 const accountFile = path.join(ROOT, 'validation/otonote-account.json');
 const skipAccount = flag('--skip-account') || flag('--skip-capture');
 const accountOnly = flag('--account-only');
@@ -64,7 +65,8 @@ function refresh() {
   const stage = fs.mkdtempSync(path.join(dir, 'refresh-'));
   const write = (name, obj) => fs.writeFileSync(path.join(stage, name), JSON.stringify(obj, null, 2) + '\n', { flag: 'wx' });
   if (!accountOnly && !flag('--skip-data')) run('update-data');
-  const previous = readJSON(path.join(presetDir, 'my-account.json'));
+  const localAccount = path.join(presetDir, 'my-account.json');
+  const previous = readJSON(fs.existsSync(localAccount) ? localAccount : path.join(ROOT, 'web/presets/my-account.json'));
   const original = fs.existsSync(accountFile) ? fs.readFileSync(accountFile, 'utf8') : null;
   const saved = original === null ? previous : JSON.parse(original);
   let preset;
@@ -102,8 +104,9 @@ function refresh() {
   }
   if (original !== (fs.existsSync(accountFile) ? fs.readFileSync(accountFile, 'utf8') : null))
     throw new Error('其他更新程序已套用新帳號，本次停止，請確認目前結果');
-  targets.set('my-account.json', path.join(presetDir, 'my-account.json'));
+  targets.set('my-account.json', localAccount);
   progress('publishing');
+  fs.mkdirSync(presetDir, { recursive: true });
   publish(stage, targets);
   console.log('上版備份：' + path.relative(ROOT, path.join(stage, 'previous')));
   console.log('更新完成，共 ' + mmss(Date.now() - t0));

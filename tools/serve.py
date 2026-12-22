@@ -27,6 +27,15 @@ from pathlib import Path
 from otonote_sync import AccountSync
 
 ROOT = Path(__file__).resolve().parent.parent
+PRESETS = {f'/web/presets/{name}.json' for name in ('my-account', 'song-table', 'event-table')}
+
+
+def preset_path(url):
+    # 僅映射這三份工作台資料，其他 import/ 內容仍不可直接讀取。
+    local = ROOT / 'import/local-presets' / Path(url).name
+    if local.is_file() and local.resolve() == local:
+        return local
+    return ROOT / url.lstrip('/')
 
 # 副檔名 → (允許的 Content-Type, 檔頭檢查)
 def _png(b): return b.startswith(b'\x89PNG\r\n\x1a\n')
@@ -81,6 +90,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(ROOT), **kw)
+
+    def translate_path(self, path):
+        url = urllib.parse.urlparse(path).path
+        if url in PRESETS:
+            return str(preset_path(url))
+        return super().translate_path(path)
 
     # ---- 共用 ----
     def log_message(self, fmt, *args):
@@ -226,6 +241,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
+    # 預留瀏覽器同時載入多個 ES 模組所需的連線佇列。
+    request_queue_size = 64
     allow_reuse_address = False
 
 
@@ -250,7 +267,7 @@ def main(argv=None):
         try:
             conn.request('GET', '/web/presets/my-account.json')
             response = conn.getresponse()
-            preset = (ROOT / 'web/presets/my-account.json').read_bytes()
+            preset = preset_path('/web/presets/my-account.json').read_bytes()
             if response.status == 200 and response.read(len(preset) + 1) == preset:
                 if a.open_local:
                     conn.request('GET', '/api/otonote')

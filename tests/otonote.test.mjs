@@ -65,7 +65,7 @@ test('OtoNote 完整五區段、經驗值門檻、正本重建與重複匯入', 
   assert.deepEqual(buildAccountState(game, dir).state, preset.state);
 });
 
-test('只更新帳號會儲存卡庫，且略過活動編隊與總表', t => {
+test('只更新帳號會將卡庫存到本機，保留 Git 範例與兩份總表', t => {
   const dir = temp(t);
   for (const name of ['tools/refresh.mjs', 'tools/otonote.mjs', 'tools/account-preview.mjs', 'src/engine',
     'web/account-preview.js', 'web/data/game.json', 'web/data/account-progress.json']) {
@@ -84,9 +84,15 @@ test('只更新帳號會儲存卡庫，且略過活動編隊與總表', t => {
   const result = spawnSync(process.execPath, ['tools/refresh.mjs', '--account', input, '--account-only', '--sync-status'], { cwd: dir, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.stdout.match(/^@sync .*$/gm), ['@sync publishing']);
-  assert.deepEqual(readJSON(preset).state, convertSnapshot(fixture(), game, example).state);
-  assert.deepEqual(readJSON(path.join(dir, 'validation/otonote-account.json')).state, readJSON(preset).state);
+  const local = path.join(dir, 'import/local-presets/my-account.json');
+  assert.deepEqual(readJSON(local).state, convertSnapshot(fixture(), game, example).state);
+  assert.deepEqual(readJSON(path.join(dir, 'validation/otonote-account.json')).state, readJSON(local).state);
+  assert.equal(fs.readFileSync(preset, 'utf8'), JSON.stringify(example));
+  assert.deepEqual(fs.readdirSync(path.dirname(local)), ['my-account.json']);
   for (const table of [songTable, eventTable]) assert.equal(fs.readFileSync(table, 'utf8'), '{}');
+  const preview = spawnSync(process.execPath, ['tools/account-preview.mjs', input], { cwd: dir, encoding: 'utf8' });
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(preview.stdout, /0 個欄位不同/);
 });
 
 test('拒絕錯服、舊檔、缺少持有卡或技能、數值倒退及未讀取區段', () => {

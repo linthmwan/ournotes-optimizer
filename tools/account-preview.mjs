@@ -29,7 +29,8 @@ async function main([source, option, ...rest]) {
   if (!source || (option && option !== '--export') || rest.length)
     throw new Error('用法 node tools/account-preview.mjs <檔案.json 或 --online> [--export]');
   const game = readJSON(new URL('../web/data/game.json', import.meta.url));
-  const baseline = readJSON(new URL('../web/presets/my-account.json', import.meta.url)).state;
+  const local = new URL('../import/local-presets/my-account.json', import.meta.url);
+  const baseline = readJSON(fs.existsSync(local) ? local : new URL('../web/presets/my-account.json', import.meta.url)).state;
   const data = source === '--online' ? await readTeamData(process.env.HANEOKA_TOKEN) : readJSON(source);
   const { counts, changes, problems, warnings, bundle } = previewAccount(data, game, baseline);
   console.log('來源有 %d 張卡、%d 張快照。與本機預設帳號相比，%d 個欄位不同，%d 項待確認。', ...counts, changes.length, problems.length);

@@ -18,6 +18,40 @@ const chartOf = (id) => E.prepareChart(idx, JSON.parse(fs.readFileSync(path.join
 const song = idx.songs.get(100001);
 const pc = chartOf(100001);
 
+test('預估評價使用歌曲各自的門檻，缺分不顯示，活動依最可能評價', () => {
+  for (const s of game.songs) {
+    s.scoreRanks.forEach(([rank, need], i) => {
+      assert.equal(W.predictedRank(idx, s.id, need).name, E.scoreRankName(idx, rank));
+      if (i) assert.equal(W.predictedRank(idx, s.id, need - 1).name, E.scoreRankName(idx, s.scoreRanks[i - 1][0]));
+    });
+  }
+  assert.equal(W.predictedRank(idx, song.id, null), null);
+  const ranks = [[5, 0.25], [6, 0.75]];
+  assert.deepEqual(W.predictedRank(idx, song.id, undefined, ranks), { name: 'S', probability: 0.75 });
+  assert.deepEqual(W.predictedRank(idx, song.id, 0, ranks), { name: 'S', probability: 0.75 });
+  assert.equal(ranks[0][0], 5);
+});
+
+test('總表快速編隊和完整搜尋一致，鎖定、條件或資料不符時交回搜尋', async () => {
+  const table = await M.fetchSongTable(async url => ({ ok: true, json: () => JSON.parse(fs.readFileSync(path.join(ROOT, 'web', url))) }));
+  const opts = { perfectRate: 1, lifeAtActivation: 1000 };
+  const lookup = (changes = {}, diff = 'expert', locks = []) =>
+    W.tableRecommendation(idx, state, song, pc, table, diff, { ...opts, ...changes }, locks);
+  const rec = lookup();
+  const direct = W.recommend(idx, state, song, pc, opts);
+  const ranks = r => r.ranked.map(x => [x.team.slots[x.team.leaderSlot].cardId,
+    x.team.slots.map(s => [s.cardId, s.snapId]).sort(), x.score.total]);
+  assert.deepEqual(ranks(rec), ranks(direct));
+  assert.equal(lookup({ perfectRate: 0.95 }), null);
+  assert.equal(lookup({ lifeAtActivation: 800 }), null);
+  assert.equal(lookup({}, 'hard'), null);
+  assert.equal(lookup({}, 'expert', [{ cardId: 1 }]), null);
+  assert.equal(W.tableRecommendation(idx, state, song, pc, { ...table, accountFingerprint: 'mismatch' }, 'expert', opts, []), null);
+  const row = table.songs.find(r => r.id === song.id);
+  row.mean++;
+  assert.equal(lookup(), null);
+});
+
 test('推薦：迷星叫 EXPERT 的最佳隊與引擎一致（1,482,508／10,141,425／9,983,027～10,271,490；12-01 的帳號預設檔），第 2、3 名不比第 1 名高', () => {
   // 固定使用這組觀測值當天的卡庫，避免同步新卡片後改變測試輸入。
   const { state } = buildAccountState(game, ROOT, { asOf: '2026-12-01' });
@@ -90,6 +124,12 @@ test('隊伍顯示資料：5 格、隊長在中間、快照效果文字與屬性
   assert.ok(d[2].leaderText);
   assert.ok(d.every((x) => x.skillText && x.snap && x.snap.effects.length > 0));
   assert.ok(d.every((x) => x.snap.typeLink === (x.snap.type === x.type)));
+  for (const { snap } of d) {
+    const def = idx.snaps.get(snap.id);
+    assert.equal(snap.typeName, idx.types.get(def.type).name);
+    const levels = idx.curves.snapRank[def.rankGroup][snap.rank].skillLevels;
+    assert.deepEqual(snap.skillLevels, [...new Set(levels.slice(0, def.skillIds.length))]);
+  }
 });
 
 test('總表重算（3 首）：每首的最佳隊等於單獨跑自動編隊；可取消；選表時優先用與持有資料相符的那份', async () => {
