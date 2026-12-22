@@ -67,6 +67,24 @@ test('本機帳號更新只呼叫同源服務並讀回卡庫', async t => {
   assert.match(banner.children[1].textContent, /養成數值與工作台相同/);
 });
 
+test('首次安裝顯示進度並允許取消', async t => {
+  dom(t);
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url === '/api/token') return Response.json({ token: 'local-test' });
+    return Response.json({ job: 1, stage: url.endsWith('/cancel') ? 'cancelled' : 'installing' });
+  });
+  const { button, banner } = buildOtoNote(() => assert.fail());
+  button.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(banner.children[1].textContent, /正在安裝並驗證/);
+  assert.equal(button.disabled, true);
+  const cancel = banner.children[2];
+  assert.equal(cancel.hidden, false);
+  await cancel.onclick();
+  assert.equal(button.disabled, false);
+  assert.ok(banner.hidden);
+});
+
 test('相容回傳完整總表的本機服務', async t => {
   dom(t);
   const account = { state: { version: 1 } };

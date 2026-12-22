@@ -13,11 +13,10 @@
 ### 首次設定
 
 1. 準備 Python 3 及 Node.js 20 以上，下載並解壓[工作台](https://github.com/linthmwan/ournotes-optimizer/archive/refs/heads/main.zip)。
-2. 從 [OtoNote 匯出工具 v0.2.0-alpha.2](https://github.com/stonesver/ournotes-growth-exporter/releases/tag/v0.2.0-alpha.2) 選擇對應的 ZIP，將整個資料夾解壓到專案的 `import/OtoNote-v0.2.0-alpha.2/`。請保留原始檔案，勿將個人備份放入工具安裝目錄。
-   - Windows x64 使用 `ournotes-growth-windows-x64.zip`，啟動檔在 `ournotes-growth-windows-x64/launcher.py`。
-   - Apple Silicon Mac 使用 `ournotes-growth-macos-arm64.zip`，啟動檔在 `ournotes-growth-macos-arm64/OurNotesGrowth`。
+2. **Windows x64** 可直接啟動工作台。首次按「OtoNote 本機登入」時，工作台會從 GitHub 下載 [OtoNote 匯出工具 v0.2.0-alpha.2](https://github.com/stonesver/ournotes-growth-exporter/releases/tag/v0.2.0-alpha.2)（約 20 MB），核對 SHA-256 後解壓到專案的 `import/OtoNote-v0.2.0-alpha.2/`。之後會重用並驗證已安裝的檔案。若無法連線到 GitHub，可先把官方 `ournotes-growth-windows-x64.zip` 放在上述目錄，再按一次登入。若已有損壞的 `ournotes-growth-windows-x64` 資料夾，請先將它移到其他位置。
+3. **Apple Silicon Mac** 請從同一發行頁下載 `ournotes-growth-macos-arm64.zip`，完整解壓到 `import/OtoNote-v0.2.0-alpha.2/`，啟動檔在 `ournotes-growth-macos-arm64/OurNotesGrowth`。
 
-### 繁中登入頁
+### 繁中登入頁（選用）
 
 將同一發行版本的 `ournotes-growth-source.zip` 解壓到 `import/OtoNote-v0.2.0-alpha.2/`。在專案根目錄用 Python 3.12 建立獨立環境並安裝發行版依賴。登入頁會沿用工作台的配色，並直接使用發行包內建的應用設定。
 

@@ -2,6 +2,7 @@ import { h } from './ui-util.js';
 
 const messages = {
   starting: '正在開啟 OtoNote 本機登入頁…',
+  installing: '首次使用，正在安裝並驗證 OtoNote Windows x64 版（約 20 MB）…',
   waiting: '請在 OtoNote 頁面選台港澳服並讀取養成。讀取完成後請回到工作台查看結果。',
   reading: 'OtoNote 正在讀取養成，請勿重複登入。',
   retry: 'OtoNote 讀取失敗。請查看登入頁的提示，或取消後重新同步。',
@@ -11,7 +12,7 @@ const messages = {
   event: '正在重算活動總表，可能需要幾分鐘。你可以繼續查看目前的隊伍。',
   publishing: '正在核對兩份總表並套用帳號…',
 };
-const phases = [['starting', 'waiting', 'reading', 'retry'], ['checking', 'challenge'], ['songs'], ['event'], ['publishing']];
+const phases = [['starting', 'installing', 'waiting', 'reading', 'retry'], ['checking', 'challenge'], ['songs'], ['event'], ['publishing']];
 const key = 'ournotes-optimizer:otonote-job';
 
 async function request(action = '') {

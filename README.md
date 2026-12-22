@@ -18,7 +18,7 @@
 
 ## 本機工作台
 
-1. 在 Windows 雙擊 **`start.bat`**。在 Mac 於專案根目錄執行 `python3 -B tools/serve.py --open-local`。本機伺服器會啟動並在瀏覽器開啟 `http://127.0.0.1:8000/web/`。
+1. 在 Windows 雙擊 **`start.bat`**。在 Mac 於專案根目錄執行 `python3 -B tools/serve.py --open-local`。本機伺服器會啟動並在瀏覽器開啟 `http://127.0.0.1:8000/web/`。Windows x64 首次按「OtoNote 本機登入」會自動下載並驗證匯出工具（約 20 MB），需先安裝 Node.js 20 以上。
 2. 保持伺服器執行，使用完畢可在終端機按 Ctrl+C 或關閉視窗。
 
 - 需要 Python 3（這台電腦已安裝）。直接雙擊 `web/index.html` 打不開（瀏覽器不允許 `file://` 載入模組）。

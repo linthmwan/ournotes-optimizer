@@ -1,5 +1,6 @@
 """本機 OtoNote 同步。帳號驗證只在發行版的獨立登入頁進行。"""
 import hashlib
+import http.client
 import json
 import secrets
 from pathlib import Path
@@ -10,17 +11,59 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.request
+import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = 'v0.2.0-alpha.2'
 INSTALL = ROOT / 'import' / f'OtoNote-{VERSION}'
+WINDOWS = 'ournotes-growth-windows-x64'
+WINDOWS_URL = f'https://github.com/stonesver/ournotes-growth-exporter/releases/download/{VERSION}/{WINDOWS}.zip'
+WINDOWS_SHA256 = '75fbb5eec1ac9adc752c7738acb01e97e6d654e109903b82f05025c05e2c70a0'
 HIDDEN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-LOGIN = {'starting', 'waiting', 'reading', 'retry'}
+LOGIN = {'starting', 'installing', 'waiting', 'reading', 'retry'}
 ACTIVE = LOGIN | {'checking', 'challenge', 'songs', 'event', 'publishing'}
 
 
 class SyncError(Exception):
     """只提供可向使用者顯示的訊息，子程序輸出不傳回介面。"""
+
+
+def ensure_windows_exporter(progress, cancelled):
+    # 保留手動安裝與繁中登入頁。既有目錄一律交由 check_exporter 核對。
+    target = INSTALL / WINDOWS
+    if (sys.platform != 'win32' or cancelled.is_set() or target.exists()
+            or (INSTALL / 'ournotes-growth-source').is_dir()):
+        return
+    if platform.machine().lower() not in ('amd64', 'x86_64'):
+        raise SyncError('OtoNote 自動安裝僅支援 Windows x64，請改用網頁匯入養成 JSON。')
+    progress('installing')
+    try:
+        INSTALL.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=INSTALL) as tmp:
+            archive = Path(tmp) / 'download.zip'
+            local = INSTALL / f'{WINDOWS}.zip'
+            digest = hashlib.sha256()
+            with (local.open('rb') if local.is_file() else urllib.request.urlopen(WINDOWS_URL, timeout=30)) as src:
+                with archive.open('wb') as dst:
+                    while chunk := src.read(256 * 1024):
+                        if cancelled.is_set():
+                            return
+                        if dst.tell() + len(chunk) > 24 * 1024 * 1024:
+                            raise SyncError('OtoNote 安裝檔大小異常，請核對官方 ZIP。')
+                        digest.update(chunk)
+                        dst.write(chunk)
+            if digest.hexdigest() != WINDOWS_SHA256:
+                raise SyncError(f'OtoNote 安裝檔驗證失敗，請確認 {VERSION} 的官方 ZIP 後再試。')
+            # 僅解壓已固定摘要的官方檔案，完整解壓後才移入正式位置。
+            with zipfile.ZipFile(archive) as package:
+                package.extractall(tmp)
+            if not cancelled.is_set() and not target.exists():
+                (Path(tmp) / WINDOWS).rename(target)
+    except (OSError, http.client.HTTPException, zipfile.BadZipFile) as exc:
+        if cancelled.is_set():
+            return
+        raise SyncError(f'OtoNote 自動安裝失敗，請檢查網路和寫入權限，或依更新說明手動安裝 {VERSION}。') from exc
 
 
 def check_exporter():
@@ -36,7 +79,7 @@ def check_exporter():
         command = [str(runtime), '-I', '-B', str(ROOT / 'tools/otonote_theme.py'), str(source), '--open-browser']
     elif sys.platform == 'win32':
         label = 'Windows x64'
-        install = INSTALL / 'ournotes-growth-windows-x64'
+        install = INSTALL / WINDOWS
         manifest_sha = '549d25a6d1fb8dcd31b06383b2d6cdb3d5a22a76da04fe06929dc7cce4274068'
         command = [str(install / 'runtime/python.exe'), '-I', '-B', str(install / 'launcher.py')]
     elif sys.platform == 'darwin' and platform.machine() == 'arm64':
@@ -149,9 +192,13 @@ class AccountSync:
 
     def _run(self):
         try:
-            install, command = check_exporter()
             if not shutil.which('node'):
                 raise SyncError('找不到 Node.js，請先安裝 Node.js 20 以上版本。')
+            ensure_windows_exporter(self._set, self.cancelled)
+            if self.cancelled.is_set():
+                self._set('cancelled')
+                return
+            install, command = check_exporter()
             with tempfile.TemporaryDirectory(prefix='ournotes-sync-') as tmp:
                 output = Path(tmp) / 'growth.json'
                 if not self.cancelled.is_set():
