@@ -5,7 +5,7 @@ import * as E from '../src/engine/index.js';
 import { buildEventTableRow } from '../src/engine/event-table.js';
 import { goalSongs, topSongs, GOALS } from '../web/event-model.js';
 import { hasAccount } from '../web/otonote-link.js';
-import { eventRecommendations } from '../web/event-recommend.js';
+import { balanceQueue, eventRecommendations } from '../web/event-recommend.js';
 
 const read = name => JSON.parse(fs.readFileSync(new URL('../web/data/' + name,import.meta.url)));
 const game = read('game.json'), idx = E.createIndex(game);
@@ -67,7 +67,7 @@ test('背景搜尋逐首更新，隔離舊帳號、略過快速推薦快取，�
     finish(){
       const team=E.emptyTeam();
       this.onmessage({data:this.task.special?{special:true,challenge:{songs:[]},trial:{songs:[]}}:
-        {row:{id:this.task.id,point:{team},item:{team},mix:{team}}}});
+        {row:{id:this.task.id,point:{team,proven:true,valuePoint:100},item:{team,proven:true,valuePoint:70}}}});
     }
   };
   t.after(()=>{delete globalThis.Worker; delete globalThis.localStorage;});
@@ -102,6 +102,14 @@ test('背景搜尋逐首更新，隔離舊帳號、略過快速推薦快取，�
   ui.ensure(event);
   assert.equal(jobs.length,n);
   assert.equal(A.event.table.songs.length,3);
+  ui.ensure(event, 5);
+  assert.equal(ui.progress().total,3);
+  const old=jobs.find(w=>!w.stopped);
+  ui.ensure(event, 0);
+  assert.ok(old.stopped);
+  old.onmessage({data:{id:old.task.id,entry:{proven:true,valuePoint:95}}});
+  assert.equal(ui.progress(),null);
+  assert.ok(A.event.table.songs.every(r=>r.balanced===r.point));
   A.event.table.quick=true;
   storage.clear();
   ui.ensure(event);
@@ -121,8 +129,36 @@ test('推薦 worker 用完整搜尋並跨歌曲重用同一份卡庫', async t =
   await self.onmessage({data:{game,state,eventId:event.id,id:songs[0].id}});
   await self.onmessage({data:{id:songs[1].id}});
   assert.deepEqual(messages.map(m=>m.row?.id),songs.map(s=>s.id));
-  for(const {row} of messages) for(const {id} of GOALS) assert.ok(row[id].proven);
+  for(const {row} of messages) assert.ok(row.point.proven && row.item.proven);
+  const {point}=messages[0].row;
+  await self.onmessage({data:{id:songs[0].id,minPoint:point.valuePoint*0.95,pointTeam:point.team}});
+  assert.ok(messages.at(-1).entry.proven);
+  assert.ok(messages.at(-1).entry.valuePoint>=point.valuePoint*0.95-1e-9);
   await self.onmessage({data:{special:true}});
   assert.ok(messages.at(-1).special);
   assert.equal(messages.at(-1).challenge?.songs.length,event.challengeMusics?.length || undefined);
+});
+
+test('兼顧只用已開放歌曲的最高 pt，排除未達標者並按獎章排行', () => {
+  const entry=(valuePoint,valueItem)=>({valuePoint,valueItem,proven:true,team:E.emptyTeam()});
+  const songs=[
+    {id:1,point:entry(100,20),item:entry(60,110)},
+    {id:2,point:entry(95,30),item:entry(50,120)},
+    {id:3,point:entry(94.99,115),item:entry(90,160)},
+    {id:4,point:entry(120,240),item:entry(100,300)},
+  ];
+  const table={songs}, playable=id=>id!==4;
+  const rank=()=>goalSongs(table,'mix',0,10,playable).map(r=>r.id);
+  assert.deepEqual(balanceQueue(table,0,playable),[]);
+  assert.deepEqual(rank(),[1]);
+  assert.deepEqual(balanceQueue(table,5,playable).map(t=>t.id),[1]);
+  assert.equal(table.minPoint,95);
+  assert.deepEqual(rank(),[2]);
+  songs[0].balanced=entry(96,55);
+  assert.deepEqual(rank(),[1,2]);
+  assert.deepEqual(balanceQueue(table,5,playable),[]);
+  assert.deepEqual(balanceQueue(table,100,playable),[]);
+  assert.deepEqual(rank(),[3,2,1]);
+  assert.throws(()=>balanceQueue(table,-1,playable),/0～100/);
+  assert.throws(()=>balanceQueue(table,101,playable),/0～100/);
 });

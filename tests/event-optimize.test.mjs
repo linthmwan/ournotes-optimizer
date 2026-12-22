@@ -156,3 +156,34 @@ test('全曲目排行：依目標排序、乘上加速倍率', () => {
   assert.equal(EM.topSongs(table, 'point', 5)[0].point, 240 * 25);
   assert.equal(EM.topSongs(table, 'item')[1].proven, false);
 });
+
+test('pt 損失限制：逐一核對 5 位隊長及 720 種快照配置，含剛好達標的邊界', () => {
+  const cardIds = [1,2,3,4,5], snapIds = [1,2,3,4,5,60];
+  const song = { ...idx.songs.get(100006), scoreRanks: [[6,0],[7,1427477]] };
+  const sample = E.createIndex({ ...game, songs:[song] });
+  const chart = chartOf(song.id), full = E.emptyState();
+  // 弱快照給較多獎章，製造需要在評價與獎章間取捨的條件。
+  const fixture = { ...E.eventById(idx,9), effects:snapIds.map((snapId,i) => ({
+    id:i, resource:3, bonusType:1, snapId, values:Array(5).fill([10000,7500,5000,4000,3000,0][i]),
+  })) };
+  const perms = a => a.length===1 ? [a] : a.flatMap(x => perms(a.filter(y=>x!==y)).map(t=>[x,...t]));
+  const values = [];
+  for (const snaps of perms(snapIds)) {
+    const slots = cardIds.map((cardId,i) => ({cardId,snapId:snaps[i]}));
+    for (let leaderSlot=0;leaderSlot<5;leaderSlot++)
+      values.push(E.evaluateEventTeam(sample,full,{leaderSlot,slots},song,chart,fixture).value);
+  }
+  const maxPoint = Math.max(...values.map(v=>v.point));
+  const at = floor => Math.max(...values.filter(v=>v.point+1e-9>=floor).map(v=>v.item));
+  assert.ok(at(0)>at(maxPoint));
+  for (const pointLoss of [0,5,6.25,10,100]) {
+    const r = E.optimizeEventTeam(sample,full,song,chart,fixture,{objective:'mix',cardIds,snapIds,pointLoss});
+    assert.ok(r.proven);
+    assert.equal(r.maxPoint,maxPoint);
+    assert.equal(r.minPoint,maxPoint*(100-pointLoss)/100);
+    assert.ok(r.eval.value.point+1e-9>=r.minPoint);
+    assert.ok(Math.abs(r.eval.value.item-at(r.minPoint))<1e-9);
+  }
+  const none = E.optimizeEventTeam(sample,full,song,chart,fixture,{objective:'item',cardIds,snapIds,minPoint:maxPoint+1});
+  assert.equal(none.team,null);
+});

@@ -2,8 +2,8 @@
 // 下面的「進階」是原本的做法：本期活動、每欄的 pt／獎章加成標籤、評價分布、每場 pt／獎章／挑戰 pt（可選加速數）、活動編隊結果與比較、全曲目排行。
 // 資料邏輯在 event-model.js；計算由 app.js 串接（活動編隊在 Web Worker）。
 import { h, fmt, TYPE_VAR } from './ui-util.js';
-import { eventRecommendations } from './event-recommend.js?v=20261222-1';
-import * as EM from './event-model.js?v=20261222-1';
+import { eventRecommendations } from './event-recommend.js?v=20261222-2';
+import * as EM from './event-model.js?v=20261222-2';
 import { icon, cover, bandArt, rankBadge } from './ui-music.js';
 import { memberSlot } from './ui-member.js';
 import { slotDetails } from './workbench-model.js';
@@ -144,6 +144,8 @@ export function buildEvent({ idx, A, act, loadChart }) {
   function topList() {
     const t = A.event.table;
     if (!t || EM.eventTableStale(t,A.state,A.event.status.event)) return h('div', { class: 'note' }, '請先開啟「推薦歌曲」計算目前卡庫的排行。');
+    if (A.event.objective === 'mix' && t.pointLoss !== A.event.pointLoss)
+      return h('div', { class:'note' }, '請至「推薦歌曲 → 兩者兼顧」計算全曲排行。');
     const rows = EM.topSongs(t, A.event.objective, A.event.boost, 10, id => EM.songPlayable(idx, id));
     return h('div', {},
       h('div', { class: 'tbl-wrap' },
@@ -160,6 +162,19 @@ export function buildEvent({ idx, A, act, loadChart }) {
   }
 
   const val = x => Number(x).toLocaleString('en-US',{maximumFractionDigits:1});
+  function lossControl(custom, data, boost) {
+    const select = h('select', { 'aria-label': '活動 pt 最多可少拿', onchange: e => act.setEventPointLoss(+e.target.value) },
+      Array.from({ length:101 }, (_, i) => h('option', { value:i }, i + '%')));
+    select.value = String(A.event.pointLoss);
+    const rate = boost ? boost * 5 : 1;
+    const amount = x => (x * rate).toLocaleString('en-US', { maximumFractionDigits:3 });
+    const base = custom ? '本曲' : '全曲';
+    const note = data?.minPoint != null
+      ? base + '最高 ' + amount(data.maxPoint) + ' pt · 至少 ' + amount(data.minPoint) + ' pt，優先獎章'
+      : '以' + base + '最高 pt 為基準，達標後優先獎章';
+    return h('div',{class:'ev-ctl'},h('label',{},'活動 pt 最多可少拿 ',select),h('span',{class:'note'},note));
+  }
+
   let goal = 'point', skipChallenge = false, query = '', filter = '';
   const recommendations = eventRecommendations(idx,A,() => {
     if (A.event.on && !A.event.adv && goal !== 'skip') render();
@@ -180,14 +195,14 @@ export function buildEvent({ idx, A, act, loadChart }) {
     const band = (id,name)=>h('button',{class:'chip'+(filter===id?' on':''),'aria-pressed':String(filter===id),
       onclick(){ filter=id; paintList(); }},name);
     chips.replaceChildren(...(rows.length>5?[band('','全部'),...idx.game.bands.map(b=>band(b.id,b.name))]:[]));
-    caption.textContent = goal==='point'?'EXPERT · 先比活動 pt，同分再比獎章':goal==='item'?'EXPERT · 先比獎章，同分再比活動 pt':goal==='skip'?'選歌設定最高評價 · 編隊不變':goal==='challenge'?'本期挑戰曲':goal==='trial'?'試煉樂曲':'EXPERT · 依活動收益排序';
+    caption.textContent = goal==='point'?'EXPERT · 先比活動 pt，同分再比獎章':goal==='item'||goal==='mix'?'EXPERT · 先比獎章，同分再比活動 pt':goal==='skip'?'選歌設定最高評價 · 編隊不變':goal==='challenge'?'本期挑戰曲':goal==='trial'?'試煉樂曲':'EXPERT · 依活動收益排序';
     const scroll = list.scrollTop;
     list.replaceChildren(...visible.map(r=>{
       const song=idx.songs.get(r.id), active=r.id===pick.id;
-      const amount=goal==='skip'?rankName(r):goal==='trial'?fmt(r.mean):goal==='item'?val(r.item)+' 枚':val(r.point)+' pt';
+      const amount=goal==='skip'?rankName(r):goal==='trial'?fmt(r.mean):goal==='item'||goal==='mix'?val(r.item)+' 枚':val(r.point)+' pt';
       return h('button',{class:'songrow'+(active?' sel':''),'aria-pressed':String(active),onclick:()=>chooseSong(r.id)},
         cover(song),h('span',{class:'t',title:song.title},song.title),h('span',{class:'m'},amount),
-        h('span',{class:'sub'},h('span',{},goal==='point'?val(r.item)+' 枚':goal==='item'?val(r.point)+' pt':song.bandIds.map(id=>idx.bands.get(id)?.name).join(' ')),
+        h('span',{class:'sub'},h('span',{},goal==='point'?val(r.item)+' 枚':goal==='item'||goal==='mix'?val(r.point)+' pt':song.bandIds.map(id=>idx.bands.get(id)?.name).join(' ')),
           h('span',{class:'song-level'},goal!=='skip' && rankBadge(idx,r.id,r.mean,r.ranks),'Lv '+(song.charts.expert?.displayLevel??'—'))));
     }));
     if (!visible.length) list.append(h('p',{class:'loading'},!rows.length && recommendations.message() ? '等待活動推薦' : '找不到歌曲'));
@@ -211,7 +226,10 @@ export function buildEvent({ idx, A, act, loadChart }) {
     const skip=goal==='skip', challenge=goal==='challenge'||!!(skip && skipChallenge && ev.challengeMusics?.length);
     const nav=h('nav',{class:'tool-nav','aria-label':'活動目標'},options.map(g=>
       h('button',{'aria-pressed':String(goal===g.id),onclick(){goal=g.id;resetFilter();render();}},g.label)));
-    if(skip) rows=challenge ? ev.challengeMusics.map(x=>idx.songs.get(x.songId)).filter(Boolean)
+    const waiting = goal === 'mix' && t?.pointLoss !== A.event.pointLoss;
+    const header = goal === 'mix' ? h('div',{},nav,lossControl(false,waiting ? null : t,A.event.boost)) : nav;
+    if (waiting) rows=[];
+    else if(skip) rows=challenge ? ev.challengeMusics.map(x=>idx.songs.get(x.songId)).filter(Boolean)
       : idx.game.songs.filter(r=>EM.songPlayable(idx,r.id));
     else if(challenge) rows=cv?.songs ?? [];
     else if(goal==='trial') rows=tv?.songs ?? [];
@@ -224,7 +242,7 @@ export function buildEvent({ idx, A, act, loadChart }) {
       progress && h('progress',{max:progress.total, value:progress.done,
         'aria-label':'一般演出完整搜尋進度', style:'display:block;width:100%;height:10px;margin-top:6px;accent-color:var(--acc)'}),
       recommendations.failed() && h('button',{onclick:recommendations.retry},'重新計算'));
-    if(!pick) { edit=null; paintList(); return [nav,notice || h('p',{},'目前沒有可用的歌曲。')]; }
+    if(!pick) { edit=null; paintList(); return [header,notice || h('p',{},'目前沒有可用的歌曲。')]; }
     const song=idx.songs.get(pick.id);
     const controls=h('div',{class:'ev-ctl'});
     if(skip && ev.challengeMusics?.length) controls.append(h('div',{class:'seg-btns'},['一般演出','挑戰演出'].map((name,i)=>
@@ -263,8 +281,8 @@ export function buildEvent({ idx, A, act, loadChart }) {
     const head=h('div',{class:'song-bar'},h('div',{class:'song-h'},cover(song),
       h('div',{},h('h1',{class:'title'},song.title),h('div',{class:'song-info'},skip?(manual?.changed?'SKIP · 手動編隊':'SKIP · 雙加成最高'):challenge?'本期挑戰曲':'EXPERT · 全 PERFECT',
         !skip && rankBadge(idx,pick.id,pick.mean,pick.ranks,true),
-        !skip && !manual.changed && h('span',{class:'note'},pick.proven?'本曲已證明最佳':'本曲尚未證明最佳')))),mobile,controls);
-    if(!result?.team) return [nav,head,h('p',{class:'warn'},'目前持有的角色不足五人。')];
+        !skip && !manual?.changed && h('span',{class:'note'},pick.proven?'本曲已證明最佳':'本曲尚未證明最佳')))),mobile,controls);
+    if(!result?.team) return [header,head,h('p',{class:'warn'},'目前持有的角色不足五人。')];
     const team=result.team, L=EM.slotLabels(idx,A.state,team,ev);
     const trial=goal==='trial'?EM.trialSlotLabels(idx,team,pick.stat):null;
     const tags=i=>trial?[h('b',{class:'ev-st'},'能力 +'+pct(trial[i].cardStat)),h('b',{class:'ev-st'},'+'+pct(trial[i].snapStat))]:
@@ -273,7 +291,7 @@ export function buildEvent({ idx, A, act, loadChart }) {
     const summary=h('section',{class:'panel summary event-result'});
     const metrics=trial?[metric('本曲平均',pick.mean),metric('試煉合計',tv.total)]:
       [metric('每場活動 pt',result.point),metric('每場獎章',result.item)];
-    if(goal==='item') metrics.reverse();
+    if(goal==='item'||goal==='mix') metrics.reverse();
     summary.append(h('div',{class:'score-hero'},bandArt(summary,song),h('div',{class:'ev-nums'},metrics),
       !trial&&h('div',{class:'note'},'活動 pt +'+pct(L.point)+'　獎章 +'+pct(L.item),
         skip && !rank ? '　以 SS 試算，請選擇實際最高評價' : skip ? '　以 '+rankName(pick)+' 試算' : '　SS '+Math.round(pick.topProb*100)+'%')));
@@ -283,7 +301,7 @@ export function buildEvent({ idx, A, act, loadChart }) {
           trial ? ' · 已達 '+tv.reached+' / '+tv.steps.length+' 級'+(tv.next?' · 距下一級 '+fmt(tv.next-tv.total):'') :
           ' · '+pick.ranks.map(([rank,p])=>idx.game.eventCommon.scoreRankNames[rank]+' '+Math.round(p*100)+'%').join(' / '),
           challenge && cv.missing.length>0 && h('p',{},'缺少譜面 · '+cv.missing.join('、'))));
-    return [nav,notice,head,!skip && EM.eventTableStale(t,A.state,ev) && h('div',{class:'warn'},'活動總表與帳號或期別不符，請改用自選歌曲重算。'),
+    return [header,notice,head,!skip && EM.eventTableStale(t,A.state,ev) && h('div',{class:'warn'},'活動總表與帳號或期別不符，請改用自選歌曲重算。'),
       h('div',{class:'team-head'},h('h2',{},icon('team',21),manual.changed?'手動隊伍':skip?'SKIP 專用隊':'推薦隊伍'),manual.controls),
       eventLineup(team,manual.handlers,tags),summary,info];
   }
@@ -313,7 +331,7 @@ export function buildEvent({ idx, A, act, loadChart }) {
           onclick: () => { if (A.event.adv !== !!i) act.setEventAdv(!!i); } }, name))),
       A.event.adv && h('label', {}, '加速 ', boostSel)));
     if (!A.event.adv) {
-      recommendations.ensure(ev);
+      recommendations.ensure(ev, goal === 'mix' ? A.event.pointLoss : null);
       el.replaceChildren(...parts, ...rewards(ev,boostSel).filter(Boolean));
       return;
     }
@@ -323,9 +341,10 @@ export function buildEvent({ idx, A, act, loadChart }) {
       h('div', { class: 'ev-ctl' },
         h('span', {}, '目標'), objChips,
         h('button', { class: 'primary', disabled: A.event.busy, onclick: () => act.runEvent() }, A.event.busy ? '計算中…' : '活動編隊'),
-        A.event.busy ? h('span', { class: 'note', role:'status' }, h('progress',{'aria-label':'自選歌曲編隊中', style:'width:90px;accent-color:var(--acc)'}), ` 背景計算中（兩者各半約 20 秒～1 分半，pt 或獎章約 2～10 秒；可以繼續操作）`) : null),
+        A.event.busy ? h('span', { class: 'note', role:'status' }, h('progress',{'aria-label':'自選歌曲編隊中', style:'width:90px;accent-color:var(--acc)'}), ` 背景計算中，可繼續操作`) : null),
 
     );
+    if (A.event.objective === 'mix') parts.push(lossControl(true,res,A.event.boost));
     if (A.event.err) parts.push(h('div', { class: 'err' }, A.event.err));
     if (A.event.curEval) {
       parts.push(h('h3', {}, '目前的隊伍'), eventLineup(A.team), h('details',{},h('summary',{},'活動加成明細'),labelsTable(A.team,'目前隊伍')), h('div', { class: 'ev-row' }, rankBars(A.event.curEval), rewardLine(A.event.curEval)));

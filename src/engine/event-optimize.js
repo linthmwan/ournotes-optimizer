@@ -165,10 +165,16 @@ function makeEventPairs(idx, state, pc, opts, event, cardIds, snapIds, cache) {
   return { c, K, cards, snapBonus };
 }
 
+export function pointFloor(best, loss) {
+  if (!Number.isFinite(loss) || loss < 0 || loss > 100) throw Error('可少拿的 pt 比例須為 0～100%');
+  return best * (100 - loss) / 100;
+}
+
 /**
  * 找活動報酬最高的隊伍。
  * @param opts { objective='point'|'item'|'mix', mixWeight=0.5, norm?（mix 用；省略時先各自求 pt 與獎章的最佳值）,
  *   locks?（同 optimizeTeam）, perfectRate?, lifeAtActivation?, boost=0（只影響顯示）, currentTeam?（使用者目前的隊，比較用）,
+ *   pointLoss?（mix 可少拿的 pt 百分比，指定後取代加權平均）, minPoint?（獎章優先時的未加速期望 pt 下限）,
  *   maxNodes=400000（快照指派的節點預算；超過就停止並回報上界）, pairCache? }
  * @returns { team, eval, objective, value, proven, upperBound, compare: { scoreBest, bonusBest, current? }, norm?, stats, notes }
  */
@@ -178,11 +184,25 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
   const mixWeight = opts.mixWeight ?? 0.5;
   let norm = opts.norm;
   const sub = {};
+  // 自選歌曲用本曲在相同鎖定與判定設定下的最高 pt。舊版各半目標仍供離線總表使用。
+  if (objective === 'mix' && opts.pointLoss != null) {
+    const base = { ...opts, pairCache: opts.pairCache ?? { a: new Map() }, maxNodes: Infinity };
+    const pt = optimizeEventTeam(idx, state, song, pc, event, { ...base, objective: 'point' });
+    if (!pt.team) return pt;
+    const minPoint = pointFloor(pt.value, opts.pointLoss);
+    const result = optimizeEventTeam(idx, state, song, pc, event, {
+      ...base, objective: 'item', minPoint, pointTeam: pt.team,
+    });
+    return { ...result, objective, minPoint, maxPoint: pt.value, stats: { ...result.stats, ms: Date.now() - t0 } };
+  }
   if (objective === 'mix' && !norm) {
     sub.point = optimizeEventTeam(idx, state, song, pc, event, { ...opts, objective: 'point' });
     sub.item = optimizeEventTeam(idx, state, song, pc, event, { ...opts, objective: 'item' });
     norm = { point: sub.point.value, item: sub.item.value };
   }
+  const minPoint = objective === 'item' ? opts.minPoint ?? 0 : 0;
+  if (!Number.isFinite(minPoint) || minPoint < 0) throw Error('活動 pt 下限無效');
+  const meetsPoint = point => point + 1e-9 >= minPoint;
   const weights = objectiveWeights(event, objective, mixWeight, norm);
   const evalOpts = { perfectRate: opts.perfectRate, lifeAtActivation: opts.lifeAtActivation, boost: opts.boost ?? 0 };
   const ev = (team) => evaluateEventTeam(idx, state, team, song, pc, event, evalOpts);
@@ -205,6 +225,8 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
   const capPt = objective === 'mix' && sub.point?.proven ? sub.point.upperBound : Infinity;
   const capIt = objective === 'mix' && sub.item?.proven ? sub.item.upperBound : Infinity;
   const combine = (ept, eit, bp, bi) => {
+    // 上界連最低 pt 都達不到時，無論快照加成多高都不符合。
+    if (minPoint && !meetsPoint(ept * (1 + bp / R))) return -Infinity;
     const vp = wp * ept * (1 + bp / R);
     const vi = wi * eit * (1 + bi / R);
     let v = vp + vi;
@@ -213,7 +235,8 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     return v;
   };
   const gain = (r, bp, bi) => combine(ptOf(r), itOf(r), bp, bi);
-  const exactGain = (ept, eit, bp, bi) => wp * ept * (1 + bp / R) + wi * eit * (1 + bi / R);
+  const exactGain = (ept, eit, bp, bi) => meetsPoint(ept * (1 + bp / R))
+    ? wp * ept * (1 + bp / R) + wi * eit * (1 + bi / R) : -Infinity;
   const jm = judgeMul(idx, opts);
   const S = pc.prefix[pc.n];
   const model = makePowerModel(idx, state, song, cardIds);
@@ -234,6 +257,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     wp = 1000;
     wi = maxItem ? wp * step / (2 * maxItem) : 0;
   }
+  const trackPoint = wp > 0 || minPoint > 0;
   const searchValue = (e) => wp * e.value.point + wi * e.value.item;
   const biUbGlobal = wi > 0 ? topSnapBonus : 0;
   const perfectScoreRank = (P, Q) => toRank(Math.round(c * P * Q));
@@ -252,7 +276,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     if (!team) return null;
     const e = ev(team);
     const v = searchValue(e);
-    if (v > best.v + 1e-9 && feasible(team)) best = { v, team, label };
+    if (v > best.v + 1e-9 && meetsPoint(e.value.point) && feasible(team)) best = { v, team, label };
     return { team, eval: e, value: valOf(e) };
   };
   const optBase = { perfectRate: opts.perfectRate, lifeAtActivation: opts.lifeAtActivation, pairCache: opts.pairCache ? { a: opts.pairCache.a } : undefined, cardIds, snapIds };
@@ -287,6 +311,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     offer(withLocks(bonusCards.map((cardId) => ({ cardId }))), '加成卡');
     offer(withLocks(bonusSnaps.map((snapId) => ({ snapId }))), '加成快照');
   }
+  if (opts.pointTeam) offer(opts.pointTeam, '達標隊');
   if (opts.currentTeam?.slots?.every((s) => s.cardId)) compare.current = offer(opts.currentTeam, '目前的隊');
   const reportedBest = () => objective === 'point' && best.team ? valOf(ev(best.team)) : best.v;
   const seedValue = reportedBest();
@@ -412,9 +437,13 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     const hi = gain(r, bp, biMax);
     if (hi <= best.v + 1e-9) return Infinity;
     if (t === 0 || capIt < Infinity || capPt < Infinity) return 1; // 有額外上界（mix）時目標不是線性的，保守取 1
-    const lo = gain(thrRows[t - 1][0], bp, biMax);
-    if (lo > best.v || hi <= lo) return 1;
-    return Math.max(1, Math.min(NP, Math.ceil(((best.v - lo) / (hi - lo)) * NP - 1e-6)));
+    // 低一級的順序可以和高評價混合達標，不能把未達下限的單次報酬當成負無限。
+    const lower = thrRows[t - 1][0];
+    const lo = wp * ptOf(lower) * (1 + bp / R) + wi * itOf(lower) * (1 + biMax / R);
+    const fraction = hi > lo ? (best.v - lo) / (hi - lo) : 0;
+    const delta = ptOf(r) - ptOf(lower);
+    const ptFraction = minPoint && delta > 0 ? (minPoint / (1 + bp / R) - ptOf(lower)) / delta : 0;
+    return Math.max(1, Math.min(NP, Math.ceil(Math.max(fraction, ptFraction) * NP - 1e-6)));
   };
   const BONUS_PARTS = 5;
   const scratch = new Float64Array(NP);
@@ -652,7 +681,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     }
     return win;
   };
-  const bpOf = (members) => (wp > 0 ? members.reduce((s, id) => s + E.cards.get(id).bp, 0) : 0);
+  const bpOf = (members) => (trackPoint ? members.reduce((s, id) => s + E.cards.get(id).bp, 0) : 0);
 
   // ---- 起始解再加強 ----
   // 先對幾組「好的 5 張卡」做快照指派（pt／獎章最佳隊的卡、分數最高隊、加成最高隊、目前的隊），再從「綜合力＋ν×加成」的各種取捨各挑幾組，
@@ -684,7 +713,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     for (const leaderId of cardIds) {
       const lam = lamAt(jMain);
       for (let ni = 0; ni < NN; ni++) {
-        for (const beta of wp > 0 ? [0, 0.5, 1, 2, 4] : [0]) {
+        for (const beta of trackPoint ? [0, 0.5, 1, 2, 4] : [0]) {
           // pt 加成（卡）用和快照一樣的尺度取捨
           const w = (id) => lam * model.upperMemberPower(id, leaderId) + certRow(rowOf(id), 1, jMain)[ni] + beta * nuBase * 4 * E.cards.get(id).bp;
           const must = [...new Set([leaderId, ...locked])];
@@ -739,7 +768,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
         const t = certRow(row, 1, jMain + LAM_OFFSETS[l]);
         for (let ni = 0; ni < NN; ni++) w[l * NN + ni] = lamsMain[l] * own + t[ni];
       }
-      return { id, ch: idx.cards.get(id).characterId, pu: own + row.amax, ua: Math.max(...row.uMax), bp: wp > 0 ? E.cards.get(id).bp : 0, w };
+      return { id, ch: idx.cards.get(id).characterId, pu: own + row.amax, ua: Math.max(...row.uMax), bp: trackPoint ? E.cards.get(id).bp : 0, w };
     };
     const reqInfo = required.map(mk);
     if (new Set([L.characterId, ...reqInfo.map((x) => x.ch)]).size !== reqInfo.length + 1) continue;

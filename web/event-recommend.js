@@ -1,57 +1,75 @@
 import { stateFingerprint, ownedCardIds } from '../src/engine/index.js';
-import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261222-1';
-import { eventTableStale } from './event-model.js?v=20261222-1';
+import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261222-2';
+import { pointFloor } from '../src/engine/event-optimize.js?v=20261222-2';
+import { eventTableStale, songPlayable } from './event-model.js?v=20261222-2';
 import { store } from './ui-util.js';
 
 const key = 'ournotes-optimizer:event-recommend-v2';
-const ready = row => row?.point?.team && row.item?.team && row.mix?.team;
+const ready = row => row?.point?.team && row.point.proven && row.item?.team && row.item.proven;
+
+// 全曲 pt 基準必須等一般演出全部算完才確定。只對有機會達標的已開放歌曲派工。
+export function balanceQueue(table, loss, playable) {
+  const songs = table.songs.filter(r => playable(r.id));
+  const maxPoint = Math.max(0, ...songs.map(r => r.point.valuePoint));
+  const minPoint = pointFloor(maxPoint, loss);
+  if (table.minPoint !== minPoint) {
+    for (const r of table.songs) delete r.balanced;
+  }
+  Object.assign(table, { maxPoint, minPoint, pointLoss: loss });
+  const queue = [];
+  for (const r of songs) {
+    if (r.point.valuePoint + 1e-9 < minPoint) continue;
+    // pt 最佳已在同分中最大化獎章。獎章最佳若達標，也不用再搜。
+    if (Math.abs(r.point.valuePoint - minPoint) < 1e-9) r.balanced = r.point;
+    else if (r.item.valuePoint + 1e-9 >= minPoint) r.balanced = r.item;
+    else if (!r.balanced?.proven) queue.push({ id: r.id, minPoint, pointTeam: r.point.team });
+  }
+  return queue;
+}
 
 // 按空閒的 worker 逐首派工。重新整理或重試時只補缺少的歌曲。
 export function eventRecommendations(idx, A, redraw) {
-  const workers = new Set();
   const version = idx.game.meta?.builtAt;
   const songs = idx.game.songs.filter(s => s.charts?.expert && s.charts.expert.available !== false);
   const ids = new Set(songs.map(s => s.id));
-  let active = null, error = '';
+  let active = null;
   const matches = (t, ev) => !eventTableStale(t, A.state, ev) && !t.quick &&
     t.searchVersion === EVENT_SEARCH_VERSION && t.perfectRate === 1 &&
     t.version === version && Array.isArray(t.songs);
   const needsSpecial = (t, ev) => (ev.challengeMusics?.length && !t.challenge) || (ev.trialMusics?.length && !t.trial);
-  const complete = (t, ev) => matches(t, ev) && !needsSpecial(t, ev) &&
-    t.songs.length === ids.size && t.songs.every(r => ready(r) && ids.has(r.id)) &&
-    new Set(t.songs.map(r => r.id)).size === ids.size;
 
   function stop() {
-    for (const w of workers) w.terminate();
-    workers.clear();
+    for (const w of active?.workers ?? []) w.terminate();
     active = null;
-    error = '';
   }
 
-  function ensure(ev) {
-    if (active && (A.event.table !== active || eventTableStale(active, A.state, ev))) stop();
-    if (active || complete(A.event.table, ev)) return;
-    let cached = A.event.table;
-    if (!matches(cached, ev)) {
-      try { cached = JSON.parse(store.get(key)); } catch { cached = null; }
+  function ensure(ev, loss = null) {
+    if (active && (A.event.table !== active.table || eventTableStale(active.table, A.state, ev) ||
+        (active.balance && loss != null && active.table.pointLoss !== loss))) stop();
+    if (active) return;
+    let table = A.event.table;
+    if (!matches(table, ev)) {
+      try { table = JSON.parse(store.get(key)); } catch { table = null; }
+      if (!matches(table, ev)) table = {
+        searchVersion: EVENT_SEARCH_VERSION, version, event: { id: ev.id }, accountFingerprint: stateFingerprint(A.state),
+        perfectRate: 1, songs: [],
+      };
+      A.event.table = table;
+      A.event.pick = {};
     }
-    if (complete(cached, ev)) {
-      A.event.table = cached;
-      return;
-    }
-    const source = matches(cached, ev) ? cached : null;
-    const done = new Map((source?.songs ?? []).filter(r => ready(r) && ids.has(r.id)).map(r => [r.id, r]));
-    const table = active = A.event.table = {
-      searchVersion: EVENT_SEARCH_VERSION, version, event: { id: ev.id }, accountFingerprint: stateFingerprint(A.state),
-      perfectRate: 1, songs: [...done.values()], challenge: source?.challenge, trial: source?.trial,
-    };
-    if (!source) A.event.pick = {};
-    const queue = songs.filter(s => !done.has(s.id)).map(s => ({ id: s.id }));
+    const done = new Map(table.songs.filter(r => ready(r) && ids.has(r.id)).map(r => [r.id, r]));
+    if (done.size !== table.songs.length) table.songs = [...done.values()];
+    let queue = songs.filter(s => !done.has(s.id)).map(s => ({ id: s.id }));
     queue.sort((a,b) => Number(b.id === A.songId) - Number(a.id === A.songId));
     if (needsSpecial(table, ev)) queue.splice(1, 0, { special: true });
+    const balance = !queue.length && loss != null;
+    if (balance) queue = balanceQueue(table, loss, id => songPlayable(idx, id));
+    if (!queue.length && songs.length) return;
 
+    const job = active = { table, workers: new Set(), balance, done: balance ? 0 : done.size,
+      total: balance ? queue.length : songs.length };
     function current() {
-      if (active !== table || error) return false;
+      if (active !== job || job.error) return false;
       if (A.event.table === table && !eventTableStale(table, A.state, A.event.status.event)) return true;
       stop();
       return false;
@@ -59,14 +77,14 @@ export function eventRecommendations(idx, A, redraw) {
     function fail(message) {
       if (!current()) return;
       stop();
-      active = table;
-      error = message;
+      active = job;
+      job.error = message;
       redraw();
     }
     function dispatch(worker, initial = {}) {
       const task = queue.shift();
       if (!task) {
-        workers.delete(worker);
+        job.workers.delete(worker);
         worker.terminate();
         return;
       }
@@ -77,11 +95,17 @@ export function eventRecommendations(idx, A, redraw) {
           table.challenge = data.challenge;
           table.trial = data.trial;
           if (needsSpecial(table, ev)) return fail('活動限定曲資料不完整。');
+        } else if (balance) {
+          if (data.id !== task.id || !data.entry?.proven || data.entry.valuePoint + 1e-9 < task.minPoint)
+            return fail('兼顧隊未達 pt 門檻。');
+          done.get(task.id).balanced = data.entry;
+          job.done++;
         } else {
           if (data.row?.id !== task.id || !ready(data.row)) return fail('活動編隊結果不完整。');
           table.songs.push(data.row);
+          job.done++;
         }
-        if (table.songs.length === songs.length && !needsSpecial(table, ev)) stop();
+        if (job.done === job.total && !needsSpecial(table, ev)) stop();
         else dispatch(worker);
         store.set(key, JSON.stringify(table));
         redraw();
@@ -95,27 +119,26 @@ export function eventRecommendations(idx, A, redraw) {
       const cores = globalThis.navigator?.hardwareConcurrency || 2;
       const count = Math.min(6, Math.max(1, cores - 1), queue.length);
       for (let i = 0; i < count; i++) {
-        const worker = new Worker(new URL('./event-recommend-worker.js?v=20261222-1', import.meta.url), { type: 'module' });
-        workers.add(worker);
+        const worker = new Worker(new URL('./event-recommend-worker.js?v=20261222-2', import.meta.url), { type: 'module' });
+        job.workers.add(worker);
         worker.onerror = () => fail('無法啟動活動計算，請檢查連線。');
         dispatch(worker, { game: idx.game, state: A.state, eventId: ev.id });
       }
     } catch (e) {
-      stop();
-      active = table;
-      error = e.message || '瀏覽器無法啟動背景計算。';
+      for (const w of job.workers) w.terminate();
+      job.error = e.message || '瀏覽器無法啟動背景計算。';
     }
   }
   function progress() {
-    if (!active || error) return null;
-    return { done: active.songs.length, total: songs.length };
+    if (!active || active.error) return null;
+    return { done: active.done, total: active.total };
   }
   function message() {
-    if (error) return error;
+    if (active?.error) return active.error;
     const p = progress();
     if (!p) return '';
     if (p.done === p.total) return '正在計算活動限定曲…';
-    return '完整搜尋中 · ' + p.done + ' / ' + p.total + ' 首 · 排行會隨計算更新';
+    return (active.balance ? '正在搜尋達標隊伍' : '完整搜尋中') + ' · ' + p.done + ' / ' + p.total + ' 首 · 排行會隨計算更新';
   }
-  return { ensure, progress, message, failed: () => !!error, retry() { stop(); redraw(); } };
+  return { ensure, progress, message, failed: () => !!active?.error, retry() { stop(); redraw(); } };
 }
