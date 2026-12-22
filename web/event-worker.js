@@ -1,6 +1,7 @@
 // 活動編隊在背景執行緒算（兩者各半時一首要 10～30 秒，不能卡住畫面）。
 // 訊息：{ id, songId, diff, eventId, state, opts } → { id, result } 或 { id, error }
 // 回傳的結果不含 eval（評估在主執行緒重算，很快），只有隊伍、目標值、證明與比較隊伍。
+import { optimizeEventTeam } from '../src/engine/event-optimize.js?v=20261222-1';
 import * as E from '../src/engine/index.js';
 
 let idxP = null;
@@ -20,7 +21,7 @@ self.onmessage = async (ev) => {
     const song = idx.songs.get(songId);
     const pc = await loadChart(idx, song, diff);
     const event = E.eventById(idx, eventId);
-    const r = E.optimizeEventTeam(idx, state, song, pc, event, opts);
+    const r = optimizeEventTeam(idx, state, song, pc, event, opts);
     self.postMessage({
       id,
       result: {

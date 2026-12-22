@@ -183,10 +183,10 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     sub.item = optimizeEventTeam(idx, state, song, pc, event, { ...opts, objective: 'item' });
     norm = { point: sub.point.value, item: sub.item.value };
   }
-  const { wp, wi } = objectiveWeights(event, objective, mixWeight, norm);
+  const weights = objectiveWeights(event, objective, mixWeight, norm);
   const evalOpts = { perfectRate: opts.perfectRate, lifeAtActivation: opts.lifeAtActivation, boost: opts.boost ?? 0 };
   const ev = (team) => evaluateEventTeam(idx, state, team, song, pc, event, evalOpts);
-  const valOf = (e) => wp * e.value.point + wi * e.value.item;
+  const valOf = (e) => weights.wp * e.value.point + weights.wi * e.value.item;
 
   const cardIds = opts.cardIds ?? ownedCardIds(idx, state);
   const locks = (opts.locks ?? []).filter((l) => l && (l.cardId != null || l.snapId != null));
@@ -220,6 +220,21 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
   const E = makeEventPairs(idx, state, pc, opts, event, cardIds, snapIds, opts.pairCache);
   const { c, K } = E;
   const topSnapBonus = [...E.snapBonus.values()].sort((a, b) => b - a).slice(0, 5).reduce((s, x) => s + x, 0);
+  // pt 優先時，同 pt 再最大化獎章。120 個整數基礎值的總和乘以整數加成，
+  // 所以不同期望 pt 至少差一步。把全部獎章的影響限制在半步內，
+  // 讓選卡、快照支配判斷和所有剪枝都保留同 pt 的較高獎章解。
+  let { wp, wi } = weights;
+  if (objective === 'point') {
+    const gcd = (a, b) => b ? gcd(b, a % b) : a;
+    const bonusUnit = [...E.cards.values()].reduce((d, x) => gcd(d, x.bp), R);
+    const baseUnit = Object.values(event.livePoint).reduce(gcd, 0) || 1;
+    const step = baseUnit * bonusUnit / (PERMS.length * R);
+    const maxItem = Math.max(0, ...Object.values(event.liveItem)) * (1 + topSnapBonus / R);
+    // 放大內部比較值，避免獎章差距落在搜尋的 1e-9 容差內。對外仍回傳原始 pt。
+    wp = 1000;
+    wi = maxItem ? wp * step / (2 * maxItem) : 0;
+  }
+  const searchValue = (e) => wp * e.value.point + wi * e.value.item;
   const biUbGlobal = wi > 0 ? topSnapBonus : 0;
   const perfectScoreRank = (P, Q) => toRank(Math.round(c * P * Q));
 
@@ -236,9 +251,9 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
   const offer = (team, label) => {
     if (!team) return null;
     const e = ev(team);
-    const v = valOf(e);
+    const v = searchValue(e);
     if (v > best.v + 1e-9 && feasible(team)) best = { v, team, label };
-    return { team, eval: e, value: v };
+    return { team, eval: e, value: valOf(e) };
   };
   const optBase = { perfectRate: opts.perfectRate, lifeAtActivation: opts.lifeAtActivation, pairCache: opts.pairCache ? { a: opts.pairCache.a } : undefined, cardIds, snapIds };
   const scoreBest = optimizeTeam(idx, state, song, pc, { ...optBase, locks });
@@ -266,14 +281,15 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     if (lockedSnapIds.length + extraSnaps.length > 5) return null;
     return optimizeTeam(idx, state, song, pc, { ...optBase, locks: [...locks, ...extraCards, ...extraSnaps] }).team;
   };
-  const bonusLocks = [...(wp > 0 ? bonusCards.map((cardId) => ({ cardId })) : []), ...(wi > 0 ? bonusSnaps.map((snapId) => ({ snapId })) : [])];
+  const bonusLocks = [...(wp > 0 ? bonusCards.map((cardId) => ({ cardId })) : []), ...(weights.wi > 0 ? bonusSnaps.map((snapId) => ({ snapId })) : [])];
   compare.bonusBest = offer(bonusLocks.length ? withLocks(bonusLocks) : scoreBest.team, '加成最高隊');
-  if (wp > 0 && wi > 0) {
+  if (weights.wp > 0 && weights.wi > 0) {
     offer(withLocks(bonusCards.map((cardId) => ({ cardId }))), '加成卡');
     offer(withLocks(bonusSnaps.map((snapId) => ({ snapId }))), '加成快照');
   }
   if (opts.currentTeam?.slots?.every((s) => s.cardId)) compare.current = offer(opts.currentTeam, '目前的隊');
-  const seedValue = best.v;
+  const reportedBest = () => objective === 'point' && best.team ? valOf(ev(best.team)) : best.v;
+  const seedValue = reportedBest();
 
   // ---- 分枝定界 ----
   const maxNodes = opts.maxNodes ?? 400000;
@@ -700,7 +716,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
       if (best.v <= from + 1e-9) break;
     }
   }
-  const heuristicValue = best.v;
+  const heuristicValue = reportedBest();
 
   // ---- 主迴圈：列舉隊長＋4 名隊員 ----
   // 每組卡先只看 FIRST_PASS 個節點，看不完的記下來，全部掃過一遍（目前最佳已經很好）之後再補完。
@@ -857,6 +873,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
   const team = best.team;
   const evBest = team ? ev(team) : null;
   const value = evBest ? valOf(evBest) : null;
+  if (objective === 'point') openUb /= wp;
   const notes = [];
   notes.push(
     proven
@@ -864,7 +881,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
       : `搜尋超過節點預算（${maxNodes.toLocaleString()}）而停止：目前最佳 ${value?.toFixed(2)}，沒搜完的部分上界 ${Math.max(openUb, value).toFixed(2)}。`,
   );
   notes.push('期望報酬＝120 種技能發動順序（等機率）的平均；評價依每種順序的分數與這首歌的門檻。');
-  if (evBest && Math.abs(evBest.value.point * wp + evBest.value.item * wi - best.v) > 1e-6 * Math.max(1, Math.abs(best.v))) notes.push('內部檢查：搜尋中的值與完整計算不一致（程式錯誤），請回報。');
+  if (evBest && Math.abs(searchValue(evBest) - best.v) > 1e-6 * Math.max(1, Math.abs(best.v))) notes.push('內部檢查：搜尋中的值與完整計算不一致（程式錯誤），請回報。');
   return {
     team,
     eval: evBest,
