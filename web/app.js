@@ -16,9 +16,9 @@ import { buildTimeline } from './ui-timeline.js';
 import { buildWhy } from './ui-why.js';
 import { buildGrowth } from './ui-growth.js';
 import * as X from './analysis-model.js';
-import { buildEvent } from './ui-event.js?v=20261220-2';
+import { buildEvent } from './ui-event.js?v=20261222-1';
 import { buildGekisou } from './ui-gekisou.js';
-import * as EM from './event-model.js';
+import * as EM from './event-model.js?v=20261222-1';
 
 const PREFIX = 'ournotes-optimizer:';
 const DIFF_LABEL = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', expert: 'EXPERT' };
@@ -518,7 +518,7 @@ function start(game, localLogin, initial, imported = false) {
     // 背景執行緒（module worker）；不支援時退回主執行緒
     try {
       eventWorker?.terminate();
-      eventWorker = new Worker(new URL('./event-worker.js', import.meta.url), { type: 'module' });
+      eventWorker = new Worker(new URL('./event-worker.js?v=20261222-1', import.meta.url), { type: 'module' });
       eventWorker.onmessage = (m) => (m.data.error ? fail(m.data.error) : finish(m.data.result));
       eventWorker.onerror = (e) => { e.preventDefault?.(); fail(e.message || 'Worker 錯誤'); };
       eventWorker.postMessage({ id: job, songId: song.id, diff: A.diff, eventId: ev.id, state: A.state, opts });

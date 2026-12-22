@@ -5,11 +5,13 @@
 // 同時算不同的歌，8 核心約 3 分鐘，結果相同（2026-12-19 加速後的數字，見 docs/event.md）。
 // 評價門檻每首不同、基礎值只看評價，所以「哪首歌最容易拿到高評價＋高加成」就是這張表要回答的。
 
-import { optimizeEventTeam } from './event-optimize.js';
+import { optimizeEventTeam } from './event-optimize.js?v=20261222-1';
 import { stateFingerprint } from './fingerprint.js';
 import { optimizeChallengeTeam } from './challenge-optimize.js';
 import { optimizeTrialTeam } from './trial-optimize.js';
 import { teamStatBonus } from './event.js';
+
+export const EVENT_SEARCH_VERSION = 2; // 完整搜尋，活動 pt 相同時優先獎章
 
 const strip = (t) => (t ? { leaderSlot: t.leaderSlot, slots: t.slots.map((s) => ({ cardId: s.cardId, snapId: s.snapId ?? null })) } : null);
 const summary = (r) =>
@@ -31,11 +33,11 @@ const summary = (r) =>
 /**
  * 一首歌的總表列（pt 最佳、獎章最佳、目前的隊）。平行計算時每個 worker 各自呼叫；pairCache 只是「卡×快照」綜合力的備忘表，
  * 共不共用都不影響結果。
- * @param opts { perfectRate?, currentTeam?, itemMaxNodes?, pairCache? }
+ * @param opts { perfectRate?, currentTeam?, pointMaxNodes?, itemMaxNodes?, mixMaxNodes?, pairCache? }
  */
 export function buildEventTableRow(idx, state, song, pc, event, opts = {}) {
   const base = { perfectRate: opts.perfectRate, pairCache: opts.pairCache ?? { a: new Map() }, currentTeam: opts.currentTeam };
-  const pt = optimizeEventTeam(idx, state, song, pc, event, { ...base, objective: 'point' });
+  const pt = optimizeEventTeam(idx, state, song, pc, event, { ...base, objective: 'point', maxNodes: opts.pointMaxNodes ?? 60_000_000 });
   // 獎章目標的組合最多，給比較大的節點預算（12-19 的帳號最多用約 1400 萬）；萬一沒證明完，總表會標 proven:false 與上界
   const it = optimizeEventTeam(idx, state, song, pc, event, { ...base, objective: 'item', maxNodes: opts.itemMaxNodes ?? 60_000_000 });
   // 兼顧隊（pt 與獎章各自除以這首的最佳值後各半）：有了兩個最佳值當基準，每首約 2 秒
@@ -49,7 +51,7 @@ export function buildEventTableRow(idx, state, song, pc, event, opts = {}) {
     thresholds: song.scoreRanks,
     point: summary(pt),
     item: summary(it),
-    mix: summary(mx),
+    mix: mx?.team ? { ...summary(mx), proven: mx.proven && pt.proven && it.proven } : null,
     current: pt.compare.current ? { valuePoint: pt.compare.current.eval.value.point, valueItem: pt.compare.current.eval.value.item, ranks: pt.compare.current.eval.rankProbs.map((x) => [x.rank, x.p]), mean: pt.compare.current.eval.score.total } : null,
     ms: pt.stats.ms + it.stats.ms + (mx?.stats.ms ?? 0),
   };
@@ -63,6 +65,8 @@ export function assembleEventTable(rows, state, event, opts = {}, ms = 0) {
       ' 活動模式總表：每首 EXPERT 的「每場期望活動 pt」與「每場期望活動獎章」最佳隊伍（不含加速倍率；120 種技能順序平均；在模型內證明最佳的標 proven）；mix＝兩者各半的兼顧隊；trial＝試煉樂曲的高分隊（不保證最佳）；challenge＝挑戰演出報酬最高的隊（每場的值是消耗最少的挑戰 pt 時的）。' +
       '帳號資料是 web/presets/my-account.json（由 validation/ 的抄錄檔重建，資料到哪一次截圖見該檔的 _about；docs/event.md）；帳號升級後要重算。',
     generatedAt: new Date().toISOString(),
+    searchVersion: EVENT_SEARCH_VERSION,
+    version: opts.version,
     event: { id: event.id, name: event.name, startAt: event.startAt, endAt: event.endAt },
     accountFingerprint: stateFingerprint(state),
     perfectRate: opts.perfectRate ?? 1,
@@ -139,5 +143,5 @@ export async function buildEventTableData(idx, state, songs, event, opts = {}) {
   const byId = new Map(songs.map((x) => [x.song.id, x.pc]));
   const trial = opts.trial ?? buildEventTrial(idx, state, event, (id) => byId.get(id) ?? null, opts);
   const challenge = opts.challenge ?? buildEventChallenge(idx, state, event, (id) => byId.get(id) ?? null, opts);
-  return assembleEventTable(rows, state, event, { ...opts, trial, challenge }, Date.now() - t0);
+  return assembleEventTable(rows, state, event, { ...opts, version: idx.game.meta?.builtAt, trial, challenge }, Date.now() - t0);
 }

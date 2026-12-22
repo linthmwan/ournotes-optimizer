@@ -7,10 +7,15 @@ import { applyCard, applySnap } from '../web/workbench-model.js';
 
 const read = file => JSON.parse(fs.readFileSync(new URL('../web/' + file, import.meta.url)));
 const idx = E.createIndex(read('data/game.json'));
-const { state } = read('presets/my-account.json');
-const table = read('presets/event-table.json');
-const event = E.eventById(idx, table.event.id);
+// 同步帳號不會同步改寫預設總表，測試要用同一份卡庫即時計算。
+const state = E.emptyState();
+state.defaults = { cardsOwned:false, snapsOwned:false };
+for (const c of idx.game.cards.slice(0,30)) state.cards[c.id] = {owned:true};
+for (const s of idx.game.snaps.slice(0,14)) state.snaps[s.id] = {owned:true};
+const event = E.eventById(idx, 9);
 const chart = song => E.prepareChart(idx, read('data/' + song.charts.expert.file));
+const example = idx.songs.get(event.challengeMusics[0].songId);
+const table = await E.buildEventTableData(idx, state, [{ song:example, pc:chart(example) }], event);
 
 test('活動推薦的試算與同一首總表一致，換快照後自選歌曲依實際設定重算，不改動推薦', () => {
   const row = goalSongs(table, 'point', 5, 1)[0];

@@ -1,38 +1,42 @@
 import { createIndex, prepareChart, eventById } from '../src/engine/index.js';
-import { quickEventSearch } from '../src/engine/event-quick.js?v=20261220-2';
-import { buildEventTrial, buildEventChallenge } from '../src/engine/event-table.js';
+import { buildEventTableRow, buildEventTrial, buildEventChallenge } from '../src/engine/event-table.js?v=20261222-1';
 
-self.onmessage = async ({data: {game, state, eventId, first}}) => {
+// 一個 worker 只服務同一份卡庫和活動，跨歌曲共用卡片與快照的綜合力。
+let idx, state, event;
+const pairCache = { a: new Map() };
+
+async function load(song) {
+  const res = await fetch('data/' + song.charts.expert.file);
+  if (!res.ok) throw Error('無法讀取〈' + song.title + '〉譜面，請檢查連線。');
+  return prepareChart(idx, await res.json());
+}
+
+self.onmessage = async ({ data }) => {
   try {
-    const idx = createIndex(game);
-    const event = eventById(idx,eventId);
-    const search = quickEventSearch(idx,state,event);
-    const songs = game.songs.filter(s => s.charts?.expert && s.charts.expert.available !== false);
-    songs.sort((a,b) => Number(b.id===first)-Number(a.id===first));
-    if (!songs.length) throw Error('找不到 EXPERT 譜面。');
-    const special = new Set([...(event.challengeMusics ?? []), ...(event.trialMusics ?? [])].map(m=>m.songId));
-    const charts = new Map();
-    async function load(song) {
-      const res = await fetch('data/' + song.charts.expert.file);
-      if (!res.ok) throw Error('讀取譜面失敗，請檢查連線。');
-      const pc = prepareChart(idx,await res.json());
-      if (special.has(song.id)) charts.set(song.id,pc);
-      return pc;
+    if (data.game) {
+      idx = createIndex(data.game);
+      state = data.state;
+      event = eventById(idx, data.eventId);
     }
-    // 先提供目前選曲，再分批讀譜，避免同時發出整份歌單的請求。
-    let done = 0;
-    while (done < songs.length) {
-      const batch = songs.slice(done,done + (done ? 5 : 1));
-      const pcs = await Promise.all(batch.map(load));
-      const rows = batch.map((s,i) => search(s,pcs[i]));
-      done += rows.length;
-      self.postMessage({rows,total:songs.length});
+    if (data.special) {
+      const charts = new Map();
+      for (const { songId } of [...(event.challengeMusics ?? []), ...(event.trialMusics ?? [])]) {
+        const song = idx.songs.get(songId);
+        if (song?.charts?.expert?.file && song.charts.expert.available !== false && !charts.has(songId))
+          charts.set(songId, await load(song));
+      }
+      const get = id => charts.get(id);
+      self.postMessage({ special: true, challenge: buildEventChallenge(idx, state, event, get),
+        trial: buildEventTrial(idx, state, event, get) });
+      return;
     }
-    const get = id => charts.get(id);
-    const challenge = buildEventChallenge(idx,state,event,get);
-    const trial = buildEventTrial(idx,state,event,get);
-    self.postMessage({complete:true,challenge,trial});
+    const song = idx.songs.get(data.id);
+    const row = buildEventTableRow(idx, state, song, await load(song), event, {
+      pairCache, pointMaxNodes: Infinity, itemMaxNodes: Infinity, mixMaxNodes: Infinity,
+    });
+    if (!row.point?.team || !row.item?.team || !row.mix?.team) throw Error('找不到可用的活動隊伍。');
+    self.postMessage({ row });
   } catch (err) {
-    self.postMessage({error:err.message || '無法產生活動推薦。'});
+    self.postMessage({ error: err.message || '無法產生活動推薦。' });
   }
 };

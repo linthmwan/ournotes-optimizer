@@ -95,6 +95,7 @@ async function main() {
   const t = v.teams['活動隊（play-1～3）'];
   const currentTeam = { leaderSlot: t.leaderSlot - 1, slots: t.slots.map((s) => ({ cardId: findCard(game, s.card.character, s.card.title).id, snapId: findSnap(game, s.snap.title).id })) };
   const opts = {
+    version: game.meta?.builtAt,
     currentTeam,
     source: `由 tools/build-event-table.mjs 依 web/presets/my-account.json 產生（活動 ${event.id}〈${event.name}〉）。current＝使用者 2026-11-30 的活動隊。`,
   };

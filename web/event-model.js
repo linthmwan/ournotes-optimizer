@@ -122,31 +122,9 @@ export function eventTableStale(table, state, event) {
   return table.accountFingerprint !== E.stateFingerprint(state) || table.event?.id !== event?.id;
 }
 
-/**
- * 全曲目排行：每場期望報酬（含加速倍率）由高到低。
- * mix：總表只存 pt 最佳與獎章最佳兩隊，所以用「兩者各自除以全曲目最高值、各半相加」排序（近似，介面註明）。
- */
-export function topSongs(table, objective, boost = 0, n = 10) {
-  if (!table) return [];
-  const rate = boost ? 5 * boost : 1;
-  const rows = table.songs.filter((r) => r.point && r.item);
-  const maxP = Math.max(...rows.map((r) => r.point.value));
-  const maxI = Math.max(...rows.map((r) => r.item.value));
-  const key = (r) => (objective === 'point' ? r.point.value : objective === 'item' ? r.item.value : 0.5 * (r.point.value / maxP) + 0.5 * (r.item.value / maxI));
-  return rows
-    .map((r) => ({
-      id: r.id,
-      title: r.title,
-      level: r.level,
-      score: key(r),
-      point: r.point.value * rate,
-      item: r.item.value * rate,
-      proven: objective === 'item' ? r.item.proven : objective === 'point' ? r.point.proven : r.point.proven && r.item.proven,
-      ranks: (objective === 'item' ? r.item : r.point).ranks,
-      current: r.current ? { point: r.current.valuePoint * rate, item: r.current.valueItem * rate } : null,
-    }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, n);
+// 進階排行與推薦歌曲共用同一隊的兩種收益，避免把兩隊的最高值合併顯示。
+export function topSongs(table, objective, boost = 0, n = 10, playable = () => true) {
+  return goalSongs(table, objective, boost, n, playable);
 }
 
 // ---------------- 依目的顯示（活動頁最上面的幾塊） ----------------
@@ -176,32 +154,35 @@ export function topRankMargin(row, entry) {
 }
 
 /**
- * 某個目的的歌單（高到低）。同分時 SS 餘裕大的排前面（比較不容易掉評價）。playable(id)＝這首現在能不能在一般演出打（沒開放的不列）。
+ * 某個目的的歌單（高到低）。pt 同分時優先獎章，獎章同分時優先 pt，再比較 SS 餘裕。playable(id)＝這首現在能不能在一般演出打（沒開放的不列）。
  * @returns [{ id, title, level, point, item（這一隊每場的 pt／獎章，已乘加速倍率）, bonus: { point, item }（%）, ranks, topProb, margin, tight, mean, power, team, proven }]
  */
 export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true) {
   if (!table) return [];
   const rate = boost ? 5 * boost : 1;
   const all = table.songs.filter((r) => r.point && r.item && playable(r.id));
-  const maxP = Math.max(...all.map((r) => r.point.valuePoint));
-  const maxI = Math.max(...all.map((r) => r.item.valueItem));
+  const maxP = Math.max(...all.map((r) => r.point.valuePoint ?? r.point.value));
+  const maxI = Math.max(...all.map((r) => r.item.valueItem ?? r.item.value));
   const rows = all.filter((r) => r[goal]);
   const key = (e) => (goal === 'point' ? e.valuePoint : goal === 'item' ? e.valueItem : 0.5 * (e.valuePoint / maxP) + 0.5 * (e.valueItem / maxI));
   const topRank = (r) => Math.max(...(r.thresholds ?? [[0]]).map((x) => x[0]));
   return rows
     .map((r) => {
-      const e = r[goal];
+      const entry = r[goal];
+      const e = { ...entry, valuePoint: entry.valuePoint ?? (goal === 'point' ? entry.value : null),
+        valueItem: entry.valueItem ?? (goal === 'item' ? entry.value : null) };
       const margin = topRankMargin(r, e);
       return {
         id: r.id,
         title: r.title,
         level: r.level,
         score: key(e),
-        point: e.valuePoint * rate,
-        item: e.valueItem * rate,
-        bonus: { point: e.bonus.point / 100, item: e.bonus.item / 100 },
+        point: e.valuePoint == null ? null : e.valuePoint * rate,
+        item: e.valueItem == null ? null : e.valueItem * rate,
+        current: r.current ? { point: r.current.valuePoint * rate, item: r.current.valueItem * rate } : null,
+        bonus: e.bonus && { point: e.bonus.point / 100, item: e.bonus.item / 100 },
         ranks: e.ranks,
-        topProb: e.ranks.find((x) => x[0] === topRank(r))?.[1] ?? 0,
+        topProb: e.ranks?.find((x) => x[0] === topRank(r))?.[1] ?? 0,
         margin,
         tight: margin !== null && margin < TIGHT_MARGIN,
         mean: e.mean,
@@ -210,7 +191,14 @@ export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true) 
         proven: e.proven,
       };
     })
-    .sort((a, b) => b.score - a.score || (b.margin ?? -1) - (a.margin ?? -1))
+    .sort((a, b) => {
+      // 浮點尾差不影響同分排序。不以介面顯示時四捨五入的數字判斷。
+      const primary = b.score - a.score;
+      if (Math.abs(primary) > 1e-9) return primary;
+      const secondary = goal === 'point' ? b.item - a.item : goal === 'item' ? b.point - a.point : 0;
+      if (Math.abs(secondary) > 1e-9) return secondary;
+      return (b.margin ?? -1) - (a.margin ?? -1) || a.id - b.id;
+    })
     .slice(0, n);
 }
 

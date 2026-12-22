@@ -6,12 +6,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as E from '../src/engine/index.js';
 import * as EM from '../web/event-model.js';
+import { buildAccountState } from '../tools/account-state.mjs';
 import { findCard, findSnap } from '../tools/validation-lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const game = JSON.parse(fs.readFileSync(path.join(ROOT, 'web/data/game.json'), 'utf8'));
 const idx = E.createIndex(game);
-const state = JSON.parse(fs.readFileSync(path.join(ROOT, 'web/presets/my-account.json'), 'utf8')).state;
+const { state } = buildAccountState(game, ROOT, { asOf: '2026-11-30', tgwCardRank: 15 });
 const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'validation/2026-11-30-event.json'), 'utf8'));
 const event = E.eventById(idx, 7);
 const chartOf = (id) => E.prepareChart(idx, JSON.parse(fs.readFileSync(path.join(ROOT, `web/data/charts/${id}/expert.json`), 'utf8')));
@@ -40,7 +41,7 @@ test('使用者的活動隊在〈起死開戦〉：引擎評價 A（120/120）�
   assert.equal(ev.value.point, 50 * 3.87);
 });
 
-// 回歸：數字是 2026-11-30 的帳號狀態（my-account.json，含 T.G.W 16 與反推的 millsage 等級）＋本期活動。帳號或模型變了要重新看。
+// 回歸：數字是 2026-11-30 的帳號狀態（當日抄錄，含 T.G.W 16 與反推的 millsage 等級）＋本期活動。帳號或模型變了要重新看。
 test('活動編隊〈起死開戦〉pt：證明最佳 246.0（S 100%），比使用者的活動隊 193.5 多 27%', () => {
   const r = E.optimizeEventTeam(idx, state, song, pc, event, { objective: 'point', currentTeam: userTeam });
   assert.equal(r.proven, true);
