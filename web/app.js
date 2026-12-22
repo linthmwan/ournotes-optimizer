@@ -16,9 +16,10 @@ import { buildTimeline } from './ui-timeline.js';
 import { buildWhy } from './ui-why.js';
 import { buildGrowth } from './ui-growth.js';
 import * as X from './analysis-model.js';
-import { buildEvent } from './ui-event.js?v=20261222-1';
+import { buildEvent } from './ui-event.js?v=20261222-2';
 import { buildGekisou } from './ui-gekisou.js';
-import * as EM from './event-model.js?v=20261222-1';
+import * as EM from './event-model.js?v=20261222-2';
+import { optimizeEventTeam } from '../src/engine/event-optimize.js?v=20261222-2';
 
 const PREFIX = 'ournotes-optimizer:';
 const DIFF_LABEL = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', expert: 'EXPERT' };
@@ -68,7 +69,7 @@ function start(game, localLogin, initial, imported = false) {
     table: null, tableSource: 'file', fileTable: null, k: null, savedN: null,
     list: { q: '', band: '', sort: 'mean-desc' }, drawerOpen: false, target: null,
     // 活動模式：result＝目前這首（同條件）的活動編隊結果；cache 依條件存；curEval＝目前隊伍的活動報酬
-    event: { on: false, objective: 'mix', mixWeight: 0.5, boost: 0, busy: false, result: null, err: '', table: null, curEval: null, status: EM.eventStatus(idx), cache: new Map(), pick: {}, more: {}, adv: false, challengeCost: 1600 },
+    event: { on: false, objective: 'mix', pointLoss: 5, boost: 0, busy: false, result: null, err: '', table: null, curEval: null, status: EM.eventStatus(idx), cache: new Map(), pick: {}, more: {}, adv: false, challengeCost: 1600 },
   };
   A.song = () => idx.songs.get(A.songId);
   // 填了判定數時，其他區塊（分布、時間軸、推薦）用判定數換算的 PERFECT 率；分數卡另外用斷連擊模型（A.cur.jscore）
@@ -105,10 +106,11 @@ function start(game, localLogin, initial, imported = false) {
       if (Number.isInteger(o.k)) A.k = o.k;
       if (typeof o.eventMode === 'boolean') A.event.on = o.eventMode;
       if (EM.OBJECTIVES.some((x) => x.id === o.eventObjective)) A.event.objective = o.eventObjective;
+      if (Number.isInteger(o.eventPointLoss) && o.eventPointLoss >= 0 && o.eventPointLoss <= 100) A.event.pointLoss = o.eventPointLoss;
       if (EM.BOOSTS.includes(o.eventBoost)) A.event.boost = o.eventBoost;
     }
   }
-  const bundle = () => ({ accountReady: true, state: A.state, team: A.team, song: A.songId, difficulty: A.diff, options: { perfectRate: A.opts.perfectRate, life: A.opts.life, lockCards: [...A.lockCards], lockSnaps: [...A.lockSnaps], k: A.k, eventMode: A.event.on, eventObjective: A.event.objective, eventBoost: A.event.boost } });
+  const bundle = () => ({ accountReady: true, state: A.state, team: A.team, song: A.songId, difficulty: A.diff, options: { perfectRate: A.opts.perfectRate, life: A.opts.life, lockCards: [...A.lockCards], lockSnaps: [...A.lockSnaps], k: A.k, eventMode: A.event.on, eventObjective: A.event.objective, eventPointLoss: A.event.pointLoss, eventBoost: A.event.boost } });
   let saveT = 0;
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => store.set(PREFIX + 'bundle', JSON.stringify(bundle())), 150); };
   let hadTeam = false;
@@ -145,6 +147,19 @@ function start(game, localLogin, initial, imported = false) {
     setEventMore(goal, on) { A.event.more[goal] = on; eventPanel.render(); },
     setEventAdv(open) { A.event.adv = open; renderTopbar(); if (open && !showCachedEvent()) runEvent(); eventPanel.render(); },
     setEventObjective(o) { A.event.objective = o; if (!showCachedEvent()) A.event.result = null; eventPanel.render(); save(); if (!A.event.result) runEvent(); },
+    setEventPointLoss(n) {
+      A.event.pointLoss = n;
+      delete A.event.pick.mix;
+      save();
+      if (A.event.adv) {
+        eventJob++;
+        eventWorker?.terminate();
+        A.event.busy = false;
+        A.event.err = '';
+        if (!showCachedEvent()) return runEvent();
+      }
+      eventPanel.render();
+    },
     setEventBoost(n) { A.event.boost = n; eventPanel.render(); save(); },
     runEvent: () => runEvent(),
   };
@@ -483,7 +498,7 @@ function start(game, localLogin, initial, imported = false) {
     if (!A.event.on || !ev || !A.pc || !A.team.slots.every((s) => s.cardId)) return;
     try { A.event.curEval = E.evaluateEventTeam(idx, A.state, A.team, A.song(), A.pc, ev, A.evalOpts()); } catch (e) { console.error(e); A.event.err = '活動報酬計算錯誤：' + e.message; }
   }
-  const eventKey = () => EM.cacheKey({ songId: A.songId, diff: A.diff, objective: A.event.objective, mixWeight: A.event.mixWeight, perfectRate: A.evalOpts().perfectRate, life: A.opts.life, locks: W.enginelocks(A.team, A.lockCards, A.lockSnaps), fingerprint: E.stateFingerprint(A.state), eventId: A.event.status.event?.id });
+  const eventKey = () => EM.cacheKey({ songId: A.songId, diff: A.diff, objective: A.event.objective, pointLoss: A.event.objective === 'mix' ? A.event.pointLoss : undefined, perfectRate: A.evalOpts().perfectRate, life: A.opts.life, locks: W.enginelocks(A.team, A.lockCards, A.lockSnaps), fingerprint: E.stateFingerprint(A.state), eventId: A.event.status.event?.id });
   function showCachedEvent() {
     const hit = A.event.cache.get(eventKey());
     A.event.result = hit ?? null;
@@ -499,7 +514,7 @@ function start(game, localLogin, initial, imported = false) {
     const key = eventKey();
     const song = A.song();
     const pc = A.pc;
-    const opts = { objective: A.event.objective, mixWeight: A.event.mixWeight, perfectRate: A.evalOpts().perfectRate, lifeAtActivation: A.opts.life, locks: W.enginelocks(A.team, A.lockCards, A.lockSnaps), currentTeam: A.team.slots.every((s) => s.cardId) ? clone(A.team) : null, maxNodes: EM.WORKER_MAX_NODES };
+    const opts = { objective: A.event.objective, pointLoss: A.event.objective === 'mix' ? A.event.pointLoss : undefined, perfectRate: A.evalOpts().perfectRate, lifeAtActivation: A.opts.life, locks: W.enginelocks(A.team, A.lockCards, A.lockSnaps), currentTeam: A.team.slots.every((s) => s.cardId) ? clone(A.team) : null, maxNodes: EM.WORKER_MAX_NODES };
     A.event.busy = true;
     A.event.err = '';
     eventPanel.render();
@@ -518,13 +533,13 @@ function start(game, localLogin, initial, imported = false) {
     // 背景執行緒（module worker）；不支援時退回主執行緒
     try {
       eventWorker?.terminate();
-      eventWorker = new Worker(new URL('./event-worker.js?v=20261222-1', import.meta.url), { type: 'module' });
+      eventWorker = new Worker(new URL('./event-worker.js?v=20261222-2', import.meta.url), { type: 'module' });
       eventWorker.onmessage = (m) => (m.data.error ? fail(m.data.error) : finish(m.data.result));
       eventWorker.onerror = (e) => { e.preventDefault?.(); fail(e.message || 'Worker 錯誤'); };
       eventWorker.postMessage({ id: job, songId: song.id, diff: A.diff, eventId: ev.id, state: A.state, opts });
     } catch (e) {
       await nextFrame();
-      try { finish(E.optimizeEventTeam(idx, A.state, song, pc, ev, opts)); } catch (err) { fail(err.message); }
+      try { finish(optimizeEventTeam(idx, A.state, song, pc, ev, opts)); } catch (err) { fail(err.message); }
     }
   }
 

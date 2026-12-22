@@ -4,7 +4,7 @@ import * as E from '../src/engine/index.js';
 export const EVENT_TABLE_URL = 'presets/event-table.json';
 export const EVENT_TABLE_COMMAND = 'node tools/build-preset.mjs && node tools/build-event-table.mjs';
 export const OBJECTIVES = [
-  { id: 'mix', label: '兩者各半', hint: 'pt 與獎章各自除以這首的最佳值後各佔一半' },
+  { id: 'mix', label: '兩者兼顧', hint: '以自選歌曲的最高 pt 為基準，在容許範圍內找最多獎章' },
   { id: 'point', label: '活動 pt', hint: '只看團員卡的 pt 加成' },
   { id: 'item', label: '活動獎章', hint: '只看快照的獎章加成' },
 ];
@@ -101,8 +101,8 @@ export function rankBars(idx, rankProbs) {
 export const teamKey = (t) => (t ? `${t.slots[t.leaderSlot]?.cardId}|${t.slots.map((s) => `${s.cardId}:${s.snapId ?? '-'}`).sort().join(',')}` : '');
 
 /** 快取鍵：同一首、同條件、同持有資料就不用重算 */
-export const cacheKey = ({ songId, diff, objective, mixWeight, perfectRate, life, locks, fingerprint, eventId }) =>
-  JSON.stringify([songId, diff, objective, mixWeight, perfectRate, life, locks, fingerprint, eventId]);
+export const cacheKey = ({ songId, diff, objective, pointLoss, perfectRate, life, locks, fingerprint, eventId }) =>
+  JSON.stringify([songId, diff, objective, pointLoss, perfectRate, life, locks, fingerprint, eventId]);
 
 /** 讀活動總表；失敗時回傳 null（介面顯示提示） */
 export async function fetchEventTable(fetchFn = globalThis.fetch, url = EVENT_TABLE_URL) {
@@ -132,7 +132,7 @@ export function topSongs(table, objective, boost = 0, n = 10, playable = () => t
 export const GOALS = [
   { id: 'point', label: '活動 pt', hint: '每場活動 pt 最高的歌和隊伍' },
   { id: 'item', label: '活動獎章', hint: '每場活動獎章最高的歌和隊伍' },
-  { id: 'mix', label: '兩者兼顧', hint: 'pt 和獎章都盡量高：各自除以全曲目最高值後各佔一半' },
+  { id: 'mix', label: '兩者兼顧', hint: '在可接受的 pt 損失範圍內找最多獎章' },
 ];
 /** 平均分比最高評價（SS）門檻高不到這個比例時，提醒「要接近全 PERFECT」 */
 export const TIGHT_MARGIN = 0.02;
@@ -163,12 +163,14 @@ export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true) 
   const all = table.songs.filter((r) => r.point && r.item && playable(r.id));
   const maxP = Math.max(...all.map((r) => r.point.valuePoint ?? r.point.value));
   const maxI = Math.max(...all.map((r) => r.item.valueItem ?? r.item.value));
-  const rows = all.filter((r) => r[goal]);
-  const key = (e) => (goal === 'point' ? e.valuePoint : goal === 'item' ? e.valueItem : 0.5 * (e.valuePoint / maxP) + 0.5 * (e.valueItem / maxI));
+  const limited = goal === 'mix' && table.minPoint != null;
+  const field = limited ? 'balanced' : goal;
+  const rows = all.filter(r => r[field] && (!limited || r[field].valuePoint + 1e-9 >= table.minPoint));
+  const key = (e) => (goal === 'point' ? e.valuePoint : goal === 'item' || limited ? e.valueItem : 0.5 * (e.valuePoint / maxP) + 0.5 * (e.valueItem / maxI));
   const topRank = (r) => Math.max(...(r.thresholds ?? [[0]]).map((x) => x[0]));
   return rows
     .map((r) => {
-      const entry = r[goal];
+      const entry = r[field];
       const e = { ...entry, valuePoint: entry.valuePoint ?? (goal === 'point' ? entry.value : null),
         valueItem: entry.valueItem ?? (goal === 'item' ? entry.value : null) };
       const margin = topRankMargin(r, e);
@@ -195,7 +197,7 @@ export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true) 
       // 浮點尾差不影響同分排序。不以介面顯示時四捨五入的數字判斷。
       const primary = b.score - a.score;
       if (Math.abs(primary) > 1e-9) return primary;
-      const secondary = goal === 'point' ? b.item - a.item : goal === 'item' ? b.point - a.point : 0;
+      const secondary = goal === 'point' ? b.item - a.item : goal === 'item' || limited ? b.point - a.point : 0;
       if (Math.abs(secondary) > 1e-9) return secondary;
       return (b.margin ?? -1) - (a.margin ?? -1) || a.id - b.id;
     })

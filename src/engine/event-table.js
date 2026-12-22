@@ -1,11 +1,11 @@
 // 活動模式的全曲目總表：每首歌（EXPERT）「每場期望活動 pt」與「每場期望活動獎章」最高的隊伍。
-// Node 腳本（tools/build-event-table.mjs）用；瀏覽器端也可以呼叫（會花幾分鐘，介面目前不提供重算）。
+// 網頁先建立 pt 與獎章排行，再按使用者設定的 pt 下限搜尋兼顧隊。
 //
-// 每首算三種隊：pt 最佳、獎章最佳、兩者各半的兼顧隊。單執行緒每首約 9 秒（最慢約 40 秒）；tools/build-event-table.mjs 預設用多個 worker
+// 離線腳本每首算三種隊：pt 最佳、獎章最佳、兩者各半的兼顧隊。單執行緒每首約 9 秒（最慢約 40 秒）；tools/build-event-table.mjs 預設用多個 worker
 // 同時算不同的歌，8 核心約 3 分鐘，結果相同（2026-12-19 加速後的數字，見 docs/event.md）。
 // 評價門檻每首不同、基礎值只看評價，所以「哪首歌最容易拿到高評價＋高加成」就是這張表要回答的。
 
-import { optimizeEventTeam } from './event-optimize.js?v=20261222-1';
+import { optimizeEventTeam } from './event-optimize.js?v=20261222-2';
 import { stateFingerprint } from './fingerprint.js';
 import { optimizeChallengeTeam } from './challenge-optimize.js';
 import { optimizeTrialTeam } from './trial-optimize.js';
@@ -30,6 +30,13 @@ const summary = (r) =>
       }
     : null;
 
+// 已知全曲 pt 門檻後，再搜尋達標隊伍。不能只在原有幾支推薦隊中挑選。
+export function buildBalancedEntry(idx, state, song, pc, event, minPoint, pointTeam, pairCache) {
+  return summary(optimizeEventTeam(idx, state, song, pc, event, {
+    objective: 'item', minPoint, pointTeam, pairCache, maxNodes: Infinity,
+  }));
+}
+
 /**
  * 一首歌的總表列（pt 最佳、獎章最佳、目前的隊）。平行計算時每個 worker 各自呼叫；pairCache 只是「卡×快照」綜合力的備忘表，
  * 共不共用都不影響結果。
@@ -41,7 +48,7 @@ export function buildEventTableRow(idx, state, song, pc, event, opts = {}) {
   // 獎章目標的組合最多，給比較大的節點預算（12-19 的帳號最多用約 1400 萬）；萬一沒證明完，總表會標 proven:false 與上界
   const it = optimizeEventTeam(idx, state, song, pc, event, { ...base, objective: 'item', maxNodes: opts.itemMaxNodes ?? 60_000_000 });
   // 兼顧隊（pt 與獎章各自除以這首的最佳值後各半）：有了兩個最佳值當基準，每首約 2 秒
-  const mx = pt.team && it.team ? optimizeEventTeam(idx, state, song, pc, event, { ...base, objective: 'mix', mixWeight: 0.5, norm: { point: pt.value, item: it.value }, maxNodes: opts.mixMaxNodes ?? 30_000_000 }) : null;
+  const mx = !opts.skipMix && pt.team && it.team ? optimizeEventTeam(idx, state, song, pc, event, { ...base, objective: 'mix', mixWeight: 0.5, norm: { point: pt.value, item: it.value }, maxNodes: opts.mixMaxNodes ?? 30_000_000 }) : null;
   const ch = song.charts?.expert ?? {};
   return {
     id: song.id,

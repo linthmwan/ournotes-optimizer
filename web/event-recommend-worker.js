@@ -1,5 +1,5 @@
 import { createIndex, prepareChart, eventById } from '../src/engine/index.js';
-import { buildEventTableRow, buildEventTrial, buildEventChallenge } from '../src/engine/event-table.js?v=20261222-1';
+import { buildBalancedEntry, buildEventTableRow, buildEventTrial, buildEventChallenge } from '../src/engine/event-table.js?v=20261222-2';
 
 // 一個 worker 只服務同一份卡庫和活動，跨歌曲共用卡片與快照的綜合力。
 let idx, state, event;
@@ -31,10 +31,16 @@ self.onmessage = async ({ data }) => {
       return;
     }
     const song = idx.songs.get(data.id);
+    if (data.minPoint != null) {
+      const entry = buildBalancedEntry(idx, state, song, await load(song), event, data.minPoint, data.pointTeam, pairCache);
+      if (!entry?.proven || entry.valuePoint + 1e-9 < data.minPoint) throw Error('未找到符合 pt 門檻的隊伍。');
+      self.postMessage({ id: song.id, entry });
+      return;
+    }
     const row = buildEventTableRow(idx, state, song, await load(song), event, {
-      pairCache, pointMaxNodes: Infinity, itemMaxNodes: Infinity, mixMaxNodes: Infinity,
+      pairCache, pointMaxNodes: Infinity, itemMaxNodes: Infinity, skipMix: true,
     });
-    if (!row.point?.team || !row.item?.team || !row.mix?.team) throw Error('找不到可用的活動隊伍。');
+    if (!row.point?.team || !row.item?.team) throw Error('找不到可用的活動隊伍。');
     self.postMessage({ row });
   } catch (err) {
     self.postMessage({ error: err.message || '無法產生活動推薦。' });
