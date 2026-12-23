@@ -2,8 +2,8 @@
 // 下面的「進階」是原本的做法：本期活動、每欄的 pt／獎章加成標籤、評價分布、每場 pt／獎章／挑戰 pt（可選加速數）、活動編隊結果與比較、全曲目排行。
 // 資料邏輯在 event-model.js；計算由 app.js 串接（活動編隊在 Web Worker）。
 import { h, fmt, TYPE_VAR } from './ui-util.js';
-import { eventRecommendations } from './event-recommend.js?v=20261222-2';
-import * as EM from './event-model.js?v=20261222-2';
+import { eventRecommendations } from './event-recommend.js?v=20261223-1';
+import * as EM from './event-model.js?v=20261223-1';
 import { icon, cover, bandArt, rankBadge } from './ui-music.js';
 import { memberSlot } from './ui-member.js';
 import { slotDetails } from './workbench-model.js';
@@ -141,10 +141,14 @@ export function buildEvent({ idx, A, act, loadChart }) {
         }))));
   }
 
+  function waitingForLoss(t) {
+    const requested = A.event.pointLoss === 'auto' ? t?.autoLoss : A.event.pointLoss;
+    return requested == null || t?.pointLoss !== requested;
+  }
   function topList() {
     const t = A.event.table;
     if (!t || EM.eventTableStale(t,A.state,A.event.status.event)) return h('div', { class: 'note' }, '請先開啟「推薦歌曲」計算目前卡庫的排行。');
-    if (A.event.objective === 'mix' && t.pointLoss !== A.event.pointLoss)
+    if (A.event.objective === 'mix' && waitingForLoss(t))
       return h('div', { class:'note' }, '請至「推薦歌曲 → 兩者兼顧」計算全曲排行。');
     const rows = EM.topSongs(t, A.event.objective, A.event.boost, 10, id => EM.songPlayable(idx, id));
     return h('div', {},
@@ -162,17 +166,32 @@ export function buildEvent({ idx, A, act, loadChart }) {
   }
 
   const val = x => Number(x).toLocaleString('en-US',{maximumFractionDigits:1});
+  let lastManual = 5;
   function lossControl(custom, data, boost) {
-    const select = h('select', { 'aria-label': '活動 pt 最多可少拿', onchange: e => act.setEventPointLoss(+e.target.value) },
-      Array.from({ length:101 }, (_, i) => h('option', { value:i }, i + '%')));
-    select.value = String(A.event.pointLoss);
+    const auto = A.event.pointLoss === 'auto';
+    if (!auto) lastManual = A.event.pointLoss;
+    const modes = h('div', { class:'seg-btns', role:'group', 'aria-label':'兼顧比例' },
+      ['自動推薦', '手動設定'].map((label, i) => {
+        const selected = auto === (i === 0);
+        return h('button', { class:selected ? 'on' : '', 'aria-pressed':String(selected),
+          onclick:() => { if (!selected) act.setEventPointLoss(i === 0 ? 'auto' : lastManual); } }, label);
+      }));
     const rate = boost ? boost * 5 : 1;
     const amount = x => (x * rate).toLocaleString('en-US', { maximumFractionDigits:3 });
     const base = custom ? '本曲' : '全曲';
+    if (auto) {
+      return h('div', {class:'ev-ctl'}, modes,
+        data?.autoLoss != null && h('strong', {role:'status'}, '建議最多少拿 ' + data.autoLoss + '% pt'),
+        h('span', {class:'note'}, base + '保留的 pt 比例和獎章比例各占一半',
+          data?.minPoint != null && ' · 至少 ' + amount(data.minPoint) + ' pt，優先獎章'));
+    }
+    const select = h('select', { 'aria-label': '活動 pt 最多可少拿', onchange: e => act.setEventPointLoss(+e.target.value) },
+      Array.from({ length:101 }, (_, i) => h('option', { value:i }, i + '%')));
+    select.value = String(A.event.pointLoss);
     const note = data?.minPoint != null
       ? base + '最高 ' + amount(data.maxPoint) + ' pt · 至少 ' + amount(data.minPoint) + ' pt，優先獎章'
       : '以' + base + '最高 pt 為基準，達標後優先獎章';
-    return h('div',{class:'ev-ctl'},h('label',{},'活動 pt 最多可少拿 ',select),h('span',{class:'note'},note));
+    return h('div',{class:'ev-ctl'},modes,h('label',{},'活動 pt 最多可少拿 ',select),h('span',{class:'note'},note));
   }
 
   let goal = 'point', skipChallenge = false, query = '', filter = '';
@@ -226,7 +245,7 @@ export function buildEvent({ idx, A, act, loadChart }) {
     const skip=goal==='skip', challenge=goal==='challenge'||!!(skip && skipChallenge && ev.challengeMusics?.length);
     const nav=h('nav',{class:'tool-nav','aria-label':'活動目標'},options.map(g=>
       h('button',{'aria-pressed':String(goal===g.id),onclick(){goal=g.id;resetFilter();render();}},g.label)));
-    const waiting = goal === 'mix' && t?.pointLoss !== A.event.pointLoss;
+    const waiting = goal === 'mix' && waitingForLoss(t);
     const header = goal === 'mix' ? h('div',{},nav,lossControl(false,waiting ? null : t,A.event.boost)) : nav;
     if (waiting) rows=[];
     else if(skip) rows=challenge ? ev.challengeMusics.map(x=>idx.songs.get(x.songId)).filter(Boolean)

@@ -26,7 +26,7 @@ function showRetry(message) {
 }
 const timeout = setTimeout(() => showRetry('載入時間較長，請檢查連線或再試一次。'), 8000);
 // Pages 會快取模組。發布時同步更新有變動的依賴路徑，避免舊分頁只讀到部分新版程式。
-import('./app.js?v=20261222-2').then(app => app.boot()).then(() => {
+import('./app.js?v=20261223-1').then(app => app.boot()).then(() => {
   try { sessionStorage.removeItem(retryKey); } catch {}
 }).catch(error => {
   console.error(error);

@@ -170,11 +170,22 @@ export function pointFloor(best, loss) {
   return best * (100 - loss) / 100;
 }
 
+// 每隊只需考慮它能通過的最嚴格整數設定。容差與手動模式判斷達標時相同。
+export function lossForPoint(point, maxPoint) {
+  return maxPoint > 0 ? Math.max(0, Math.min(100, Math.ceil((maxPoint - point - 1e-9) * 100 / maxPoint))) : 0;
+}
+
+// (保留 pt % + 獎章 %) × 最高獎章。兩個期望獎章值的分母都整除 120 × 10000，
+// 原分數間隔至少 1/1200000；同分時優先較小損失，偏移合計至多 2e-7。
+export function autoValue(point, item, norm) {
+  return (100 - lossForPoint(point, norm.point)) * (norm.item + 2e-9) + 100 * item;
+}
+
 /**
  * 找活動報酬最高的隊伍。
  * @param opts { objective='point'|'item'|'mix', mixWeight=0.5, norm?（mix 用；省略時先各自求 pt 與獎章的最佳值）,
  *   locks?（同 optimizeTeam）, perfectRate?, lifeAtActivation?, boost=0（只影響顯示）, currentTeam?（使用者目前的隊，比較用）,
- *   pointLoss?（mix 可少拿的 pt 百分比，指定後取代加權平均）, minPoint?（獎章優先時的未加速期望 pt 下限）,
+ *   pointLoss?（mix 可少拿的 pt 百分比，或 'auto' 直接求最佳整數設定）, minPoint?（獎章優先時的未加速期望 pt 下限）,
  *   maxNodes=400000（快照指派的節點預算；超過就停止並回報上界）, pairCache? }
  * @returns { team, eval, objective, value, proven, upperBound, compare: { scoreBest, bonusBest, current? }, norm?, stats, notes }
  */
@@ -184,8 +195,10 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
   const mixWeight = opts.mixWeight ?? 0.5;
   let norm = opts.norm;
   const sub = {};
+  const auto = objective === 'mix' && opts.pointLoss === 'auto';
+  if (auto) opts = { ...opts, maxNodes: Infinity, pairCache: opts.pairCache ?? { a: new Map() } };
   // 自選歌曲用本曲在相同鎖定與判定設定下的最高 pt。舊版各半目標仍供離線總表使用。
-  if (objective === 'mix' && opts.pointLoss != null) {
+  if (objective === 'mix' && !auto && opts.pointLoss != null) {
     const base = { ...opts, pairCache: opts.pairCache ?? { a: new Map() }, maxNodes: Infinity };
     const pt = optimizeEventTeam(idx, state, song, pc, event, { ...base, objective: 'point' });
     if (!pt.team) return pt;
@@ -197,16 +210,18 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
   }
   if (objective === 'mix' && !norm) {
     sub.point = optimizeEventTeam(idx, state, song, pc, event, { ...opts, objective: 'point' });
+    if (!sub.point.team) return sub.point;
     sub.item = optimizeEventTeam(idx, state, song, pc, event, { ...opts, objective: 'item' });
     norm = { point: sub.point.value, item: sub.item.value };
   }
   const minPoint = objective === 'item' ? opts.minPoint ?? 0 : 0;
   if (!Number.isFinite(minPoint) || minPoint < 0) throw Error('活動 pt 下限無效');
   const meetsPoint = point => point + 1e-9 >= minPoint;
-  const weights = objectiveWeights(event, objective, mixWeight, norm);
+  // auto 的 pt 部分是階梯函數，wp 只用來啟用 pt 加成相關的搜尋。
+  const weights = auto ? { wp: 1, wi: 100 } : objectiveWeights(event, objective, mixWeight, norm);
   const evalOpts = { perfectRate: opts.perfectRate, lifeAtActivation: opts.lifeAtActivation, boost: opts.boost ?? 0 };
   const ev = (team) => evaluateEventTeam(idx, state, team, song, pc, event, evalOpts);
-  const valOf = (e) => weights.wp * e.value.point + weights.wi * e.value.item;
+  const valOf = (e) => auto ? autoValue(e.value.point, e.value.item, norm) : weights.wp * e.value.point + weights.wi * e.value.item;
 
   const cardIds = opts.cardIds ?? ownedCardIds(idx, state);
   const locks = (opts.locks ?? []).filter((l) => l && (l.cardId != null || l.snapId != null));
@@ -224,19 +239,20 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
   //   所以 wp·Vpt + wi·Vit ≤ wp·Vpt + wi·capIt，也 ≤ wp·capPt + wi·Vit。
   const capPt = objective === 'mix' && sub.point?.proven ? sub.point.upperBound : Infinity;
   const capIt = objective === 'mix' && sub.item?.proven ? sub.item.upperBound : Infinity;
+  const pointPart = point => auto ? autoValue(point, 0, norm) : wp * point;
   const combine = (ept, eit, bp, bi) => {
     // 上界連最低 pt 都達不到時，無論快照加成多高都不符合。
     if (minPoint && !meetsPoint(ept * (1 + bp / R))) return -Infinity;
-    const vp = wp * ept * (1 + bp / R);
+    const vp = pointPart(ept * (1 + bp / R));
     const vi = wi * eit * (1 + bi / R);
     let v = vp + vi;
     if (capIt < Infinity) v = Math.min(v, vp + wi * capIt); // 只在 mix 用（wi＝0 時 0×∞ 會是 NaN）
-    if (capPt < Infinity) v = Math.min(v, wp * capPt + vi);
+    if (capPt < Infinity) v = Math.min(v, pointPart(capPt) + vi);
     return v;
   };
   const gain = (r, bp, bi) => combine(ptOf(r), itOf(r), bp, bi);
   const exactGain = (ept, eit, bp, bi) => meetsPoint(ept * (1 + bp / R))
-    ? wp * ept * (1 + bp / R) + wi * eit * (1 + bi / R) : -Infinity;
+    ? pointPart(ept * (1 + bp / R)) + wi * eit * (1 + bi / R) : -Infinity;
   const jm = judgeMul(idx, opts);
   const S = pc.prefix[pc.n];
   const model = makePowerModel(idx, state, song, cardIds);
@@ -258,7 +274,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     wi = maxItem ? wp * step / (2 * maxItem) : 0;
   }
   const trackPoint = wp > 0 || minPoint > 0;
-  const searchValue = (e) => wp * e.value.point + wi * e.value.item;
+  const searchValue = (e) => pointPart(e.value.point) + wi * e.value.item;
   const biUbGlobal = wi > 0 ? topSnapBonus : 0;
   const perfectScoreRank = (P, Q) => toRank(Math.round(c * P * Q));
 
@@ -312,6 +328,10 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     offer(withLocks(bonusSnaps.map((snapId) => ({ snapId }))), '加成快照');
   }
   if (opts.pointTeam) offer(opts.pointTeam, '達標隊');
+  if (auto) {
+    offer(sub.point?.team, 'pt 最佳隊');
+    offer(sub.item?.team ?? opts.itemTeam, '獎章最佳隊');
+  }
   if (opts.currentTeam?.slots?.every((s) => s.cardId)) compare.current = offer(opts.currentTeam, '目前的隊');
   const reportedBest = () => objective === 'point' && best.team ? valOf(ev(best.team)) : best.v;
   const seedValue = reportedBest();
@@ -419,12 +439,16 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
   /** 要贏過目前最佳，評價 r 需要的最小加成；Infinity＝加成全拿（biMax）也贏不了 */
   const needBonus = (r, bp, biMax) => {
     if (gain(r, bp, biMax) <= best.v + 1e-9) return Infinity;
-    const baseG = wp * ptOf(r) * (1 + bp / R);
+    const baseG = pointPart(ptOf(r) * (1 + bp / R));
     if (wi <= 0) return baseG <= best.v + 1e-9 ? Infinity : 0;
     if (capIt < Infinity && baseG + wi * capIt <= best.v + 1e-9) return Infinity; // pt 這邊不夠，獎章拿到最佳也贏不了
     // 要「嚴格大於」目前最佳；加成是整數（萬分比）→ 需要 floor(x)+1（加一點容差避免 391.49999… 這種浮點誤差）
-    const needOf = (other) => Math.max(0, Math.floor(((best.v - other) / (wi * itOf(r)) - 1) * R + 1e-6) + 1);
-    const need = Math.max(needOf(baseG), capPt < Infinity ? needOf(wp * capPt) : 0);
+    const needOf = (other) => {
+      const threshold = ((best.v - other) / (wi * itOf(r)) - 1) * R;
+      // 自動模式同分時仍可能減少 pt 損失，保留剛好相等的加成。
+      return Math.max(0, auto ? Math.ceil(threshold - 1e-6) : Math.floor(threshold + 1e-6) + 1);
+    };
+    const need = Math.max(needOf(baseG), capPt < Infinity ? needOf(pointPart(capPt)) : 0);
     return need > biMax ? Infinity : need;
   };
   const NP = PERMS.length;
@@ -436,7 +460,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     const r = thrRows[t][0];
     const hi = gain(r, bp, biMax);
     if (hi <= best.v + 1e-9) return Infinity;
-    if (t === 0 || capIt < Infinity || capPt < Infinity) return 1; // 有額外上界（mix）時目標不是線性的，保守取 1
+    if (auto || t === 0 || capIt < Infinity || capPt < Infinity) return 1; // 非線性時保守取 1
     // 低一級的順序可以和高評價混合達標，不能把未達下限的單次報酬當成負無限。
     const lower = thrRows[t - 1][0];
     const lo = wp * ptOf(lower) * (1 + bp / R) + wi * itOf(lower) * (1 + biMax / R);
@@ -911,9 +935,11 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
   );
   notes.push('期望報酬＝120 種技能發動順序（等機率）的平均；評價依每種順序的分數與這首歌的門檻。');
   if (evBest && Math.abs(searchValue(evBest) - best.v) > 1e-6 * Math.max(1, Math.abs(best.v))) notes.push('內部檢查：搜尋中的值與完整計算不一致（程式錯誤），請回報。');
+  const autoLoss = auto && evBest ? lossForPoint(evBest.value.point, norm.point) : null;
   return {
     team,
     eval: evBest,
+    ...(autoLoss == null ? {} : { autoLoss, minPoint: pointFloor(norm.point, autoLoss), maxPoint: norm.point }),
     objective,
     mixWeight,
     value,

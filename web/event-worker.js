@@ -1,7 +1,7 @@
 // 自選歌曲在背景搜尋，兩者兼顧時先算本曲最高 pt，再算達標隊伍的最高獎章。
 // 訊息：{ id, songId, diff, eventId, state, opts } → { id, result } 或 { id, error }
 // 回傳的結果不含 eval（評估在主執行緒重算，很快），只有隊伍、目標值、證明與比較隊伍。
-import { optimizeEventTeam } from '../src/engine/event-optimize.js?v=20261222-2';
+import { optimizeEventTeam } from '../src/engine/event-optimize.js?v=20261223-1';
 import * as E from '../src/engine/index.js';
 
 let idxP = null;
@@ -28,7 +28,7 @@ self.onmessage = async (ev) => {
         team: r.team,
         value: r.value,
         objective: r.objective,
-        minPoint: r.minPoint, maxPoint: r.maxPoint,
+        minPoint: r.minPoint, maxPoint: r.maxPoint, autoLoss: r.autoLoss,
         norm: r.norm,
         proven: r.proven,
         upperBound: r.upperBound,
