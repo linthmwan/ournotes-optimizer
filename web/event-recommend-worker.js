@@ -1,5 +1,5 @@
 import { createIndex, prepareChart, eventById } from '../src/engine/index.js';
-import { buildAutoEntry, buildBalancedEntry, buildEventTableRow, buildEventTrial, buildEventChallenge } from '../src/engine/event-table.js?v=20261223-1';
+import { buildAutoEntry, buildBalancedEntry, buildEventTableRow, buildEventTrial, buildEventChallenge } from '../src/engine/event-table.js?v=20261223-2';
 
 // 一個 worker 只服務同一份卡庫和活動，跨歌曲共用卡片與快照的綜合力。
 let idx, state, event;
@@ -43,7 +43,7 @@ self.onmessage = async ({ data }) => {
       return;
     }
     const row = buildEventTableRow(idx, state, song, await load(song), event, {
-      pairCache, pointMaxNodes: Infinity, itemMaxNodes: Infinity, skipMix: true,
+      pairCache, skipMix: true,
     });
     if (!row.point?.team || !row.item?.team) throw Error('找不到可用的活動隊伍。');
     self.postMessage({ row });

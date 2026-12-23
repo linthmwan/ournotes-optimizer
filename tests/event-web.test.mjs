@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as E from '../src/engine/index.js';
-import { buildEventTableRow } from '../src/engine/event-table.js';
-import { goalSongs, topSongs, GOALS } from '../web/event-model.js';
+import { buildEventTableRow, EVENT_SEARCH_VERSION } from '../src/engine/event-table.js';
+import { goalSongs, topSongs, GOALS, cacheKey, matchingFrontier } from '../web/event-model.js';
 import { hasAccount } from '../web/otonote-link.js';
 import { autoPlan, balanceQueue, eventRecommendations } from '../web/event-recommend.js';
 import { autoValue, lossForPoint } from '../src/engine/event-optimize.js';
@@ -149,7 +149,11 @@ test('推薦 worker 用完整搜尋並跨歌曲重用同一份卡庫', async t =
   await self.onmessage({data:{game,state,eventId:event.id,id:songs[0].id}});
   await self.onmessage({data:{id:songs[1].id}});
   assert.deepEqual(messages.map(m=>m.row?.id),songs.map(s=>s.id));
-  for(const {row} of messages) assert.ok(row.point.proven && row.item.proven);
+  for(const {row} of messages) {
+    assert.ok(row.point.proven && row.item.proven);
+    assert.deepEqual(row.frontier[0].team,row.point.team);
+    assert.deepEqual(row.frontier.at(-1).team,row.item.team);
+  }
   const {point}=messages[0].row;
   await self.onmessage({data:{id:songs[0].id,minPoint:point.valuePoint*0.95,pointTeam:point.team}});
   assert.ok(messages.at(-1).entry.proven);
@@ -216,4 +220,63 @@ test('兼顧只用已開放歌曲的最高 pt，排除未達標者並按獎章�
   assert.deepEqual(rank(),[3,2,1]);
   assert.throws(()=>balanceQueue(table,-1,playable),/0～100/);
   assert.throws(()=>balanceQueue(table,101,playable),/0～100/);
+});
+
+test('完整前緣即使重載後也不會為兼顧另派工，手動與自動共用全曲基準', () => {
+  const row = (id, pairs) => {
+    const frontier = pairs.map(([valuePoint,valueItem]) => ({valuePoint,valueItem,team:E.emptyTeam(),proven:true}));
+    return {id,frontier,point:frontier[0],item:frontier.at(-1)};
+  };
+  const table = JSON.parse(JSON.stringify({songs:[
+    row(1,[[100,50],[94,96],[70,100]]),
+    row(2,[[95,85],[91,97]]),
+    row(3,[[110,200]]),
+  ]}));
+  const playable = id => id !== 3;
+  assert.deepEqual(autoPlan(table, playable).queue,[]);
+  assert.equal(table.autoLoss,6);
+  for (let loss = 0; loss <= 100; loss++) {
+    assert.deepEqual(balanceQueue(table,loss,playable),[]);
+    for (const r of table.songs.filter(r => playable(r.id))) {
+      const expected = r.frontier.filter(e => e.valuePoint >= 100-loss).at(-1);
+      assert.equal(r.balanced?.valueItem,expected?.valueItem);
+    }
+  }
+  assert.deepEqual(autoPlan(table,()=>true).queue,[]);
+  assert.equal(table.autoLoss,0);
+});
+
+test('自選搜尋共用目標快取，卡庫、譜面、活動、判定、體力或鎖定不同均隔離', async t => {
+  const messages=[], fetchBefore=globalThis.fetch;
+  globalThis.self={postMessage:m=>messages.push(m)};
+  globalThis.fetch=async path=>({ok:true,json:async()=>read(path.slice(5))});
+  t.after(()=>{delete globalThis.self; globalThis.fetch=fetchBefore;});
+  const song=game.songs.find(s=>s.charts.expert?.file);
+  const input={songId:song.id,diff:'expert',eventId:event.id,life:1000,perfectRate:1,locks:[],fingerprint:E.stateFingerprint(state)};
+  await import('../web/event-worker.js');
+  await self.onmessage({data:{...input,id:1,state,opts:{perfectRate:1,lifeAtActivation:1000}}});
+  const result=messages.at(-1).result;
+  assert.ok(result?.frontier?.length,messages.at(-1).error);
+  assert.ok(result.compare.scoreBest);
+  const table={event,version:'v1',searchVersion:EVENT_SEARCH_VERSION,perfectRate:1,accountFingerprint:input.fingerprint,
+    songs:[{id:song.id,frontier:result.frontier}]};
+  const find=opts=>matchingFrontier(table,'v1',EVENT_SEARCH_VERSION,opts);
+  assert.equal(find(input),result.frontier);
+  const key=cacheKey(input);
+  for(const objective of ['point','item','mix'])for(const pointLoss of [0,5,100,'auto'])
+    assert.equal(cacheKey({...input,objective,pointLoss}),key);
+  for(const change of [{songId:-1},{diff:'hard'},{eventId:-1},{perfectRate:.9},{life:600},{locks:[{cardId:1}]},{fingerprint:'other'}]){
+    const other={...input,...change};
+    assert.notEqual(cacheKey(other),key);
+    assert.equal(find(other),null);
+  }
+  await self.onmessage({data:{...input,id:2,state,opts:{},knownFrontier:find(input)}});
+  assert.equal(messages.at(-1).result.stats.fromTable,true);
+  assert.deepEqual(messages.at(-1).result.frontier,result.frontier);
+  const slot = result.frontier[0].team.slots[0];
+  await self.onmessage({data:{...input,id:3,state,opts:{locks:[slot],perfectRate:.9,lifeAtActivation:600}}});
+  const locked=messages.at(-1).result;
+  assert.ok(locked?.frontier.length,messages.at(-1).error);
+  for(const x of locked.frontier)
+    assert.ok(x.team.slots.some(s=>s.cardId===slot.cardId && s.snapId===slot.snapId));
 });

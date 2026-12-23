@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as E from '../src/engine/index.js';
+import { searchEventFrontier, eventPolicy, customEventChoice } from '../src/engine/event-frontier.js';
 import * as EM from '../web/event-model.js';
 import { buildAccountState } from '../tools/account-state.mjs';
 import { findCard, findSnap } from '../tools/validation-lib.mjs';
@@ -176,6 +177,22 @@ test('pt 損失限制：逐一核對 5 位隊長及 720 種快照配置，含剛
   const maxPoint = Math.max(...values.map(v=>v.point));
   const at = floor => Math.max(...values.filter(v=>v.point+1e-9>=floor).map(v=>v.item));
   assert.ok(at(0)>at(maxPoint));
+  // 同一批合法隊伍同時核對所有非支配點、兩個端點和每個整數門檻。
+  const { frontier } = searchEventFrontier(sample,full,song,chart,fixture,{cardIds,snapIds});
+  const units = x => Math.round(x * 1200000);
+  const expected = [];
+  for (const [p, i] of values.map(v => [units(v.point),units(v.item)]).sort((a,b) => b[0]-a[0] || b[1]-a[1])) {
+    if (!expected.length || i > expected.at(-1)[1]) expected.push([p,i]);
+  }
+  assert.deepEqual(frontier.map(x => [units(x.valuePoint),units(x.valueItem)]),expected);
+  const policy = eventPolicy(frontier);
+  assert.equal(customEventChoice(policy,'point'),frontier[0]);
+  assert.equal(customEventChoice(policy,'item'),frontier.at(-1));
+  for (let loss = 0; loss <= 100; loss++) {
+    const choice = customEventChoice(policy,'mix',loss);
+    assert.ok(choice.valuePoint + 1e-9 >= choice.minPoint);
+    assert.equal(units(choice.valueItem),units(at(maxPoint*(100-loss)/100)));
+  }
   for (const pointLoss of [0,5,6.25,10,100]) {
     const r = E.optimizeEventTeam(sample,full,song,chart,fixture,{objective:'mix',cardIds,snapIds,pointLoss});
     assert.ok(r.proven);
@@ -199,6 +216,11 @@ test('pt 損失限制：逐一核對 5 位隊長及 720 種快照配置，含剛
     });
     assert.ok(auto.proven);
     assert.equal(auto.autoLoss,loss);
+    if (point>=maxPoint && item>=at(0)) {
+      const fast = customEventChoice(eventPolicy(frontier,point,item),'mix','auto');
+      assert.equal(fast.autoLoss,loss);
+      assert.equal(units(fast.valueItem),units(auto.eval.value.item));
+    }
     assert.equal(auto.minPoint,point*(100-loss)/100);
     assert.ok(Math.abs(auto.eval.value.item-at(auto.minPoint))<1e-9);
   }

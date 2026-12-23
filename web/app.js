@@ -16,10 +16,11 @@ import { buildTimeline } from './ui-timeline.js';
 import { buildWhy } from './ui-why.js';
 import { buildGrowth } from './ui-growth.js';
 import * as X from './analysis-model.js';
-import { buildEvent } from './ui-event.js?v=20261223-1';
+import { buildEvent } from './ui-event.js?v=20261223-2';
 import { buildGekisou } from './ui-gekisou.js';
-import * as EM from './event-model.js?v=20261223-1';
-import { optimizeEventTeam } from '../src/engine/event-optimize.js?v=20261223-1';
+import * as EM from './event-model.js?v=20261223-2';
+import { buildCustomEvent, eventPolicy, customEventChoice } from '../src/engine/event-frontier.js?v=20261223-2';
+import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261223-2';
 
 const PREFIX = 'ournotes-optimizer:';
 const DIFF_LABEL = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', expert: 'EXPERT' };
@@ -153,16 +154,12 @@ function start(game, localLogin, initial, imported = false) {
       delete A.event.pick.mix;
       save();
       if (A.event.adv) {
-        eventJob++;
-        eventWorker?.terminate();
-        A.event.busy = false;
-        A.event.err = '';
         if (!showCachedEvent()) return runEvent();
       }
       eventPanel.render();
     },
     setEventBoost(n) { A.event.boost = n; eventPanel.render(); save(); },
-    runEvent: () => runEvent(),
+    runEvent: () => runEvent(true),
   };
   const clone = (t) => JSON.parse(JSON.stringify(t));
 
@@ -499,48 +496,101 @@ function start(game, localLogin, initial, imported = false) {
     if (!A.event.on || !ev || !A.pc || !A.team.slots.every((s) => s.cardId)) return;
     try { A.event.curEval = E.evaluateEventTeam(idx, A.state, A.team, A.song(), A.pc, ev, A.evalOpts()); } catch (e) { console.error(e); A.event.err = '活動報酬計算錯誤：' + e.message; }
   }
-  const eventKey = () => EM.cacheKey({ songId: A.songId, diff: A.diff, objective: A.event.objective, pointLoss: A.event.objective === 'mix' ? A.event.pointLoss : undefined, perfectRate: A.evalOpts().perfectRate, life: A.opts.life, locks: W.enginelocks(A.team, A.lockCards, A.lockSnaps), fingerprint: E.stateFingerprint(A.state), eventId: A.event.status.event?.id });
-  function showCachedEvent() {
-    const hit = A.event.cache.get(eventKey());
-    A.event.result = hit ?? null;
-    return !!hit;
+  const eventInput = () => ({
+    songId: A.songId, diff: A.diff, perfectRate: A.evalOpts().perfectRate, life: A.opts.life,
+    locks: W.enginelocks(A.team, A.lockCards, A.lockSnaps),
+    fingerprint: E.stateFingerprint(A.state), eventId: A.event.status.event?.id,
+  });
+  let eventWorker = null, eventJob = 0, pendingKey = null;
+  function cancelEvent() {
+    eventJob++;
+    eventWorker?.terminate();
+    eventWorker = null;
+    pendingKey = null;
+    A.event.busy = false;
   }
-  let eventWorker = null;
-  let eventJob = 0;
-  async function runEvent() {
+  function showCachedEvent(fresh = false) {
+    const key = EM.cacheKey(eventInput());
+    if (pendingKey && pendingKey !== key) cancelEvent();
+    const hit = A.event.cache.get(key);
+    A.event.result = null;
+    if (!hit || !A.pc || A.pc.musicId !== A.songId) return false;
+    const { objective, pointLoss, status } = A.event;
+    const choice = customEventChoice(hit.policy, objective, pointLoss);
+    const bonusKey = objective === 'mix' ? (pointLoss === 'auto' ? 'auto' : 'item') : objective;
+    const scoreBest = hit.compare.scoreBest, bonusBest = hit.compare[bonusKey];
+    // 僅為實際顯示的幾支隊計算詳細分布，切換回同一隊沿用已驗算的資料。
+    function evaluation(t) {
+      if (!t) return null;
+      if (!hit.evaluations.has(t))
+        hit.evaluations.set(t, E.evaluateEventTeam(idx, A.state, t, A.song(), A.pc, status.event, A.evalOpts()));
+      return hit.evaluations.get(t);
+    }
+    A.event.err = '';
+    A.event.result = {
+      ...choice, objective, stats: hit.stats, cached: !fresh,
+      compare: { scoreBest: { team: scoreBest }, bonusBest: { team: bonusBest } },
+      evals: { best: evaluation(choice.team), scoreBest: evaluation(scoreBest), bonusBest: evaluation(bonusBest) },
+      notes: ['依 120 種技能發動順序計算每場期望報酬。切換目標與百分比會沿用本曲的計算結果。'],
+    };
+    return true;
+  }
+  async function runEvent(force = false) {
     const ev = A.event.status.event;
-    if (!A.event.on || !ev || !A.pc) return;
-    if (showCachedEvent()) { eventPanel.render(); return; }
-    const job = ++eventJob;
-    const key = eventKey();
-    const song = A.song();
-    const pc = A.pc;
-    const opts = { objective: A.event.objective, pointLoss: A.event.objective === 'mix' ? A.event.pointLoss : undefined, perfectRate: A.evalOpts().perfectRate, lifeAtActivation: A.opts.life, locks: W.enginelocks(A.team, A.lockCards, A.lockSnaps), currentTeam: A.team.slots.every((s) => s.cardId) ? clone(A.team) : null, maxNodes: EM.WORKER_MAX_NODES };
+    if (!A.event.on || !ev || !A.pc || A.pc.musicId !== A.songId) return;
+    const input = eventInput(), key = EM.cacheKey(input);
+    if (!force && showCachedEvent()) { eventPanel.render(); return; }
+    // 目標或損失比例變動不影響搜尋。收到結果時套用最新選擇。
+    if (pendingKey === key) { eventPanel.render(); return; }
+    if (pendingKey) cancelEvent();
+    const job = ++eventJob, start = performance.now();
+    pendingKey = key;
+    const song = A.song(), pc = A.pc;
+    const opts = { perfectRate: input.perfectRate, lifeAtActivation: input.life, locks: input.locks };
+    const knownFrontier = force ? null : EM.matchingFrontier(A.event.table, game.meta?.builtAt, EVENT_SEARCH_VERSION, input);
     A.event.busy = true;
     A.event.err = '';
     eventPanel.render();
-    const finish = (r) => {
+    const fail = msg => {
       if (job !== eventJob) return;
-      A.event.busy = false;
-      if (key !== eventKey()) { eventPanel.render(); return; }
-      if (!r.team) { A.event.err = '找不到符合條件的隊伍（請減少鎖定）。'; eventPanel.render(); return; }
-      const evalOf = (t) => (t ? E.evaluateEventTeam(idx, A.state, t, song, pc, ev, A.evalOpts()) : null);
-      r.evals = { best: evalOf(r.team), scoreBest: evalOf(r.compare.scoreBest?.team), bonusBest: evalOf(r.compare.bonusBest?.team) };
-      A.event.cache.set(key, r);
-      A.event.result = r;
+      cancelEvent();
+      A.event.err = '活動編隊失敗：' + msg;
       eventPanel.render();
     };
-    const fail = (msg) => { if (job !== eventJob) return; A.event.busy = false; A.event.err = '活動編隊失敗：' + msg; eventPanel.render(); };
-    // 背景執行緒（module worker）；不支援時退回主執行緒
+    const finish = result => {
+      if (job !== eventJob) return;
+      pendingKey = null;
+      A.event.busy = false;
+      if (key !== EM.cacheKey(eventInput())) { eventPanel.render(); return; }
+      try {
+        const { frontier, compare, stats } = result;
+        A.event.cache.set(key, { policy: eventPolicy(frontier), compare, evaluations: new Map(),
+          stats: { ...stats, elapsed: performance.now() - start } });
+        showCachedEvent(true);
+        eventPanel.render();
+      } catch (e) {
+        A.event.cache.delete(key);
+        fail(e.message);
+      }
+    };
     try {
-      eventWorker?.terminate();
-      eventWorker = new Worker(new URL('./event-worker.js?v=20261223-1', import.meta.url), { type: 'module' });
-      eventWorker.onmessage = (m) => (m.data.error ? fail(m.data.error) : finish(m.data.result));
-      eventWorker.onerror = (e) => { e.preventDefault?.(); fail(e.message || 'Worker 錯誤'); };
-      eventWorker.postMessage({ id: job, songId: song.id, diff: A.diff, eventId: ev.id, state: A.state, opts });
-    } catch (e) {
+      eventWorker ??= new Worker(new URL('./event-worker.js?v=20261223-2', import.meta.url), { type: 'module' });
+      eventWorker.onmessage = ({ data }) => {
+        if (data.id !== job) return;
+        if (data.error) fail(data.error);
+        else finish(data.result);
+      };
+      eventWorker.onerror = e => { e.preventDefault?.(); fail(e.message || 'Worker 錯誤'); };
+      eventWorker.postMessage({ id: job, songId: song.id, diff: A.diff, eventId: ev.id, state: A.state,
+        fingerprint: input.fingerprint, opts, knownFrontier });
+    } catch {
       await nextFrame();
-      try { finish(optimizeEventTeam(idx, A.state, song, pc, ev, opts)); } catch (err) { fail(err.message); }
+      if (job !== eventJob || key !== EM.cacheKey(eventInput())) {
+        if (job === eventJob) cancelEvent();
+        return;
+      }
+      try { finish(buildCustomEvent(idx, A.state, song, pc, ev, opts, knownFrontier)); }
+      catch (err) { fail(err.message); }
     }
   }
 
@@ -640,8 +690,7 @@ function start(game, localLogin, initial, imported = false) {
       rebuildCtl.abort();
       while (rebuildCtl) await new Promise(resolve => setTimeout(resolve, 40));
     }
-    eventJob++;
-    eventWorker?.terminate();
+    cancelEvent();
     A.event.cache.clear();
     Object.assign(A.event, { busy: false, result: null, err: '', table: events || null, pick: {}, more: {} });
     A.lockCards.clear();

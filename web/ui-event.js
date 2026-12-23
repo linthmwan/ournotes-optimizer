@@ -2,8 +2,8 @@
 // 下面的「進階」是原本的做法：本期活動、每欄的 pt／獎章加成標籤、評價分布、每場 pt／獎章／挑戰 pt（可選加速數）、活動編隊結果與比較、全曲目排行。
 // 資料邏輯在 event-model.js；計算由 app.js 串接（活動編隊在 Web Worker）。
 import { h, fmt, TYPE_VAR } from './ui-util.js';
-import { eventRecommendations } from './event-recommend.js?v=20261223-1';
-import * as EM from './event-model.js?v=20261223-1';
+import { eventRecommendations } from './event-recommend.js?v=20261223-2';
+import * as EM from './event-model.js?v=20261223-2';
 import { icon, cover, bandArt, rankBadge } from './ui-music.js';
 import { memberSlot } from './ui-member.js';
 import { slotDetails } from './workbench-model.js';
@@ -257,7 +257,11 @@ export function buildEvent({ idx, A, act, loadChart }) {
     pick=rows.find(r=>r.id===A.event.pick[key])??rows[0];
     const status = !skip && recommendations.message();
     const progress = recommendations.progress();
-    const notice = status && h('div',{class:'note',role:'status'},status,
+    const timing = !skip && !challenge && goal !== 'trial' && recommendations.timing();
+    const notice = timing ? h('div',{class:'ev-ctl'},
+      h('span',{class:'note',role:'status'},timing + ' · 三種目標共用'),
+      h('button',{onclick:recommendations.recalculate},'重新計算全曲')) :
+      status && h('div',{class:'note',role:'status'},status,
       progress && h('progress',{max:progress.total, value:progress.done,
         'aria-label':'一般演出完整搜尋進度', style:'display:block;width:100%;height:10px;margin-top:6px;accent-color:var(--acc)'}),
       recommendations.failed() && h('button',{onclick:recommendations.retry},'重新計算'));
@@ -359,7 +363,7 @@ export function buildEvent({ idx, A, act, loadChart }) {
     parts.push(
       h('div', { class: 'ev-ctl' },
         h('span', {}, '目標'), objChips,
-        h('button', { class: 'primary', disabled: A.event.busy, onclick: () => act.runEvent() }, A.event.busy ? '計算中…' : '活動編隊'),
+        h('button', { class: 'primary', disabled: A.event.busy, onclick: () => act.runEvent() }, A.event.busy ? '計算中…' : res ? '重新計算本曲' : '活動編隊'),
         A.event.busy ? h('span', { class: 'note', role:'status' }, h('progress',{'aria-label':'自選歌曲編隊中', style:'width:90px;accent-color:var(--acc)'}), ` 背景計算中，可繼續操作`) : null),
 
     );
@@ -376,7 +380,7 @@ export function buildEvent({ idx, A, act, loadChart }) {
       const team = manual.result.team, evaluation = manual.result.evaluation ?? base;
       parts.push(
         h('div',{class:'team-head'}, h('h3', {}, manual.changed?'手動隊伍':'推薦隊伍',
-          !manual.changed && h('span', { class: 'note' }, ` ${res.proven ? '在模型內已證明最佳' : `未能證明最佳（上界 ${res.upperBound?.toFixed(3)}）`}・${(res.stats.ms / 1000).toFixed(1)} 秒`)),manual.controls),
+          !manual.changed && h('span', { class: 'note' }, ` ${res.proven ? '在模型內已證明最佳' : `未能證明最佳（上界 ${res.upperBound?.toFixed(3)}）`} · ${res.cached ? '已讀取快取' : (res.stats.fromTable ? '沿用全曲結果，計算比較隊 ' : '本曲計算 ') + (res.stats.elapsed / 1000).toFixed(2) + ' 秒'}`)),manual.controls),
         eventLineup(team,manual.handlers),h('details',{},h('summary',{},'活動加成明細'),labelsTable(team,manual.changed?'手動隊伍':'推薦隊伍')),
         h('div', { class: 'ev-row' }, rankBars(evaluation), rewardLine(evaluation)),
         !manual.changed && EM.teamKey(res.team) === EM.teamKey(A.team) && h('span', { class: 'note' }, '目前的隊就是推薦隊'),
