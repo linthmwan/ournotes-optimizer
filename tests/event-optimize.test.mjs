@@ -186,4 +186,20 @@ test('pt 損失限制：逐一核對 5 位隊長及 720 種快照配置，含剛
   }
   const none = E.optimizeEventTeam(sample,full,song,chart,fixture,{objective:'item',cardIds,snapIds,minPoint:maxPoint+1});
   assert.equal(none.team,null);
+  // 獨立列出 101 個手動設定，核對一次搜尋得到的比例，含全曲基準不同於本曲的情況。
+  for (const norm of [undefined, {point:1000,item:at(0)}, {point:100,item:500}]) {
+    const point = norm?.point ?? maxPoint, item = norm?.item ?? at(0);
+    let best = -Infinity, loss;
+    for (let i=0;i<=100;i++) {
+      const score = (100-i)/100 + at(point*(100-i)/100)/item;
+      if (score > best + 1e-10) { best=score; loss=i; }
+    }
+    const auto = E.optimizeEventTeam(sample,full,song,chart,fixture,{
+      objective:'mix',cardIds,snapIds,pointLoss:'auto',norm,maxNodes:1,
+    });
+    assert.ok(auto.proven);
+    assert.equal(auto.autoLoss,loss);
+    assert.equal(auto.minPoint,point*(100-loss)/100);
+    assert.ok(Math.abs(auto.eval.value.item-at(auto.minPoint))<1e-9);
+  }
 });

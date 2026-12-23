@@ -5,7 +5,8 @@ import * as E from '../src/engine/index.js';
 import { buildEventTableRow } from '../src/engine/event-table.js';
 import { goalSongs, topSongs, GOALS } from '../web/event-model.js';
 import { hasAccount } from '../web/otonote-link.js';
-import { balanceQueue, eventRecommendations } from '../web/event-recommend.js';
+import { autoPlan, balanceQueue, eventRecommendations } from '../web/event-recommend.js';
+import { autoValue, lossForPoint } from '../src/engine/event-optimize.js';
 
 const read = name => JSON.parse(fs.readFileSync(new URL('../web/data/' + name,import.meta.url)));
 const game = read('game.json'), idx = E.createIndex(game);
@@ -67,7 +68,7 @@ test('背景搜尋逐首更新，隔離舊帳號、略過快速推薦快取，�
     finish(){
       const team=E.emptyTeam();
       this.onmessage({data:this.task.special?{special:true,challenge:{songs:[]},trial:{songs:[]}}:
-        {row:{id:this.task.id,point:{team,proven:true,valuePoint:100},item:{team,proven:true,valuePoint:70}}}});
+        {row:{id:this.task.id,point:{team,proven:true,valuePoint:100,valueItem:50},item:{team,proven:true,valuePoint:70,valueItem:100}}}});
     }
   };
   t.after(()=>{delete globalThis.Worker; delete globalThis.localStorage;});
@@ -110,6 +111,25 @@ test('背景搜尋逐首更新，隔離舊帳號、略過快速推薦快取，�
   old.onmessage({data:{id:old.task.id,entry:{proven:true,valuePoint:95}}});
   assert.equal(ui.progress(),null);
   assert.ok(A.event.table.songs.every(r=>r.balanced===r.point));
+  ui.ensure(event,'auto');
+  assert.match(ui.message(),/最划算/);
+  const cancelled = jobs.find(w=>!w.stopped);
+  assert.deepEqual(cancelled.task.norm,{point:100,item:100});
+  ui.ensure(event,0);
+  assert.ok(cancelled.stopped);
+  const entry={team:E.emptyTeam(),proven:true,valuePoint:94.5,valueItem:93};
+  cancelled.onmessage({data:{id:cancelled.task.id,entry}});
+  assert.ok(A.event.table.songs.every(r=>!r.auto));
+  ui.ensure(event,'auto');
+  for (let k=0;k<3;k++) {
+    const w=jobs.find(w=>!w.stopped);
+    w.onmessage({data:{id:w.task.id,entry}});
+  }
+  ui.ensure(event,'auto');
+  assert.equal(A.event.table.autoLoss,6);
+  assert.equal(A.event.table.pointLoss,6);
+  assert.ok(A.event.table.songs.every(r=>r.balanced===entry));
+  assert.equal(ui.progress(),null);
   A.event.table.quick=true;
   storage.clear();
   ui.ensure(event);
@@ -134,9 +154,44 @@ test('推薦 worker 用完整搜尋並跨歌曲重用同一份卡庫', async t =
   await self.onmessage({data:{id:songs[0].id,minPoint:point.valuePoint*0.95,pointTeam:point.team}});
   assert.ok(messages.at(-1).entry.proven);
   assert.ok(messages.at(-1).entry.valuePoint>=point.valuePoint*0.95-1e-9);
+  const norm={point:point.valuePoint,item:messages[0].row.item.valueItem};
+  await self.onmessage({data:{id:songs[0].id,norm,pointTeam:point.team,itemTeam:messages[0].row.item.team}});
+  const auto=messages.at(-1).entry;
+  assert.ok(auto.proven);
+  assert.ok(auto.valuePoint<=norm.point+1e-9 && auto.valueItem<=norm.item+1e-9);
   await self.onmessage({data:{special:true}});
   assert.ok(messages.at(-1).special);
   assert.equal(messages.at(-1).challenge?.songs.length,event.challengeMusics?.length || undefined);
+});
+
+test('自動比例採用整數門檻，同分時少損失 pt，保留剛好達標的解', () => {
+  const norm={point:100,item:100};
+  assert.equal(lossForPoint(94-1e-12,100),6);
+  assert.equal(lossForPoint(93.99999,100),7);
+  assert.equal(lossForPoint(0,0),0);
+  assert.equal(lossForPoint(0,100),100);
+  assert.ok(autoValue(94,90,norm)>autoValue(93,91,norm));
+  assert.ok(autoValue(94,90,norm)<autoValue(93,91.00001,norm));
+});
+
+test('自動比例排除未開放歌曲，單項最高值改變會重算，已達兩個最高值就選 0%', () => {
+  const entry=(valuePoint,valueItem)=>({valuePoint,valueItem,proven:true,team:E.emptyTeam()});
+  const table={songs:[
+    {id:1,point:entry(100,40),item:entry(50,100)},
+    {id:2,point:entry(65,45),item:entry(40,60)},
+    {id:3,point:entry(120,120),item:entry(120,120)},
+  ]};
+  const playable=id=>id!==3;
+  const plan=autoPlan(table,playable);
+  assert.deepEqual(plan.queue.map(t=>t.id),[1]);
+  assert.deepEqual(table.autoNorm,{point:100,item:100});
+  assert.equal(table.autoLoss,null);
+  table.songs[0].auto=entry(88,95);
+  assert.equal(autoPlan(table,playable).queue.length,0);
+  assert.equal(table.autoLoss,12);
+  assert.equal(autoPlan(table,()=>true).queue.length,0);
+  assert.equal(table.autoLoss,0);
+  assert.ok(!table.songs[0].auto);
 });
 
 test('兼顧只用已開放歌曲的最高 pt，排除未達標者並按獎章排行', () => {

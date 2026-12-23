@@ -1,11 +1,43 @@
 import { stateFingerprint, ownedCardIds } from '../src/engine/index.js';
-import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261222-2';
-import { pointFloor } from '../src/engine/event-optimize.js?v=20261222-2';
-import { eventTableStale, songPlayable } from './event-model.js?v=20261222-2';
+import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261223-1';
+import { autoValue, lossForPoint, pointFloor } from '../src/engine/event-optimize.js?v=20261223-1';
+import { eventTableStale, songPlayable } from './event-model.js?v=20261223-1';
 import { store } from './ui-util.js';
 
 const key = 'ournotes-optimizer:event-recommend-v2';
 const ready = row => row?.point?.team && row.point.proven && row.item?.team && row.item.proven;
+
+// 每首最多做一次自動搜尋。任一已知隊可當下界，兩種單項最高值合起來則是上界。
+export function autoPlan(table, playable) {
+  const songs = table.songs.filter(r => playable(r.id));
+  const norm = {
+    point: Math.max(0, ...songs.map(r => r.point.valuePoint)),
+    item: Math.max(0, ...songs.map(r => r.item.valueItem)),
+  };
+  if (table.autoNorm?.point !== norm.point || table.autoNorm?.item !== norm.item) {
+    for (const r of table.songs) delete r.auto;
+    table.autoNorm = norm;
+  }
+  let best = -Infinity, loss = 0;
+  function consider(entry) {
+    if (!entry?.proven) return;
+    const value = autoValue(entry.valuePoint, entry.valueItem, norm);
+    if (value > best + 1e-9) {
+      best = value;
+      loss = lossForPoint(entry.valuePoint, norm.point);
+    }
+  }
+  for (const r of songs) {
+    for (const entry of [r.point, r.item, r.balanced, r.auto]) consider(entry);
+  }
+  const needed = task => task.upper > best + 1e-9;
+  const queue = songs.filter(r => !r.auto?.proven).map(r => ({
+    id: r.id, norm, pointTeam: r.point.team, itemTeam: r.item.team,
+    upper: autoValue(r.point.valuePoint, r.item.valueItem, norm),
+  })).filter(needed).sort((a,b) => b.upper - a.upper);
+  table.autoLoss = queue.length ? null : loss;
+  return { queue, consider, needed };
+}
 
 // 全曲 pt 基準必須等一般演出全部算完才確定。只對有機會達標的已開放歌曲派工。
 export function balanceQueue(table, loss, playable) {
@@ -22,6 +54,9 @@ export function balanceQueue(table, loss, playable) {
     // pt 最佳已在同分中最大化獎章。獎章最佳若達標，也不用再搜。
     if (Math.abs(r.point.valuePoint - minPoint) < 1e-9) r.balanced = r.point;
     else if (r.item.valuePoint + 1e-9 >= minPoint) r.balanced = r.item;
+    // 若該曲的自動解剛好選了這個門檻，它已是此門檻下的最高獎章隊。
+    else if (r.auto?.proven && table.autoNorm?.point === maxPoint && lossForPoint(r.auto.valuePoint, maxPoint) === loss)
+      r.balanced = r.auto;
     else if (!r.balanced?.proven) queue.push({ id: r.id, minPoint, pointTeam: r.point.team });
   }
   return queue;
@@ -45,7 +80,7 @@ export function eventRecommendations(idx, A, redraw) {
 
   function ensure(ev, loss = null) {
     if (active && (A.event.table !== active.table || eventTableStale(active.table, A.state, ev) ||
-        (active.balance && loss != null && active.table.pointLoss !== loss))) stop();
+        (active.balance && loss != null && active.loss !== loss))) stop();
     if (active) return;
     let table = A.event.table;
     if (!matches(table, ev)) {
@@ -63,10 +98,12 @@ export function eventRecommendations(idx, A, redraw) {
     queue.sort((a,b) => Number(b.id === A.songId) - Number(a.id === A.songId));
     if (needsSpecial(table, ev)) queue.splice(1, 0, { special: true });
     const balance = !queue.length && loss != null;
-    if (balance) queue = balanceQueue(table, loss, id => songPlayable(idx, id));
+    const playable = id => songPlayable(idx, id);
+    const auto = balance && loss === 'auto' ? autoPlan(table, playable) : null;
+    if (balance) queue = auto?.queue.length ? auto.queue : balanceQueue(table, auto ? table.autoLoss : loss, playable);
     if (!queue.length && songs.length) return;
 
-    const job = active = { table, workers: new Set(), balance, done: balance ? 0 : done.size,
+    const job = active = { table, workers: new Set(), balance, loss, estimating: !!auto?.queue.length, done: balance ? 0 : done.size,
       total: balance ? queue.length : songs.length };
     function current() {
       if (active !== job || job.error) return false;
@@ -82,10 +119,15 @@ export function eventRecommendations(idx, A, redraw) {
       redraw();
     }
     function dispatch(worker, initial = {}) {
+      while (job.estimating && queue.length && !auto.needed(queue[0])) {
+        queue.shift();
+        job.done++;
+      }
       const task = queue.shift();
       if (!task) {
         job.workers.delete(worker);
         worker.terminate();
+        if (!job.workers.size) stop();
         return;
       }
       worker.onmessage = ({ data }) => {
@@ -95,6 +137,13 @@ export function eventRecommendations(idx, A, redraw) {
           table.challenge = data.challenge;
           table.trial = data.trial;
           if (needsSpecial(table, ev)) return fail('活動限定曲資料不完整。');
+        } else if (job.estimating) {
+          const e = data.entry;
+          if (data.id !== task.id || !e?.proven || !e.team || !Number.isFinite(e.valuePoint) || !Number.isFinite(e.valueItem))
+            return fail('無法完成自動推薦。');
+          done.get(task.id).auto = e;
+          auto.consider(e);
+          job.done++;
         } else if (balance) {
           if (data.id !== task.id || !data.entry?.proven || data.entry.valuePoint + 1e-9 < task.minPoint)
             return fail('兼顧隊未達 pt 門檻。');
@@ -119,7 +168,7 @@ export function eventRecommendations(idx, A, redraw) {
       const cores = globalThis.navigator?.hardwareConcurrency || 2;
       const count = Math.min(6, Math.max(1, cores - 1), queue.length);
       for (let i = 0; i < count; i++) {
-        const worker = new Worker(new URL('./event-recommend-worker.js?v=20261222-2', import.meta.url), { type: 'module' });
+        const worker = new Worker(new URL('./event-recommend-worker.js?v=20261223-1', import.meta.url), { type: 'module' });
         job.workers.add(worker);
         worker.onerror = () => fail('無法啟動活動計算，請檢查連線。');
         dispatch(worker, { game: idx.game, state: A.state, eventId: ev.id });
@@ -137,6 +186,7 @@ export function eventRecommendations(idx, A, redraw) {
     if (active?.error) return active.error;
     const p = progress();
     if (!p) return '';
+    if (active.estimating) return '正在計算最划算的比例 · ' + p.done + ' / ' + p.total + ' 首';
     if (p.done === p.total) return '正在計算活動限定曲…';
     return (active.balance ? '正在搜尋達標隊伍' : '完整搜尋中') + ' · ' + p.done + ' / ' + p.total + ' 首 · 排行會隨計算更新';
   }

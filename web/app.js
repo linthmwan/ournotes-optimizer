@@ -16,10 +16,10 @@ import { buildTimeline } from './ui-timeline.js';
 import { buildWhy } from './ui-why.js';
 import { buildGrowth } from './ui-growth.js';
 import * as X from './analysis-model.js';
-import { buildEvent } from './ui-event.js?v=20261222-2';
+import { buildEvent } from './ui-event.js?v=20261223-1';
 import { buildGekisou } from './ui-gekisou.js';
-import * as EM from './event-model.js?v=20261222-2';
-import { optimizeEventTeam } from '../src/engine/event-optimize.js?v=20261222-2';
+import * as EM from './event-model.js?v=20261223-1';
+import { optimizeEventTeam } from '../src/engine/event-optimize.js?v=20261223-1';
 
 const PREFIX = 'ournotes-optimizer:';
 const DIFF_LABEL = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', expert: 'EXPERT' };
@@ -106,7 +106,8 @@ function start(game, localLogin, initial, imported = false) {
       if (Number.isInteger(o.k)) A.k = o.k;
       if (typeof o.eventMode === 'boolean') A.event.on = o.eventMode;
       if (EM.OBJECTIVES.some((x) => x.id === o.eventObjective)) A.event.objective = o.eventObjective;
-      if (Number.isInteger(o.eventPointLoss) && o.eventPointLoss >= 0 && o.eventPointLoss <= 100) A.event.pointLoss = o.eventPointLoss;
+      if (o.eventPointLoss === 'auto' || (Number.isInteger(o.eventPointLoss) && o.eventPointLoss >= 0 && o.eventPointLoss <= 100))
+        A.event.pointLoss = o.eventPointLoss;
       if (EM.BOOSTS.includes(o.eventBoost)) A.event.boost = o.eventBoost;
     }
   }
@@ -533,7 +534,7 @@ function start(game, localLogin, initial, imported = false) {
     // 背景執行緒（module worker）；不支援時退回主執行緒
     try {
       eventWorker?.terminate();
-      eventWorker = new Worker(new URL('./event-worker.js?v=20261222-2', import.meta.url), { type: 'module' });
+      eventWorker = new Worker(new URL('./event-worker.js?v=20261223-1', import.meta.url), { type: 'module' });
       eventWorker.onmessage = (m) => (m.data.error ? fail(m.data.error) : finish(m.data.result));
       eventWorker.onerror = (e) => { e.preventDefault?.(); fail(e.message || 'Worker 錯誤'); };
       eventWorker.postMessage({ id: job, songId: song.id, diff: A.diff, eventId: ev.id, state: A.state, opts });

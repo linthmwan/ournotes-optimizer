@@ -5,7 +5,7 @@
 // 同時算不同的歌，8 核心約 3 分鐘，結果相同（2026-12-19 加速後的數字，見 docs/event.md）。
 // 評價門檻每首不同、基礎值只看評價，所以「哪首歌最容易拿到高評價＋高加成」就是這張表要回答的。
 
-import { optimizeEventTeam } from './event-optimize.js?v=20261222-2';
+import { optimizeEventTeam } from './event-optimize.js?v=20261223-1';
 import { stateFingerprint } from './fingerprint.js';
 import { optimizeChallengeTeam } from './challenge-optimize.js';
 import { optimizeTrialTeam } from './trial-optimize.js';
@@ -29,6 +29,13 @@ const summary = (r) =>
         valueItem: r.eval.value.item,
       }
     : null;
+
+// 全曲使用同一對最高值，才可以跨歌曲比較 pt 和獎章的保留比例。
+export function buildAutoEntry(idx, state, song, pc, event, { norm, pointTeam, itemTeam }, pairCache) {
+  return summary(optimizeEventTeam(idx, state, song, pc, event, {
+    objective: 'mix', pointLoss: 'auto', norm, pointTeam, itemTeam, pairCache,
+  }));
+}
 
 // 已知全曲 pt 門檻後，再搜尋達標隊伍。不能只在原有幾支推薦隊中挑選。
 export function buildBalancedEntry(idx, state, song, pc, event, minPoint, pointTeam, pairCache) {
