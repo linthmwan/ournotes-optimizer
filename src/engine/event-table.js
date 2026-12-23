@@ -1,17 +1,13 @@
-// 活動模式的全曲目總表：每首歌（EXPERT）「每場期望活動 pt」與「每場期望活動獎章」最高的隊伍。
-// 網頁先建立 pt 與獎章排行，再按使用者設定的 pt 下限搜尋兼顧隊。
-//
-// 離線腳本每首算三種隊：pt 最佳、獎章最佳、兩者各半的兼顧隊。單執行緒每首約 9 秒（最慢約 40 秒）；tools/build-event-table.mjs 預設用多個 worker
-// 同時算不同的歌，8 核心約 3 分鐘，結果相同（2026-12-19 加速後的數字，見 docs/event.md）。
-// 評價門檻每首不同、基礎值只看評價，所以「哪首歌最容易拿到高評價＋高加成」就是這張表要回答的。
-
-import { optimizeEventTeam } from './event-optimize.js?v=20261223-1';
+// 活動一般演出使用同一份非支配隊伍，讓各目標與全曲門檻共用。
+// 指定有限節點預算的離線呼叫保留原有上界與未完成標記。
+import { searchEventFrontier } from './event-frontier.js?v=20261223-2';
+import { optimizeEventTeam, evaluateEventTeam } from './event-optimize.js?v=20261223-2';
 import { stateFingerprint } from './fingerprint.js';
 import { optimizeChallengeTeam } from './challenge-optimize.js';
 import { optimizeTrialTeam } from './trial-optimize.js';
 import { teamStatBonus } from './event.js';
 
-export const EVENT_SEARCH_VERSION = 2; // 完整搜尋，活動 pt 相同時優先獎章
+export const EVENT_SEARCH_VERSION = 3; // 每首包含已驗證的完整前緣
 
 const strip = (t) => (t ? { leaderSlot: t.leaderSlot, slots: t.slots.map((s) => ({ cardId: s.cardId, snapId: s.snapId ?? null })) } : null);
 const summary = (r) =>
@@ -50,6 +46,29 @@ export function buildBalancedEntry(idx, state, song, pc, event, minPoint, pointT
  * @param opts { perfectRate?, currentTeam?, pointMaxNodes?, itemMaxNodes?, mixMaxNodes?, pairCache? }
  */
 export function buildEventTableRow(idx, state, song, pc, event, opts = {}) {
+  if (![opts.pointMaxNodes, opts.itemMaxNodes, opts.mixMaxNodes].some(Number.isFinite)) {
+    const { frontier, stats } = searchEventFrontier(idx, state, song, pc, event, opts);
+    const point = frontier[0], item = frontier.at(-1);
+    const valued = (entry, value) => ({ ...entry, value, upperBound: value });
+    // 舊版離線總表的 mix 欄仍採連續的五五加權。工作台直接查 frontier。
+    let mix = null;
+    if (!opts.skipMix) {
+      for (const e of frontier) {
+        const v = (e.valuePoint / point.valuePoint + e.valueItem / item.valueItem) / 2;
+        if (!mix || v > mix.value) mix = valued(e, v);
+      }
+    }
+    const cur = opts.currentTeam?.slots?.every(s => s.cardId)
+      ? evaluateEventTeam(idx, state, opts.currentTeam, song, pc, event, opts) : null;
+    const ch = song.charts?.expert ?? {};
+    return {
+      id: song.id, title: song.title, bandIds: song.bandIds, level: ch.displayLevel ?? ch.level,
+      thresholds: song.scoreRanks, frontier, ms: stats.ms,
+      point: valued(point, point.valuePoint), item: valued(item, item.valueItem), mix,
+      current: cur ? { valuePoint: cur.value.point, valueItem: cur.value.item,
+        ranks: cur.rankProbs.map(x => [x.rank, x.p]), mean: cur.score.total } : null,
+    };
+  }
   const base = { perfectRate: opts.perfectRate, pairCache: opts.pairCache ?? { a: new Map() }, currentTeam: opts.currentTeam };
   const pt = optimizeEventTeam(idx, state, song, pc, event, { ...base, objective: 'point', maxNodes: opts.pointMaxNodes ?? 60_000_000 });
   // 獎章目標的組合最多，給比較大的節點預算（12-19 的帳號最多用約 1400 萬）；萬一沒證明完，總表會標 proven:false 與上界

@@ -1,10 +1,11 @@
 import { stateFingerprint, ownedCardIds } from '../src/engine/index.js';
-import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261223-1';
-import { autoValue, lossForPoint, pointFloor } from '../src/engine/event-optimize.js?v=20261223-1';
-import { eventTableStale, songPlayable } from './event-model.js?v=20261223-1';
+import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261223-2';
+import { autoValue, lossForPoint, pointFloor } from '../src/engine/event-optimize.js?v=20261223-2';
+import { eventTableStale, songPlayable } from './event-model.js?v=20261223-2';
+import { entryAtPoint } from '../src/engine/event-frontier.js?v=20261223-2';
 import { store } from './ui-util.js';
 
-const key = 'ournotes-optimizer:event-recommend-v2';
+const key = 'ournotes-optimizer:event-recommend-v2'; // 舊內容由 searchVersion 作廢，覆寫原位置避免占用兩份空間。
 const ready = row => row?.point?.team && row.point.proven && row.item?.team && row.item.proven;
 
 // 每首最多做一次自動搜尋。任一已知隊可當下界，兩種單項最高值合起來則是上界。
@@ -28,10 +29,15 @@ export function autoPlan(table, playable) {
     }
   }
   for (const r of songs) {
+    // 只比較已可達的報酬。全曲推薦以全曲最高值為基準，不能合併各曲的自動冠軍。
+    if (r.frontier?.length) {
+      for (const entry of r.frontier) consider(entry);
+      continue;
+    }
     for (const entry of [r.point, r.item, r.balanced, r.auto]) consider(entry);
   }
   const needed = task => task.upper > best + 1e-9;
-  const queue = songs.filter(r => !r.auto?.proven).map(r => ({
+  const queue = songs.filter(r => !r.frontier?.length && !r.auto?.proven).map(r => ({
     id: r.id, norm, pointTeam: r.point.team, itemTeam: r.item.team,
     upper: autoValue(r.point.valuePoint, r.item.valueItem, norm),
   })).filter(needed).sort((a,b) => b.upper - a.upper);
@@ -51,6 +57,10 @@ export function balanceQueue(table, loss, playable) {
   const queue = [];
   for (const r of songs) {
     if (r.point.valuePoint + 1e-9 < minPoint) continue;
+    if (r.frontier?.length) {
+      r.balanced = entryAtPoint(r.frontier, minPoint);
+      continue;
+    }
     // pt 最佳已在同分中最大化獎章。獎章最佳若達標，也不用再搜。
     if (Math.abs(r.point.valuePoint - minPoint) < 1e-9) r.balanced = r.point;
     else if (r.item.valuePoint + 1e-9 >= minPoint) r.balanced = r.item;
@@ -67,7 +77,11 @@ export function eventRecommendations(idx, A, redraw) {
   const version = idx.game.meta?.builtAt;
   const songs = idx.game.songs.filter(s => s.charts?.expert && s.charts.expert.available !== false);
   const ids = new Set(songs.map(s => s.id));
-  let active = null;
+  let active = null, lastRun = null;
+  const emptyTable = ev => ({
+    searchVersion: EVENT_SEARCH_VERSION, version, event: { id: ev.id }, accountFingerprint: stateFingerprint(A.state),
+    perfectRate: 1, songs: [],
+  });
   const matches = (t, ev) => !eventTableStale(t, A.state, ev) && !t.quick &&
     t.searchVersion === EVENT_SEARCH_VERSION && t.perfectRate === 1 &&
     t.version === version && Array.isArray(t.songs);
@@ -85,10 +99,7 @@ export function eventRecommendations(idx, A, redraw) {
     let table = A.event.table;
     if (!matches(table, ev)) {
       try { table = JSON.parse(store.get(key)); } catch { table = null; }
-      if (!matches(table, ev)) table = {
-        searchVersion: EVENT_SEARCH_VERSION, version, event: { id: ev.id }, accountFingerprint: stateFingerprint(A.state),
-        perfectRate: 1, songs: [],
-      };
+      if (!matches(table, ev)) table = emptyTable(ev);
       A.event.table = table;
       A.event.pick = {};
     }
@@ -103,6 +114,7 @@ export function eventRecommendations(idx, A, redraw) {
     if (balance) queue = auto?.queue.length ? auto.queue : balanceQueue(table, auto ? table.autoLoss : loss, playable);
     if (!queue.length && songs.length) return;
 
+    const started = performance.now(), initialDone = done.size;
     const job = active = { table, workers: new Set(), balance, loss, estimating: !!auto?.queue.length, done: balance ? 0 : done.size,
       total: balance ? queue.length : songs.length };
     function current() {
@@ -113,6 +125,7 @@ export function eventRecommendations(idx, A, redraw) {
     }
     function fail(message) {
       if (!current()) return;
+      store.set(key, JSON.stringify(table));
       stop();
       active = job;
       job.error = message;
@@ -154,9 +167,16 @@ export function eventRecommendations(idx, A, redraw) {
           table.songs.push(data.row);
           job.done++;
         }
-        if (job.done === job.total && !needsSpecial(table, ev)) stop();
-        else dispatch(worker);
-        store.set(key, JSON.stringify(table));
+        const finished = job.done === job.total && !needsSpecial(table, ev);
+        if (finished) {
+          if (!balance && job.done > initialDone) {
+            table.timing = { count: job.done - initialDone, ms: performance.now() - started };
+            lastRun = table;
+          }
+          stop();
+        } else dispatch(worker);
+        // 將較大的前緣分批寫入，避免每收到一首就同步序列化整份總表。
+        if (finished || job.done === initialDone + 1 || job.done % 8 === 0) store.set(key, JSON.stringify(table));
         redraw();
       };
       worker.postMessage({ ...initial, ...task });
@@ -168,7 +188,7 @@ export function eventRecommendations(idx, A, redraw) {
       const cores = globalThis.navigator?.hardwareConcurrency || 2;
       const count = Math.min(6, Math.max(1, cores - 1), queue.length);
       for (let i = 0; i < count; i++) {
-        const worker = new Worker(new URL('./event-recommend-worker.js?v=20261223-1', import.meta.url), { type: 'module' });
+        const worker = new Worker(new URL('./event-recommend-worker.js?v=20261223-2', import.meta.url), { type: 'module' });
         job.workers.add(worker);
         worker.onerror = () => fail('無法啟動活動計算，請檢查連線。');
         dispatch(worker, { game: idx.game, state: A.state, eventId: ev.id });
@@ -190,5 +210,17 @@ export function eventRecommendations(idx, A, redraw) {
     if (p.done === p.total) return '正在計算活動限定曲…';
     return (active.balance ? '正在搜尋達標隊伍' : '完整搜尋中') + ' · ' + p.done + ' / ' + p.total + ' 首 · 排行會隨計算更新';
   }
-  return { ensure, progress, message, failed: () => !!active?.error, retry() { stop(); redraw(); } };
+  function timing() {
+    const table = A.event.table;
+    if (active || !table?.songs?.length) return '';
+    const t = table.timing;
+    if (table !== lastRun) return '已讀取快取 · ' + table.songs.length + ' 首';
+    return '本次計算 ' + t.count + ' 首 · ' + (t.ms / 1000).toFixed(2) + ' 秒';
+  }
+  function recalculate() {
+    if (active) return;
+    A.event.table = emptyTable(A.event.status.event);
+    redraw();
+  }
+  return { ensure, progress, message, timing, recalculate, failed: () => !!active?.error, retry() { stop(); redraw(); } };
 }

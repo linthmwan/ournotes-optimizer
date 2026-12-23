@@ -122,7 +122,7 @@ export function objectiveValue(ev, objective, mixWeight = 0.5, norm) {
  * 「卡×快照」表：a＝快照讓這張卡多出的綜合力；u[k]＝這張卡（裝這張快照）在第 k 個時間窗的技能權重（每 1 綜合力，除以 c）；
  * bi＝快照的道具加成；card.bp＝卡的 pt 加成。
  */
-function makeEventPairs(idx, state, pc, opts, event, cardIds, snapIds, cache) {
+export function makeEventPairs(idx, state, pc, opts, event, cardIds, snapIds, cache) {
   const c = unitBase(pc, idx);
   const K = pc.skillTimesMs.length;
   const unit = { total: 1, unsupported: [] };
@@ -179,6 +179,38 @@ export function lossForPoint(point, maxPoint) {
 // 原分數間隔至少 1/1200000；同分時優先較小損失，偏移合計至多 2e-7。
 export function autoValue(point, item, norm) {
   return (100 - lossForPoint(point, norm.point)) * (norm.item + 2e-9) + 100 * item;
+}
+
+// 自選歌曲的比較列也使用相同的選卡、鎖定與加成規則。跨譜面只共用綜合力表。
+export function eventComparisonTeams(idx, state, song, pc, opts, E, cardIds, snapIds, locks) {
+  const locked = [...new Set(locks.filter(l => l.cardId != null).map(l => l.cardId))];
+  const lockedSnapIds = locks.filter(l => l.snapId != null).map(l => l.snapId);
+  const optBase = { perfectRate: opts.perfectRate, lifeAtActivation: opts.lifeAtActivation, pairCache: { a: opts.pairCache?.a ?? new Map(), q: new Map(), sig: new Map() }, cardIds, snapIds };
+  const scoreBest = optimizeTeam(idx, state, song, pc, { ...optBase, locks });
+  // 加成最高：pt＝加成卡（不同角色，加成大到小，最多 5 張）；獎章＝加成快照前 5 張；鎖住後讓 optimizeTeam 補分數
+  const bonusCards = (() => {
+    const out = [];
+    const used = new Set();
+    for (const id of [...cardIds].sort((a, b) => E.cards.get(b).bp - E.cards.get(a).bp)) {
+      const card = idx.cards.get(id);
+      if (E.cards.get(id).bp <= 0 || used.has(card.characterId) || out.length >= 5) continue;
+      used.add(card.characterId);
+      out.push(id);
+    }
+    return out;
+  })();
+  const bonusSnaps = [...snapIds].filter((s) => E.snapBonus.get(s) > 0).sort((a, b) => E.snapBonus.get(b) - E.snapBonus.get(a)).slice(0, 5);
+  // 起始解用：加上額外鎖定後讓 optimizeTeam 補分數。鎖定互相衝突（超過 5 張卡、同角色）時跳過這個起始解
+  const withLocks = (extra) => {
+    const extraCards = extra.filter((l) => l.cardId != null && !locked.includes(l.cardId));
+    if (locked.length + extraCards.length > 5) return null;
+    const chars = [...locked, ...extraCards.map((l) => l.cardId)].map((id) => idx.cards.get(id).characterId);
+    if (new Set(chars).size !== chars.length) return null;
+    const extraSnaps = extra.filter((l) => l.snapId != null && !lockedSnapIds.includes(l.snapId));
+    if (lockedSnapIds.length + extraSnaps.length > 5) return null;
+    return optimizeTeam(idx, state, song, pc, { ...optBase, locks: [...locks, ...extraCards, ...extraSnaps] }).team;
+  };
+  return { scoreBest, bonusCards, bonusSnaps, withLocks };
 }
 
 /**
@@ -295,32 +327,8 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     if (v > best.v + 1e-9 && meetsPoint(e.value.point) && feasible(team)) best = { v, team, label };
     return { team, eval: e, value: valOf(e) };
   };
-  const optBase = { perfectRate: opts.perfectRate, lifeAtActivation: opts.lifeAtActivation, pairCache: opts.pairCache ? { a: opts.pairCache.a } : undefined, cardIds, snapIds };
-  const scoreBest = optimizeTeam(idx, state, song, pc, { ...optBase, locks });
+  const { scoreBest, bonusCards, bonusSnaps, withLocks } = eventComparisonTeams(idx, state, song, pc, opts, E, cardIds, snapIds, locks);
   const compare = { scoreBest: offer(scoreBest.team, '分數最高隊') };
-  // 加成最高：pt＝加成卡（不同角色，加成大到小，最多 5 張）；獎章＝加成快照前 5 張；鎖住後讓 optimizeTeam 補分數
-  const bonusCards = (() => {
-    const out = [];
-    const used = new Set();
-    for (const id of [...cardIds].sort((a, b) => E.cards.get(b).bp - E.cards.get(a).bp)) {
-      const card = idx.cards.get(id);
-      if (E.cards.get(id).bp <= 0 || used.has(card.characterId) || out.length >= 5) continue;
-      used.add(card.characterId);
-      out.push(id);
-    }
-    return out;
-  })();
-  const bonusSnaps = [...snapIds].filter((s) => E.snapBonus.get(s) > 0).sort((a, b) => E.snapBonus.get(b) - E.snapBonus.get(a)).slice(0, 5);
-  // 起始解用：加上額外鎖定後讓 optimizeTeam 補分數。鎖定互相衝突（超過 5 張卡、同角色）時跳過這個起始解
-  const withLocks = (extra) => {
-    const extraCards = extra.filter((l) => l.cardId != null && !locked.includes(l.cardId));
-    if (locked.length + extraCards.length > 5) return null;
-    const chars = [...locked, ...extraCards.map((l) => l.cardId)].map((id) => idx.cards.get(id).characterId);
-    if (new Set(chars).size !== chars.length) return null;
-    const extraSnaps = extra.filter((l) => l.snapId != null && !lockedSnapIds.includes(l.snapId));
-    if (lockedSnapIds.length + extraSnaps.length > 5) return null;
-    return optimizeTeam(idx, state, song, pc, { ...optBase, locks: [...locks, ...extraCards, ...extraSnaps] }).team;
-  };
   const bonusLocks = [...(wp > 0 ? bonusCards.map((cardId) => ({ cardId })) : []), ...(weights.wi > 0 ? bonusSnaps.map((snapId) => ({ snapId })) : [])];
   compare.bonusBest = offer(bonusLocks.length ? withLocks(bonusLocks) : scoreBest.team, '加成最高隊');
   if (weights.wp > 0 && weights.wi > 0) {

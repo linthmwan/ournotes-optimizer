@@ -9,8 +9,6 @@ export const OBJECTIVES = [
   { id: 'item', label: '活動獎章', hint: '只看快照的獎章加成' },
 ];
 export const BOOSTS = Array.from({ length: 11 }, (_, i) => i); // 0～10
-// 背景執行緒的搜尋預算（節點數）：〈起死開戦〉兩者各半要約 390 萬個節點才證明完；超過就停下並顯示上界
-export const WORKER_MAX_NODES = 40_000_000;
 // 帳號資料的提醒（docs/event.md「綜合力的差距」與「2026-12-01 推薦隊實打與挑戰演出」）
 export const POWER_GAP_NOTE =
   '帳號資料：團員 81 張、快照 89 張、角色等級 25 位、樂團道具 25 個、T.G.W RANK 16（都是 2026-12-10 的遊戲截圖）；編組畫面上那一隊的綜合力 1,392,775 與七項明細都和遊戲完全相等。帳號再升級時要更新抄錄檔並重算總表，否則評價機率會偏低。評價門檻附近（例：〈unravel〉實打只高 A 門檻 0.7%）每場會因技能順序上下跳一級。';
@@ -101,8 +99,18 @@ export function rankBars(idx, rankProbs) {
 export const teamKey = (t) => (t ? `${t.slots[t.leaderSlot]?.cardId}|${t.slots.map((s) => `${s.cardId}:${s.snapId ?? '-'}`).sort().join(',')}` : '');
 
 /** 快取鍵：同一首、同條件、同持有資料就不用重算 */
-export const cacheKey = ({ songId, diff, objective, pointLoss, perfectRate, life, locks, fingerprint, eventId }) =>
-  JSON.stringify([songId, diff, objective, pointLoss, perfectRate, life, locks, fingerprint, eventId]);
+export const cacheKey = ({ songId, diff, perfectRate, life, locks, fingerprint, eventId }) =>
+  JSON.stringify([songId, diff, perfectRate, life, locks, fingerprint, eventId]);
+
+// 總表固定為 EXPERT、全 PERFECT、滿血、無鎖定。不同條件必須另算。
+export function matchingFrontier(table, version, searchVersion, input) {
+  if (input.diff !== 'expert' || input.perfectRate !== 1 || input.life !== 1000 || input.locks.length ||
+      table?.quick || table?.version !== version || table?.searchVersion !== searchVersion ||
+      table?.accountFingerprint !== input.fingerprint || table?.event?.id !== input.eventId ||
+      table?.perfectRate !== 1) return null;
+  const row = table.songs?.find(r => r.id === input.songId);
+  return row?.frontier?.length && row.frontier.every(e => e.proven && e.team) ? row.frontier : null;
+}
 
 /** 讀活動總表；失敗時回傳 null（介面顯示提示） */
 export async function fetchEventTable(fetchFn = globalThis.fetch, url = EVENT_TABLE_URL) {
