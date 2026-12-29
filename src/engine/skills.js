@@ -8,6 +8,7 @@ export const LEADER_STAT_EFFECTS = {
   1002: { stat: 2, label: '形象' },
   1003: { stat: 0, label: '表演' },
   // 150x：依隊伍組成累加、作用於全隊（例：每有 1 名非琉金成員，全員技巧 +24%，最多 2 人）
+  1500: { stat: null, label: '全能力（依組成累加）', cumulative: true },
   1501: { stat: 1, label: '技巧（依組成累加）', cumulative: true },
   1502: { stat: 2, label: '形象（依組成累加）', cumulative: true },
   1503: { stat: 0, label: '表演' },
@@ -65,6 +66,8 @@ export const judgementTargets = (targets) => (targets || []).filter((t) => t.kin
 /**
  * 依「隊伍組成」判斷條件。目前支援：
  *  3000 = 隊伍中有符合對象的成員（negate 時為沒有）
+ *  3001 = 全隊只編組指定樂團
+ *  4013 = 演出指定樂團的樂曲
  *  5000 = Snap 裝備的成員符合對象
  *  2001 = 發動時 LIFE ≥ 值（用 ctx.lifeAssumedAbove 判斷）
  *  4010 = 裝備成員的演出技能發動時（觸發條件，視為成立）
@@ -77,6 +80,14 @@ export function evalCondition(conds, ctx) {
     switch (c.type) {
       case 3000:
         r = ctx.teamCards ? ctx.teamCards.some((card) => anyTargetMatches(c.targets, card) === true) : null;
+        break;
+      case 3001:
+        if (ctx.teamBandId == null || !c.targets?.every(t => t.bandId)) return null;
+        r = c.targets.some(t => t.bandId === ctx.teamBandId);
+        break;
+      case 4013:
+        if (!ctx.song || !c.targets?.every(t => t.bandId)) return null;
+        r = c.targets.some(t => ctx.song.bandIds.includes(t.bandId));
         break;
       case 5000:
         r = ctx.member ? anyTargetMatches(c.targets, ctx.member) === true : null;
@@ -99,8 +110,10 @@ export function evalCondition(conds, ctx) {
 /** 累加條件：3000 = 隊伍中符合對象的人數（上限 max）。 */
 export function evalCumulativeCount(cum, ctx) {
   if (!cum) return 1;
-  if (cum.type === 3000 && ctx.teamCards) {
-    const n = ctx.teamCards.filter((card) => anyTargetMatches(cum.targets, card) === true).length;
+  if ((cum.type === 3000 || cum.type === 3001) && ctx.teamCards) {
+    // 3001 的累加人數不包含發動者，實際隊長不一定位於第一格。
+    if (cum.type === 3001 && ctx.leaderId == null) return null;
+    const n = ctx.teamCards.filter(card => (cum.type === 3000 || card.id !== ctx.leaderId) && anyTargetMatches(cum.targets, card) === true).length;
     return Math.min(n, cum.max ?? n);
   }
   return null;

@@ -22,9 +22,9 @@
 // 規則假設同 optimize.js：同角色不重複、同一張快照只裝一次、隊長在中間（隊長只影響綜合力，技能順序與位置無關）。
 
 import { resolveCard, resolveSnap, ownedCardIds, ownedSnapIds } from './state.js';
-import { computeTeamPower } from './power.js';
-import { estimateScore, estimateScoreForOrder, snapLiveEffects, SKILL_ORDERS } from './score.js';
-import { makePowerModel, optimizeTeam, LEADER_SLOT } from './optimize.js';
+import { computeTeamPower } from './power.js?v=20261229-1';
+import { estimateScore, estimateScoreForOrder, hasBandLive, snapLiveEffects, SKILL_ORDERS } from './score.js?v=20261229-1';
+import { makePowerModel, optimizeTeam, LEADER_SLOT } from './optimize.js?v=20261229-1';
 import { cardEventBonus, snapEventBonus, teamEventBonus, liveEventReward, scoreRankName } from './event.js';
 
 const R = 10000;
@@ -144,14 +144,15 @@ export function makeEventPairs(idx, state, pc, opts, event, cardIds, snapIds, ca
     o.splice(k, 0, 0);
     return o; // 第 k 個時間窗由位置 0（這張卡）發動，其他是空位
   });
-  const uOf = (cardId, snapId) => {
+  const song = idx.songs.get(pc.musicId);
+  const uOf = (cardId, snapId, mixed = false) => {
     let sig = 'none';
     if (snapId != null) {
-      const fx = snapLiveEffects(idx, resolveSnap(idx, state, snapId), resolveCard(idx, state, cardId).card);
+      const fx = snapLiveEffects(idx, resolveSnap(idx, state, snapId), resolveCard(idx, state, cardId).card, song);
       sig = JSON.stringify([fx.extendSec, fx.cumulative.map((x) => [x.every, x.value, x.max, x.seconds]), fx.convert.map((x) => [x.limit, x.seconds])]);
     }
-    const key = `${cardId}|${sig}`;
-    if (!uCache.has(key)) uCache.set(key, orders.map((o, k) => (estimateScoreForOrder(idx, state, one(cardId, snapId), pc, unit, opts, o).windows[k].extra ?? 0) / c));
+    const key = `${cardId}|${mixed}|${sig}`;
+    if (!uCache.has(key)) uCache.set(key, orders.map((o, k) => (estimateScoreForOrder(idx, state, one(cardId, snapId), pc, unit, mixed ? { ...opts, teamBandId: 0 } : opts, o).windows[k].extra ?? 0) / c));
     return uCache.get(key);
   };
   const snapBonus = new Map(snapIds.map((sid) => [sid, snapEventBonus(idx, state, event, sid).value]));
@@ -160,7 +161,14 @@ export function makeEventPairs(idx, state, pc, opts, event, cardIds, snapIds, ca
     const list = [{ sid: null, a: 0, u: uOf(id, null), bi: 0 }, ...snapIds.map((sid) => ({ sid, a: aOf(id, sid), u: uOf(id, sid), bi: snapBonus.get(sid) }))];
     const amax = Math.max(...list.map((x) => x.a));
     const uW = Array.from({ length: K }, (_, k) => Math.max(...list.map((x) => x.u[k])));
-    cards.set(id, { id, bp: cardEventBonus(idx, state, event, id).value, list, amax, uW, uAll: Math.max(...uW) });
+    const row = { id, bp: cardEventBonus(idx, state, event, id).value, list, amax, uW, uAll: Math.max(...uW) };
+    // 純團版的五個時窗是搜尋上界。混團時另算快照支配關係和各窗貢獻。
+    if (hasBandLive(idx, id)) {
+      const mixed = list.map(x => ({ ...x, u: uOf(id, x.sid, true) }));
+      const maxima = uW.map((_, k) => Math.max(...mixed.map(x => x.u[k])));
+      row.mixed = { ...row, list: mixed, uW: maxima, uAll: Math.max(...maxima) };
+    }
+    cards.set(id, row);
   }
   return { c, K, cards, snapBonus };
 }
@@ -386,10 +394,11 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
   const NL = LAM_OFFSETS.length;
   const rowCache = new Map();
   /** 一張卡可以裝的快照（已剪掉被 ≥5 張全面壓過的）與各種最大值 */
-  const rowOf = (id) => {
-    let row = rowCache.get(id);
+  const rowOf = (id, members) => {
+    const full = E.cards.get(id);
+    const t = full.mixed && members?.some(j => idx.cards.get(j).bandId !== idx.cards.get(id).bandId) ? full.mixed : full;
+    let row = rowCache.get(t);
     if (row) return row;
-    const t = E.cards.get(id);
     const forced = fixedPair.get(id);
     let L = forced != null ? t.list.filter((x) => x.sid === forced) : t.list.filter((x) => x.sid == null || !fixedPairSids.has(x.sid));
     if (forced == null) {
@@ -423,7 +432,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
       m1: new Map(),
       m2: new Map(),
     };
-    rowCache.set(id, row);
+    rowCache.set(t, row);
     return row;
   };
   /** 證書用的表：max_x(λa + q/λ + ν·bi)（which＝1）或 max_x(λa + ν·bi)（which＝2），每個 ν 一格 */
@@ -532,7 +541,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
   // 回傳 { found（比目前最佳好的解，沒有是 null）, done（這一組看完了） }
   const assignSnaps = (members, P0, bp, limit = Infinity, countNodes = true) => {
     snapSearches++;
-    const info = members.map(rowOf);
+    const info = members.map(id => rowOf(id, members));
     const rows = info.map((x) => x.L);
     const order = [...rows.keys()].sort((i, j) => rows[i].length - rows[j].length);
     const n = rows.length;
@@ -726,7 +735,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
     triedSets.add(key);
     const lead = bestLeader(ids);
     const members = [lead.id, ...ids.filter((id) => id !== lead.id)];
-    const info = members.map(rowOf);
+    const info = members.map(id => rowOf(id, members));
     const bp = bpOf(members);
     if (expUb(lead.p + info.reduce((s, x) => s + x.amax, 0), info.map((x) => x.uMax), bp, biUbGlobal) <= best.v + 1e-9) return;
     const r = assignSnaps(members, lead.p, bp, limit, false);
@@ -875,7 +884,7 @@ export function optimizeEventTeam(idx, state, song, pc, event, opts = {}) {
         const members = [leaderId, ...chosen.map((x) => x.id)];
         const bp = bpOf(members);
         const P0 = model.teamPower(leaderId, members);
-        const info = members.map(rowOf);
+        const info = members.map(id => rowOf(id, members));
         const Pub = P0 + info.reduce((s, x) => s + x.amax, 0);
         const ub = expUb(Pub, info.map((x) => x.uMax), bp, biUbGlobal);
         if (ub <= best.v + 1e-9) return;

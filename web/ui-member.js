@@ -1,5 +1,5 @@
 import { h, TYPE_VAR, showTip, hideTip } from './ui-util.js';
-import { icon, cardArt, art, typeIcon } from './ui-music.js';
+import { icon, cardArt, art, typeIcon } from './ui-music.js?v=20261229-1';
 
 // 鎖頭切換鈕：未鎖＝開鎖圖示（淡色），已鎖＝上鎖圖示（強調色）
 const lockIcon = (on) => {

@@ -1,7 +1,7 @@
 import { h } from './ui-util.js';
 import { previewAccount } from './account-preview.js';
 
-export const local = ['127.0.0.1', 'localhost'].includes(globalThis.location?.hostname);
+export const local = false;
 const growthPage = 'https://ournotes.stonebg.cn/global/zh-CN/my-growth/';
 
 export async function convertGrowth(input, game) {
@@ -11,7 +11,7 @@ export async function convertGrowth(input, game) {
   if (!personal) for (const group of ['memberCards', 'supportCards', 'characterRanks', 'bandItems', 'tgw']) {
     if (input.coverage?.[group] !== 'observed') throw Error('缺少 ' + group + '，請重新讀取完整養成。');
   }
-  const levels = personal ? null : await fetch('data/account-progress.json').then(r => r.json());
+  const levels = personal ? null : await fetch('data/account-progress.json?v=20261229-1').then(r => r.json());
   const empty = { cards: {}, snaps: {}, account: { characterRanks: {}, bandItemLevels: {} } };
   const { bundle, problems, warnings } = previewAccount(input, game, empty, levels);
   if (!bundle || warnings.length) throw Error('無法核對養成資料，' + (problems[0] || warnings[0]));
@@ -49,7 +49,7 @@ export function hasAccount(bundle, game) {
     (bundle.accountReady === true && !Object.keys(s.cards).length && !Object.keys(s.snaps).length);
 }
 
-export function buildWelcome(onImport, logo) {
+export function buildWelcome(onImport, logo, update) {
   const status = h('p', { role: 'status' });
   const select = h('button', { class: 'primary', onclick: () => file.click() }, '匯入 JSON 開始組隊');
   const file = h('input', { type: 'file', hidden: true, accept: '.json,application/json',
@@ -76,6 +76,6 @@ export function buildWelcome(onImport, logo) {
     h('section', {},
       h('h2', {}, '2　選擇備份檔'),
       h('p', {}, '可使用 OtoNote 養成 JSON 或工作台匯出的帳號 JSON。'),
-      file, select, status),
+      file, select, status, update),
     h('small', {}, '卡庫只儲存在這個瀏覽器。關閉所有無痕視窗後，下次需要重新匯入。'));
 }

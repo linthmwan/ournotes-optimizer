@@ -11,9 +11,9 @@
 // 規則假設：同一角色不能重複上場；隊長固定在中間（slot 2）。
 
 import { resolveCard, ownedCardIds, ownedSnapIds } from './state.js';
-import { computeTeamPower } from './power.js';
-import { estimateScore, liveSkillRates, windowRange } from './score.js';
-import { LEADER_STAT_EFFECTS, anyTargetMatches, evalCondition, evalCumulativeCount } from './skills.js';
+import { computeTeamPower } from './power.js?v=20261229-1';
+import { estimateScore, liveSkillRates, windowRange } from './score.js?v=20261229-1';
+import { LEADER_STAT_EFFECTS, anyTargetMatches, evalCondition, evalCumulativeCount } from './skills.js?v=20261229-1';
 
 const LEADER_SLOT = 2;
 const R = 10000;

@@ -1,7 +1,7 @@
 // 帳號資料抽屜：載入我的帳號、全卡池滿等、匯入／匯出 JSON、逐張編輯（ui-holdings.js）、更新說明。
-import { local } from './otonote-link.js';
+import { local } from './otonote-link.js?v=20261229-1';
 import { h, trapFocus } from './ui-util.js';
-import { buildHoldings } from './ui-holdings.js';
+import { buildHoldings } from './ui-holdings.js?v=20261229-1';
 
 export function buildDrawer({ idx, game, A, act, drawerSummary }) {
   const body = h('div', { class: 'db' });

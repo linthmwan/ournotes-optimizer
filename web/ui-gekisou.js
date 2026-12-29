@@ -1,9 +1,9 @@
-import * as E from '../src/engine/index.js';
+import * as E from '../src/engine/index.js?v=20261229-1';
 import { h, fmt, hideTip } from './ui-util.js';
-import { cover, typeIcon } from './ui-music.js';
-import { memberSlot } from './ui-member.js';
-import { openTeamPicker } from './ui-picker.js';
-import { arenaSlotDetails, rescoreArenaTeam, sameLineup, swapArenaMembers } from './arena-swap.js';
+import { cover, typeIcon } from './ui-music.js?v=20261229-1';
+import { memberSlot } from './ui-member.js?v=20261229-1';
+import { openTeamPicker } from './ui-picker.js?v=20261229-1';
+import { arenaSlotDetails, rescoreArenaTeam, sameLineup, swapArenaMembers } from './arena-swap.js?v=20261229-1';
 
 // 由各排獨立處理指標，避免把角色拖進另一支隊伍。輕點仍開啟換卡清單。
 function enableMemberDrag(grid, swap) {
@@ -125,7 +125,7 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
     cancel();
     error = '';
     pending = ids;
-    const job = new Worker(new URL('./gekisou-worker.js', import.meta.url), { type: 'module' });
+    const job = new Worker(new URL('./gekisou-worker.js?v=20261229-1', import.meta.url), { type: 'module' });
     worker = job;
     function fail(msg) {
       if (worker !== job) return;
@@ -148,7 +148,7 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
       render(opts);
     };
     const previous = ids.length + results.size === songs().length ? results : new Map();
-    job.postMessage({ state: A.state, diff: A.diff, ids, opts, previous });
+    job.postMessage({ game: idx.game, state: A.state, diff: A.diff, ids, opts, previous });
     render(opts);
   }
   function choose(label, items, value, change) {
@@ -234,7 +234,7 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
   }
   function teamCard(title, row, text, actions, reference) {
     const { team, score } = row;
-    const members = arenaSlotDetails(idx, A.state, team, A.opts.life);
+    const members = arenaSlotDetails(idx, A.state, team, A.opts.life, idx.songs.get(songId));
     const grid = h('div', { class: 'slots' + (expanded ? ' expanded' : '') }, members.map(d => memberSlot(idx, d, actions)));
     if (actions?.swap) enableMemberDrag(grid, actions.swap);
     const guards = members.filter(d => d.snap?.guard);

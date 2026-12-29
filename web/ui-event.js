@@ -2,25 +2,25 @@
 // 下面的「進階」是原本的做法：本期活動、每欄的 pt／獎章加成標籤、評價分布、每場 pt／獎章／挑戰 pt（可選加速數）、活動編隊結果與比較、全曲目排行。
 // 資料邏輯在 event-model.js；計算由 app.js 串接（活動編隊在 Web Worker）。
 import { h, fmt, TYPE_VAR } from './ui-util.js';
-import { eventRecommendations } from './event-recommend.js?v=20261223-2';
-import * as EM from './event-model.js?v=20261223-2';
-import { icon, cover, bandArt, rankBadge } from './ui-music.js';
-import { memberSlot } from './ui-member.js';
-import { slotDetails } from './workbench-model.js';
-import { openTeamPicker } from './ui-picker.js';
-import { stateFingerprint } from '../src/engine/index.js';
-import { matchesTitle, songTitle } from './songtable-model.js';
+import { eventRecommendations } from './event-recommend.js?v=20261229-1';
+import * as EM from './event-model.js?v=20261229-1';
+import { icon, cover, bandArt, rankBadge } from './ui-music.js?v=20261229-1';
+import { memberSlot } from './ui-member.js?v=20261229-1';
+import { slotDetails } from './workbench-model.js?v=20261229-1';
+import { openTeamPicker } from './ui-picker.js?v=20261229-1';
+import { stateFingerprint } from '../src/engine/index.js?v=20261229-1';
+import { matchesTitle, songTitle } from './songtable-model.js?v=20261229-1';
 
-export function buildEvent({ idx, A, act, loadChart }) {
+export function buildEvent({ idx, A, act, loadChart, update }) {
   const el = h('section', { class: 'panel event-panel', 'aria-label': '活動模式' });
   const pct = (x) => `${Number.isInteger(x) ? x : x.toFixed(1)}%`;
   const one = (x) => (x >= 100 ? fmt(x) : x.toFixed(1));
 
   // 編輯只屬於目前的活動、樂曲與目標。保留手動隊，改變加速、消耗或 SKIP 評價時重新計價。
   let edit, expanded = false;
-  function eventLineup(team, handlers, tags) {
+  function eventLineup(team, handlers, tags, song = A.song()) {
     return h('div', { class: 'slots' + (expanded ? ' expanded' : '') },
-      slotDetails(idx, A.state, team).map(d => memberSlot(idx, d, { ...handlers, tags, manualLocks:true })));
+      slotDetails(idx, A.state, team, song).map(d => memberSlot(idx, d, { ...handlers, tags, manualLocks:true })));
   }
   function editor(song, original, opts) {
     const event = A.event.status.event;
@@ -150,7 +150,7 @@ export function buildEvent({ idx, A, act, loadChart }) {
     if (!t || EM.eventTableStale(t,A.state,A.event.status.event)) return h('div', { class: 'note' }, '請先開啟「推薦歌曲」計算目前卡庫的排行。');
     if (A.event.objective === 'mix' && waitingForLoss(t))
       return h('div', { class:'note' }, '請至「推薦歌曲 → 兩者兼顧」計算全曲排行。');
-    const rows = EM.topSongs(t, A.event.objective, A.event.boost, 10, id => EM.songPlayable(idx, id));
+    const rows = EM.topSongs(t, A.event.objective, A.event.boost, 10, id => EM.songPlayable(idx, id), idx);
     return h('div', {},
       h('div', { class: 'tbl-wrap' },
         h('table', { class: 'ev-top' },
@@ -252,7 +252,7 @@ export function buildEvent({ idx, A, act, loadChart }) {
       : idx.game.songs.filter(r=>EM.songPlayable(idx,r.id));
     else if(challenge) rows=cv?.songs ?? [];
     else if(goal==='trial') rows=tv?.songs ?? [];
-    else rows=EM.goalSongs(t,goal,A.event.boost,Infinity,id=>EM.songPlayable(idx,id));
+    else rows=EM.goalSongs(t,goal,A.event.boost,Infinity,id=>EM.songPlayable(idx,id),idx);
     const key=skip&&challenge?'skipChallenge':goal;
     pick=rows.find(r=>r.id===A.event.pick[key])??rows[0];
     const status = !skip && recommendations.message();
@@ -321,12 +321,14 @@ export function buildEvent({ idx, A, act, loadChart }) {
     const info=skip ? h('p',{class:'note'},'按本期加成選卡。評價由你指定，挑戰演出以本期紀錄為準。'):
       h('details',{class:'report'},h('summary',{},'活動報酬與隊伍明細'),
         h('div',{class:'panel'},'綜合力 '+fmt(pick.power),
-          trial ? ' · 已達 '+tv.reached+' / '+tv.steps.length+' 級'+(tv.next?' · 距下一級 '+fmt(tv.next-tv.total):'') :
+          trial ? !tv.steps.length ? ' · 公開資料尚無試煉分數門檻' : ' · 已達 '+tv.reached+' / '+tv.steps.length+' 級'+(tv.next?' · 距下一級 '+fmt(tv.next-tv.total):'') :
           ' · '+pick.ranks.map(([rank,p])=>idx.game.eventCommon.scoreRankNames[rank]+' '+Math.round(p*100)+'%').join(' / '),
           challenge && cv.missing.length>0 && h('p',{},'缺少譜面 · '+cv.missing.join('、'))));
     return [header,notice,head,!skip && EM.eventTableStale(t,A.state,ev) && h('div',{class:'warn'},'活動總表與帳號或期別不符，請改用自選歌曲重算。'),
       h('div',{class:'team-head'},h('h2',{},icon('team',21),manual.changed?'手動隊伍':skip?'SKIP 專用隊':'推薦隊伍'),manual.controls),
-      eventLineup(team,manual.handlers,tags),summary,info];
+      eventLineup(team,manual.handlers,tags,song),summary,
+      !skip && challenge && ev.challengeMusics.some(m => m.songId === song.id && m.musicType === 99) &&
+        h('p',{class:'note'},'本曲挑戰屬性為 99，暫按無屬性試算。拿手樂曲加成仍計入，綜合力請以遊戲為準。'),info];
   }
 
   function render() {
@@ -341,8 +343,13 @@ export function buildEvent({ idx, A, act, loadChart }) {
     boostSel.value = String(A.event.boost);
     const res = A.event.result;
     let parts = [
-      h('h2', {}, '活動模式', h('span', { class: 'note', style: 'font-weight:400;letter-spacing:0' }, st.text)),
+      h('div', { class: 'ev-ctl' }, h('h2', {}, '活動模式', h('span', { class: 'note', style: 'font-weight:400;letter-spacing:0' }, st.text)), update),
     ];
+    if (ev) {
+      const bands = new Set(ev.effects.filter(e => e.resource === 3 && e.bonusType === 1 && e.bandId).map(e => e.bandId));
+      if (bands.size > 1) parts.push(h('div', { class: 'note' },
+        '跨團快照暫按每個符合的樂團各加一次，獎章加成請以遊戲編隊畫面為準。'));
+    }
     if (!ev) {
       edit=null;
       el.replaceChildren(...parts);

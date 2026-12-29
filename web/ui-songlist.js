@@ -1,8 +1,8 @@
 // 左欄「選歌」：搜尋、樂團 chips、排序、歌單（上下鍵移動、Enter 載入）、底部總表狀態與重算。
-import * as W from './workbench-model.js';
+import * as W from './workbench-model.js?v=20261229-1';
 import { h, fmt, debounce } from './ui-util.js';
-import { icon, cover, rankBadge } from './ui-music.js';
-import * as M from './songtable-model.js';
+import { icon, cover, rankBadge } from './ui-music.js?v=20261229-1';
+import * as M from './songtable-model.js?v=20261229-1';
 
 export function buildSongList({ idx, game, A, onSelect, onRebuild, onCancelRebuild, onClearSaved }) {
   const S = { cursor: null, rows: [], building: false };

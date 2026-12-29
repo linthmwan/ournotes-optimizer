@@ -1,6 +1,7 @@
-import { arenaSong, computeTeamPower, estimateGekisouScore, optimizeGekisouTeam, resolveCard, resolveSnap, MISSION_NAMES } from '../src/engine/index.js';
-import { evalCondition } from '../src/engine/skills.js';
-import { slotDetails } from './workbench-model.js';
+import { arenaSong, computeTeamPower, estimateGekisouScore, optimizeGekisouTeam, resolveCard, resolveSnap, MISSION_NAMES } from '../src/engine/index.js?v=20261229-1';
+import { teamBand } from '../src/engine/score.js?v=20261229-1';
+import { evalCondition } from '../src/engine/skills.js?v=20261229-1';
+import { slotDetails } from './workbench-model.js?v=20261229-1';
 
 // 部分原始技能文字含未替換的參數，依試算使用的效果與觸發條件顯示。
 const duration = e => e.seconds == null || e.seconds >= 9999 ? '整段' : e.seconds + ' 秒';
@@ -19,15 +20,17 @@ function cardEffect(e) {
   }
 }
 
-export function arenaSlotDetails(idx, state, team, lifeAtActivation = 1000) {
-  return slotDetails(idx, state, team).map(d => {
+export function arenaSlotDetails(idx, state, team, lifeAtActivation = 1000, song) {
+  const teamBandId = teamBand(idx, team.slots);
+  return slotDetails(idx, state, team, song).map(d => {
     if (d.empty) return d;
     const { card, gekisouSkillLevel: level } = resolveCard(idx, state, d.cardId);
     const skill = idx.skills.gekisou[card.gekisouSkillId];
     const effects = skill?.levels[level]?.effects ?? [];
     const lines = effects.flatMap(e => {
       const life = [...(e.condition ?? []), ...(e.trigger?.condition ?? [])].filter(c => c.type === 2001);
-      if (!evalCondition(life, { lifeAtActivation })) return [];
+      if (!evalCondition(life, { lifeAtActivation }) ||
+          !evalCondition(e.condition?.filter(c => c.type === 3001), { teamBandId })) return [];
       const text = cardEffect(e);
       return text ? [(life.length ? 'LIFE ' + lifeAtActivation + ' · ' : '') + text] : [];
     });
@@ -35,7 +38,7 @@ export function arenaSlotDetails(idx, state, team, lifeAtActivation = 1000) {
       assumed: state.cards?.[d.cardId]?.gekisouSkillLevel == null };
     d.skillText = [skill?.name, ...lines].filter(Boolean).join('｜');
     if (d.snap) {
-      const info = arenaSnapInfo(idx, state, card, d.snapId);
+      const info = arenaSnapInfo(idx, state, card, d.snapId, song);
       d.snap.skillLevels = info.levels;
       d.snap.effects = info.details;
       d.snap.guard = info.guard;
@@ -47,7 +50,7 @@ export function arenaSlotDetails(idx, state, team, lifeAtActivation = 1000) {
 }
 
 // 依實際突破等級和裝備者的樂團判斷，不能把同一技能的兩個條件分支相加。
-export function arenaSnapInfo(idx, state, member, snapId) {
+export function arenaSnapInfo(idx, state, member, snapId, song) {
   if (snapId == null) return { text: '', guard: false };
   const { snap, rank } = resolveSnap(idx, state, snapId);
   const levels = idx.curves.snapRank[snap.rankGroup][rank].gekisouSkillLevels;
@@ -56,11 +59,11 @@ export function arenaSnapInfo(idx, state, member, snapId) {
   const effects = snap.gekisouSkillIds.map((id, i) => {
     const skill = idx.skills.gekisouSnap[id];
     const candidates = skill?.levels[levels[i] ?? 1]?.effects ?? [];
-    const e = candidates.find(effect => evalCondition(effect.condition?.filter(c => c.type !== 4011), { member }) === true);
+    const e = candidates.find(effect => evalCondition(effect.condition?.filter(c => c.type !== 4011), { member, song }) === true);
     if (e?.type === 12004) guard = true;
     for (const candidate of candidates) {
-      const band = candidate.condition?.find(c => c.type === 5000);
-      const label = band && !band.negate ? idx.bands.get(band.targets[0].bandId)?.name : '一般';
+      const band = candidate.condition?.find(c => c.type === 5000 || c.type === 4013);
+      const label = band && !band.negate ? idx.bands.get(band.targets[0].bandId)?.name + (band.type === 4013 ? '樂曲' : '') : '一般';
       const prefix = band ? label + (candidate === e ? '（生效中）' : '') + ' · ' : '';
       details.push(prefix + describeSnapEffect(skill, candidate));
     }

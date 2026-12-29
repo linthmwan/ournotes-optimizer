@@ -1,7 +1,7 @@
 // 全曲目最佳隊伍總表（一般演出）：對每首歌跑自動編隊（前 3 名），再算「只存 k 隊」時各首用其中最好一隊的損失。
 // Node 腳本（tools/build-song-table.mjs）與瀏覽器（「重新計算總表」）共用。可分批執行、回報進度、取消。
 
-import { optimizeTeam, evaluateTeam } from './optimize.js';
+import { optimizeTeam, evaluateTeam } from './optimize.js?v=20261229-1';
 import { stateFingerprint } from './fingerprint.js';
 
 export const SONG_TABLE_TOP_N = 3; // 每首另外留前 3 名（看「差不多」與當作存隊的候選）
@@ -157,6 +157,7 @@ export async function buildSongTableData(idx, state, songs, opts = {}) {
     _about:
       '全曲目最佳隊伍總表（一般演出、EXPERT、ALL PERFECT、LIFE ≥ 900）。' + (opts.source ?? '') +
       '帳號資料有變（升級、新卡）就要重算。分數是 120 種技能順序的平均，min／max 是 120 種的範圍。',
+    version: idx.game.meta?.builtAt,
     generatedAt: new Date().toISOString(),
     accountFingerprint: stateFingerprint(state),
     noisePct: NOISE * 100,

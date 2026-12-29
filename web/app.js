@@ -1,26 +1,28 @@
 // 組隊工作台：左欄選歌 → 主區直接給推薦隊伍＋分數；可鎖卡／鎖快照、手動換、看分數分布、存隊建議；帳號資料在抽屜裡。
 // 資料邏輯在 workbench-model.js／songtable-model.js（不碰 DOM、有測試），這裡只負責狀態與串接畫面模組。
-import { buildWebImport, buildWelcome, hasAccount, local, convertGrowth } from './otonote-link.js?v=20261220-2';
-import * as E from '../src/engine/index.js';
+import { buildWebImport, buildWelcome, hasAccount, local, convertGrowth } from './otonote-link.js?v=20261229-1';
+import * as E from '../src/engine/index.js?v=20261229-1';
 import { h, fmt, store, debounce, toast, nextFrame, switcher } from './ui-util.js';
-import { icon, cover } from './ui-music.js';
-import * as W from './workbench-model.js';
-import * as M from './songtable-model.js';
-import { buildSongList } from './ui-songlist.js';
-import { buildTeam } from './ui-team.js';
-import { buildScore } from './ui-score.js';
-import { buildSaved } from './ui-saved.js';
-import { buildDrawer } from './ui-drawer.js';
-import { buildAnalysis } from './ui-analysis.js';
-import { buildTimeline } from './ui-timeline.js';
-import { buildWhy } from './ui-why.js';
-import { buildGrowth } from './ui-growth.js';
-import * as X from './analysis-model.js';
-import { buildEvent } from './ui-event.js?v=20261223-2';
-import { buildGekisou } from './ui-gekisou.js';
-import * as EM from './event-model.js?v=20261223-2';
-import { buildCustomEvent, eventPolicy, customEventChoice } from '../src/engine/event-frontier.js?v=20261223-2';
-import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261223-2';
+import { chartData } from './chart-data.js?v=20261229-1';
+import { loadCatalog, updateControl, showUpdateResult } from './catalog.js?v=20261229-1';
+import { icon, cover, catalogArt } from './ui-music.js?v=20261229-1';
+import * as W from './workbench-model.js?v=20261229-1';
+import * as M from './songtable-model.js?v=20261229-1';
+import { buildSongList } from './ui-songlist.js?v=20261229-1';
+import { buildTeam } from './ui-team.js?v=20261229-1';
+import { buildScore } from './ui-score.js?v=20261229-1';
+import { buildSaved } from './ui-saved.js?v=20261229-1';
+import { buildDrawer } from './ui-drawer.js?v=20261229-1';
+import { buildAnalysis } from './ui-analysis.js?v=20261229-1';
+import { buildTimeline } from './ui-timeline.js?v=20261229-1';
+import { buildWhy } from './ui-why.js?v=20261229-1';
+import { buildGrowth } from './ui-growth.js?v=20261229-1';
+import * as X from './analysis-model.js?v=20261229-1';
+import { buildEvent } from './ui-event.js?v=20261229-1';
+import { buildGekisou } from './ui-gekisou.js?v=20261229-1';
+import * as EM from './event-model.js?v=20261229-1';
+import { buildCustomEvent, eventPolicy, customEventChoice } from '../src/engine/event-frontier.js?v=20261229-1';
+import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261229-1';
 
 const PREFIX = 'ournotes-optimizer:';
 const DIFF_LABEL = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', expert: 'EXPERT' };
@@ -29,9 +31,11 @@ const root = document.getElementById('app');
 
 export async function boot() {
   const [game, login] = await Promise.all([
-    fetch('data/game.json').then(response => response.json()),
-    local ? import('./ui-otonote.js') : null,
+    loadCatalog(),
+    null,
   ]);
+  Object.assign(catalogArt, game.catalogArt);
+  const updated = showUpdateResult();
   let initial;
   try { initial = JSON.parse(store.get(PREFIX + 'bundle')); } catch {}
   if (!local && !hasAccount(initial, game)) {
@@ -41,10 +45,10 @@ export async function boot() {
       const bundle = growth ? { state: await convertGrowth(data, game) } : data;
       if (!hasAccount(bundle, game)) throw Error('找不到可用的卡庫，請確認備份檔與遊戲版本。');
       start(game, null, bundle, true);
-    }, icon('wave', 32)));
+    }, icon('wave', 32), updateControl(game)));
     return;
   }
-  start(game, login?.buildOtoNote, initial);
+  start(game, login?.buildOtoNote, initial, updated);
 }
 
 function normState(s) {
@@ -189,7 +193,11 @@ function start(game, localLogin, initial, imported = false) {
   timeline = buildTimeline({ A, onOrderChange: () => score.renderHist() });
   const why = buildWhy({ idx, A, act });
   const growth = buildGrowth({ idx, A, loadChart: (song, diff) => loadChart(song, diff) });
-  const eventPanel = buildEvent({ idx, A, act, loadChart });
+  const update = updateControl(game, () => {
+    clearTimeout(saveT);
+    localStorage.setItem(PREFIX + 'bundle', JSON.stringify(bundle()));
+  });
+  const eventPanel = buildEvent({ idx, A, act, loadChart, update });
   const stage = buildGekisou({ idx, A, renderTopbar, loadChart });
   function hidePlanner() {
     saved.el.hidden = true;
@@ -336,9 +344,7 @@ function start(game, localLogin, initial, imported = false) {
   async function loadChart(song = A.song(), diff = A.diff) {
     const key = song.id + ':' + diff;
     if (A.pcCache.has(key)) return A.pcCache.get(key);
-    const res = await fetch('data/' + song.charts[diff].file);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const pc = E.prepareChart(idx, await res.json());
+    const pc = E.prepareChart(idx, await chartData(song.charts[diff]));
     A.pcCache.set(key, pc);
     return pc;
   }
@@ -574,14 +580,15 @@ function start(game, localLogin, initial, imported = false) {
       }
     };
     try {
-      eventWorker ??= new Worker(new URL('./event-worker.js?v=20261223-2', import.meta.url), { type: 'module' });
+      const first = !eventWorker;
+      eventWorker ??= new Worker(new URL('./event-worker.js?v=20261229-1', import.meta.url), { type: 'module' });
       eventWorker.onmessage = ({ data }) => {
         if (data.id !== job) return;
         if (data.error) fail(data.error);
         else finish(data.result);
       };
       eventWorker.onerror = e => { e.preventDefault?.(); fail(e.message || 'Worker 錯誤'); };
-      eventWorker.postMessage({ id: job, songId: song.id, diff: A.diff, eventId: ev.id, state: A.state,
+      eventWorker.postMessage({ game: first ? game : undefined, id: job, songId: song.id, diff: A.diff, eventId: ev.id, state: A.state,
         fingerprint: input.fingerprint, opts, knownFrontier });
     } catch {
       await nextFrame();
@@ -598,14 +605,16 @@ function start(game, localLogin, initial, imported = false) {
   function chooseTable() {
     let cached = null;
     try { cached = JSON.parse(store.get(PREFIX + 'songtable') || 'null'); } catch (e) { cached = null; }
-    const p = M.pickTable(A.fileTable, cached, A.state);
+    const current = t => t?.songs?.length === game.songs.length &&
+      (t.version ? t.version === game.meta.builtAt : Date.parse(t.generatedAt) >= Date.parse(game.meta.builtAt)) ? t : null;
+    const p = M.pickTable(current(A.fileTable), current(cached), A.state);
     A.table = !local && p.table?.accountFingerprint !== E.stateFingerprint(A.state) ? null : p.table;
     A.tableSource = p.source;
     if (A.table) A.k = M.validK(A.table, A.k);
   }
   function browserSongTable(state, options) {
     if (local || !globalThis.Worker) return M.rebuildSongTable(idx,state,s => loadChart(s,'expert'),options);
-    const worker = new Worker(new URL('./songtable-worker.js?v=20261220-2',import.meta.url),{type:'module'});
+    const worker = new Worker(new URL('./songtable-worker.js?v=20261229-1',import.meta.url),{type:'module'});
     return new Promise((resolve,reject) => {
       options.signal.addEventListener('abort', () => reject(options.signal.reason), {once:true});
       worker.onerror = () => reject(Error('無法啟動歌曲總表計算，請重新載入。'));
@@ -732,14 +741,16 @@ function start(game, localLogin, initial, imported = false) {
         M.fetchSongTable().catch(() => null), EM.fetchEventTable(),
       ]);
     }
+    if (A.event.table?.version !== game.meta.builtAt) A.event.table = null;
     try {
       const cached = JSON.parse(store.get(PREFIX + 'otonote-events'));
-      if (cached && !EM.eventTableStale(cached, A.state, A.event.status.event)) A.event.table = cached;
+      if (cached?.version === game.meta.builtAt && !EM.eventTableStale(cached, A.state, A.event.status.event)) A.event.table = cached;
     } catch {}
     chooseTable();
     saved.render();
     await selectSong(A.songId, { keepTeam: hadTeam });
-    if (imported && !A.table) rebuildTable();
+    // 網頁版沒有預先產生的總表。網站更新讓舊版快取失效時，也要用已匯入的卡庫重算。
+    if (!A.table && (!local || imported || game.catalogTitles)) rebuildTable();
     sync.resume?.();
   })();
 }

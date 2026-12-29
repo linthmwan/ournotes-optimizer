@@ -14,7 +14,7 @@
 // 編組畫面每個位置顯示的面板值 = B + 快照 + 屬性連結 + 樂團道具（不含隊長技能與 T.G.W CARD）。
 
 import { resolveCard, resolveSnap } from './state.js';
-import { LEADER_STAT_EFFECTS, anyTargetMatches, evalCondition, evalCumulativeCount } from './skills.js';
+import { LEADER_STAT_EFFECTS, anyTargetMatches, evalCondition, evalCumulativeCount } from './skills.js?v=20261229-1';
 
 const R = 10000;
 /**
@@ -110,7 +110,7 @@ export function computeTeamPower(idx, state, team, song) {
         continue;
       }
       if (!condOk) continue;
-      const count = evalCumulativeCount(e.cumulative, { teamCards });
+      const count = evalCumulativeCount(e.cumulative, { teamCards, leaderId: leaderRc.card.id });
       if (count === null) {
         unsupported.push(`隊長技能累加條件類型 ${e.cumulative?.type}`);
         continue;

@@ -1,4 +1,4 @@
-import * as E from '../src/engine/index.js';
+import * as E from '../src/engine/index.js?v=20261229-1';
 import { h, debounce, switcher } from './ui-util.js';
 
 // 持有資料編輯（帳號資料抽屜裡）。state 直接改在 A.state 上，改完呼叫 onChange。

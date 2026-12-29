@@ -12,7 +12,7 @@
 //   - 【判定】的「出現 GOOD 以下前」只看技能發動之後、時段之內；發動前的 MISS 不影響
 //   - LIFE 不會自然回復；快照的「LIFE 回復」沒算（只會讓 LIFE 更高）
 //   - 「BAD 以下轉 GOOD」的快照沒算（會讓窗內的 MISS 不斷連擊；目前帳號的隊伍沒用到時不影響）
-import { estimateScoreForOrder, SKILL_ORDERS, liveSkillRates } from './score.js';
+import { estimateScoreForOrder, SKILL_ORDERS, liveSkillRates } from './score.js?v=20261229-1';
 import { resolveCard } from './state.js';
 
 /**

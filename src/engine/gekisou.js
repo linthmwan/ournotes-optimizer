@@ -1,8 +1,8 @@
 // 激奏舞台試算。名次是外部情境，挑戰成績與區間得分分開計算。
 // 公式來源、抽樣假設與驗證範圍見 docs/gekisou.md。
 import { resolveCard, resolveSnap } from './state.js';
-import { evalCondition } from './skills.js';
-import { estimateScoreForOrder, lowerBound, SKILL_ORDERS } from './score.js';
+import { evalCondition } from './skills.js?v=20261229-1';
+import { estimateScoreForOrder, teamBand, lowerBound, SKILL_ORDERS } from './score.js?v=20261229-1';
 import { prepareLuck } from './gekisou-luck.js';
 import { cardLabel } from './gamedata.js';
 
@@ -16,7 +16,7 @@ export function missionPattern(m) {
 }
 
 // 技能類型直接讀技能本身。部分技能的觸發條件只有 LIFE／COMBO，沒有 mission target。
-function slotEffects(idx, state, slot, life, missions, warnings, unsupported) {
+function slotEffects(idx, state, slot, life, missions, warnings, unsupported, teamBandId, song) {
   const rc = resolveCard(idx, state, slot.cardId);
   const member = rc.card;
   const out = [];
@@ -26,7 +26,7 @@ function slotEffects(idx, state, slot, life, missions, warnings, unsupported) {
     for (const e of skill.levels[level].effects) {
       const trigger = e.trigger?.condition ?? [];
       const cond = [...(e.condition ?? []).filter(c => c.type !== 4011), ...trigger.filter(c => c.type === 2001)];
-      const ok = evalCondition(cond, { member, lifeAtActivation: life });
+      const ok = evalCondition(cond, { member, lifeAtActivation: life, teamBandId, song });
       if (ok === null) unsupported.push('未支援的條件 ' + skill.name);
       if (!ok || [3004, 12004].includes(e.type)) continue; // 假設全連
       if (![12000, 12006, 13000, 13002, 13005, 4004, 11001, 11002, 11003, 11005, 2000, 2001].includes(e.type)) {
@@ -130,19 +130,21 @@ export function createGekisouEvaluator(idx, state, pc, opts = {}) {
   const sections = missions.map((m, k) => prepareSection(idx, pc, k, m, perfect, clamp(opts.justRate ?? 0.3)));
   const cache = new Map();
   const settings = { perfectRate: perfect, lifeAtActivation: opts.lifeAtActivation ?? 1000 };
-  function pair(slot) {
-    const key = slot.cardId + ':' + slot.snapId;
+  const song = idx.songs.get(pc.musicId);
+  function pair(slot, teamBandId) {
+    const key = slot.cardId + ':' + slot.snapId + ':' + teamBandId;
     if (cache.has(key)) return cache.get(key);
     const trace = new Float64Array(pc.n);
-    const normal = estimateScoreForOrder(idx, state, { slots: [slot] }, pc, { total: 1 / c }, settings, [0,0,0,0,0], trace);
+    const normal = estimateScoreForOrder(idx, state, { slots: [slot] }, pc, { total: 1 / c }, { ...settings, teamBandId }, [0,0,0,0,0], trace);
     const { warnings, unsupported } = normal;
-    const effects = slotEffects(idx, state, slot, settings.lifeAtActivation, missions, warnings, unsupported);
+    const effects = slotEffects(idx, state, slot, settings.lifeAtActivation, missions, warnings, unsupported, teamBandId, song);
     const data = { trace, extra: normal.rawTotal - normal.rawNoSkill, effects, warnings, unsupported };
     cache.set(key, data);
     return data;
   }
   return (team, power, orderRange = false) => {
-    const pairs = team.slots.filter(s => s.cardId).map(pair);
+    const teamBandId = teamBand(idx, team.slots);
+    const pairs = team.slots.filter(s => s.cardId).map(s => pair(s, teamBandId));
     const effects = pairs.flatMap(p => p.effects);
     const curves = sections.map(section => section(effects));
     const unit = power.total * c;

@@ -1,6 +1,6 @@
 // 分析區的資料（技能時間軸、為什麼是這隊）。不碰 DOM；測試：tests/analysis-model.test.mjs。
-import * as E from '../src/engine/index.js';
-import { estimateScore, estimateScoreForOrder, SKILL_ORDERS } from '../src/engine/score.js';
+import * as E from '../src/engine/index.js?v=20261229-1';
+import { estimateScore, estimateScoreForOrder, SKILL_ORDERS } from '../src/engine/score.js?v=20261229-1';
 
 /**
  * 技能時間軸。演出技能的發動順序有 120 種（等機率），每個成員在 5 個發動時間點各有 1/5 機率。

@@ -19,9 +19,9 @@
 // 規則假設同 optimize.js：同角色不重複、同一張快照只裝一次。
 
 import { resolveCard, ownedCardIds, ownedSnapIds } from './state.js';
-import { computeTeamPower } from './power.js';
+import { computeTeamPower } from './power.js?v=20261229-1';
 import { cardEventBonus, snapEventBonus, teamEventBonus, challengeEventReward, challengeTeamPower, scoreRankName, teamStatBonus } from './event.js';
-import { teamOrderScores } from './event-optimize.js';
+import { teamOrderScores } from './event-optimize.js?v=20261229-1';
 
 const R = 10000;
 const LEADER_SLOT = 2;

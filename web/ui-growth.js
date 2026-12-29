@@ -1,7 +1,7 @@
 // 養成建議（試算、未實測）：單步升級後重新編隊，最佳分數增加多少。這首歌／全曲目平均。只報分數增益，不報素材成本。
 import { h, fmt, toast } from './ui-util.js';
-import * as G from './growth-model.js';
-import * as E from '../src/engine/index.js';
+import * as G from './growth-model.js?v=20261229-1';
+import * as E from '../src/engine/index.js?v=20261229-1';
 
 export function buildGrowth({ idx, A, loadChart }) {
   const S = { song: null, all: null, running: null, ctl: null, progress: null, scope: 'relevant' };

@@ -104,6 +104,11 @@ export default {
     "青春コンプレックス",
     "Seishun Complex"
   ],
+  "100024": [
+    "黒のバースデイ(MyGO!!!!! ver.)",
+    "黑色生日(MyGO!!!!! ver.)",
+    "Black Birthday (MyGO!!!!! ver.)"
+  ],
   "100026": [
     "Ave Mujica",
     "Ave Mujica",
@@ -204,6 +209,11 @@ export default {
     "ファタール",
     "Fatal"
   ],
+  "100048": [
+    "潜在表明(Ave Mujica ver.)",
+    "潛在表明(Ave Mujica ver.)",
+    "Senzai Hyoumei (Ave Mujica ver.)"
+  ],
   "100050": [
     "†animaるパーティ†開催中†",
     "†動物派對†正在舉行†",
@@ -278,6 +288,11 @@ export default {
     "UNDEAD",
     "UNDEAD",
     "UNDEAD"
+  ],
+  "100065": [
+    "ずうっといっしょ！",
+    "ずうっといっしょ！",
+    "ALWAYS BE WITH YOU XD"
   ],
   "100066": [
     "ちゅ、多様性。",
@@ -508,6 +523,11 @@ export default {
     "ライド・オン・プライド！",
     "Ride on Pride!",
     "Ride on Pride!"
+  ],
+  "100126": [
+    "オーバーライド",
+    "Override",
+    "Override"
   ],
   "100201": [
     "世点彩",

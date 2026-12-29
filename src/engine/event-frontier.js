@@ -1,10 +1,10 @@
 // 一般演出。所有報酬以整數分子比較，共同分母為 120 × 10000。
 import { cardEventBonus, snapEventBonus } from './event.js';
 import { ownedCardIds, ownedSnapIds } from './state.js';
-import { LEADER_STAT_EFFECTS } from './skills.js';
-import { makePowerModel } from './optimize.js';
-import { SKILL_ORDERS } from './score.js';
-import { evaluateEventTeam, makeEventPairs, eventComparisonTeams, pointFloor } from './event-optimize.js?v=20261223-2';
+import { LEADER_STAT_EFFECTS } from './skills.js?v=20261229-1';
+import { makePowerModel } from './optimize.js?v=20261229-1';
+import { SKILL_ORDERS } from './score.js?v=20261229-1';
+import { evaluateEventTeam, makeEventPairs, eventComparisonTeams, pointFloor } from './event-optimize.js?v=20261229-1';
 
 const lockError = '找不到符合鎖定條件的隊伍，請確認卡庫和鎖定。';
 function check(condition) {
@@ -195,7 +195,9 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
     nextSum.push(a);
     possible = new Set([...possible].flatMap((z) => bonusValues.map((v) => z + v)).filter((x) => x <= biCap));
   }
-  for (const t of cards.values()) {
+  // 未選完五人時用純團上界。起始隊與完整隊伍都必須按實際組成選取技能表。
+  const actualRow = t => t.mixed && rows.some(r => idx.cards.get(r.id).bandId !== idx.cards.get(t.id).bandId) ? t.mixed : t;
+  for (const t of [...cards.values()].flatMap(row => row.mixed ? [row, row.mixed] : [row])) {
     const id = t.id;
     const allowed = forced.has(id)
       ? t.list.filter((x) => x.sid === forced.get(id))
@@ -324,7 +326,7 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
             bi = 0;
           taken.clear();
           for (let j = 0; j < 5; j++) {
-            const t = rows[j];
+            const t = actualRow(rows[j]);
             ids[j] = t.id;
             let x = t.winners[g];
             if (taken.has(x.sid)) {
@@ -354,8 +356,9 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
   const gain = Array.from({ length: 6 }, () => new Float64Array(B));
   function snapshots(P0, bp) {
     stats.snapRoots++;
-    const info = rows.slice().sort((a, b) => a.options.length - b.options.length);
-    const slots = info.map((x) => rows.indexOf(x));
+    const selected = rows.map(actualRow);
+    const info = selected.slice().sort((a, b) => a.options.length - b.options.length);
+    const slots = info.map(x => selected.indexOf(x));
     for (let j = 4; j >= 0; j--) for (let q = 0; q < width; q++) suffix[j][q] = suffix[j + 1][q] + info[j].best[q];
     const own = P0 * alpha;
     const needsForTeam = getNeeds(bp); // 若更新則先前上界更寬鬆，依舊安全
