@@ -42,9 +42,9 @@ test('活動三種手打目標均採用持有卡庫與譜面計分，和引擎�
   }
 });
 
-test('兩個排行都以同一隊的報酬排序，同 pt 時先比獎章，再比 SS 餘裕', () => {
+test('推薦歌曲與全曲排行依活動 pt、獎章、平均分排序，SS 門檻不影響同收益排名', () => {
   const entry = (valuePoint, valueItem, mean) => ({valuePoint,valueItem,mean,ranks:[[7,1]],bonus:{point:0,item:0}});
-  const song = (id, point, item, mean) => ({id, thresholds:[[7,100]], point:entry(point,item,mean),
+  const song = (id, point, item, mean) => ({id, thresholds:[[7,id===2 ? 50 : 100]], point:entry(point,item,mean),
     item:entry(10,1000-id,mean),mix:entry(50,500,mean)});
   const table = {songs:[song(1,100,150,170),song(2,100,180,105),song(3,100+1e-12,180,110),song(4,101,10,120)]};
   for (const rank of [goalSongs, topSongs]) {
@@ -55,6 +55,37 @@ test('兩個排行都以同一隊的報酬排序，同 pt 時先比獎章，再�
     assert.equal(rank(table,'mix')[0].item,500);
     assert.equal(rank(table,'item')[0].point,10);
     assert.equal(rank(table,'point',0,1,id=>id!==4)[0].id,3);
+  }
+});
+
+test('獎章與兼顧維持獎章優先，兩項收益相同才比較平均分，完全同分依歌曲 ID', () => {
+  const row = (id, valuePoint, valueItem, mean) => {
+    const entry = { valuePoint, valueItem, mean };
+    return { id, thresholds:[[7,id===4 ? 1 : 100]], point:entry, item:entry, balanced:entry };
+  };
+  const table = { minPoint:90, songs:[
+    row(4,100,150,110), row(5,100,150,115), row(3,100,150,115),
+    row(2,99,150,160), row(1,90,151,100), row(6,89,160,200),
+  ] };
+  for (const rank of [goalSongs,topSongs]) {
+    assert.deepEqual(rank(table,'point').map(r=>r.id),[3,5,4,2,1,6]);
+    assert.deepEqual(rank(table,'item').map(r=>r.id),[6,1,3,5,4,2]);
+    assert.deepEqual(rank(table,'mix').map(r=>r.id),[1,3,5,4,2]);
+    assert.deepEqual(rank(table,'point',5,2).map(r=>r.id),[3,5]);
+  }
+});
+
+test('活動 pt 以加速後逐評價捨去的期望報酬排序，當場同 pt 先比獎章', () => {
+  const ev = E.eventById(idx, 7);
+  const row = (id, point, item, mean) => {
+    const entry = { valuePoint:ev.livePoint[5]*(1+point/10000), valueItem:ev.liveItem[5]*(1+item/10000),
+      bonus:{point,item}, ranks:[[5,1]], mean };
+    return {id, point:entry, item:entry};
+  };
+  const table = {event:ev,songs:[row(1,100,0,200),row(2,0,1000,110),row(3,0,1000,120)]};
+  for (const rank of [goalSongs,topSongs]) {
+    assert.deepEqual(rank(table,'point',0,10,undefined,idx).map(r=>r.id),[3,2,1]);
+    assert.deepEqual(rank(table,'point',5,10,undefined,idx).map(r=>r.id),[1,3,2]);
   }
 });
 

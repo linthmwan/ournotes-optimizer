@@ -1,7 +1,7 @@
 import { stateFingerprint, ownedCardIds } from '../src/engine/index.js';
 import { EVENT_SEARCH_VERSION, CHALLENGE_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261223-2';
 import { autoValue, lossForPoint, pointFloor } from '../src/engine/event-optimize.js?v=20261223-2';
-import { eventTableStale, songPlayable } from './event-model.js?v=20261223-2';
+import { eventTableStale, songPlayable } from './event-model.js?v=20261230-2';
 import { entryAtPoint } from '../src/engine/event-frontier.js?v=20261223-2';
 import { store } from './ui-util.js';
 
