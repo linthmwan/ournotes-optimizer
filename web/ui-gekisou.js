@@ -1,9 +1,9 @@
-import * as E from '../src/engine/index.js?v=20261229-1';
+import * as E from '../src/engine/index.js?v=20261230-1';
 import { h, fmt, hideTip } from './ui-util.js';
-import { cover, typeIcon } from './ui-music.js?v=20261229-1';
-import { memberSlot } from './ui-member.js?v=20261229-1';
-import { openTeamPicker } from './ui-picker.js?v=20261229-1';
-import { arenaSlotDetails, rescoreArenaTeam, sameLineup, swapArenaMembers } from './arena-swap.js?v=20261229-1';
+import { cover, typeIcon } from './ui-music.js?v=20261230-1';
+import { memberSlot } from './ui-member.js?v=20261230-1';
+import { openTeamPicker } from './ui-picker.js?v=20261230-1';
+import { arenaSlotDetails, rescoreArenaTeam, sameLineup, swapArenaMembers } from './arena-swap.js?v=20261230-1';
 
 // 由各排獨立處理指標，避免把角色拖進另一支隊伍。輕點仍開啟換卡清單。
 function enableMemberDrag(grid, swap) {
@@ -125,7 +125,7 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
     cancel();
     error = '';
     pending = ids;
-    const job = new Worker(new URL('./gekisou-worker.js?v=20261229-1', import.meta.url), { type: 'module' });
+    const job = new Worker(new URL('./gekisou-worker.js?v=20261230-1', import.meta.url), { type: 'module' });
     worker = job;
     function fail(msg) {
       if (worker !== job) return;

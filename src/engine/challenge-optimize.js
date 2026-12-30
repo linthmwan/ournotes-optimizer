@@ -5,12 +5,10 @@
 //   - 團員卡和快照另有「能力值加成」，綜合力大約是平常的 1.7 倍，所以加成高的隊也很容易打到最高評價。
 //   - 歌曲屬性用挑戰樂曲自己的設定；拿手樂曲照歌曲本身的標籤。
 //
-// 為什麼不用一般演出那套分枝定界：這裡的結構簡單得多。
-//   報酬的上限＝最高評價的基礎值 × (1＋加成最高的五張卡) 和 (1＋加成最高的五張快照)。
-//   卡管 pt、快照管獎章，互不相干，所以「加成最高的五張卡＋加成最高的五張快照」如果在全部 120 種技能發動順序
-//   都打得到最高評價，它的 pt 和獎章就同時等於上限，不可能有更好的隊（proven）。
-//   剩下的自由度（加成一樣的卡選哪張、哪張快照裝在誰身上、誰當隊長）只影響分數，用來把離門檻的餘裕拉到最大。
-//   打不到最高評價時，改成在分數和加成之間取捨來找（不保證最佳，proven＝false）。
+// 最高評價 × 各自最高加成，是兩項報酬都不可能超過的值。先搜尋所有能同時達標的隊伍，
+// 以 120 種順序的平均分決勝。搜尋器和一般演出共用綜合力與技能權重的拆解，另套用挑戰能力值。
+// 沒有找到滿額隊時，保留原本的收益搜尋，最後再嘗試不降低任一項收益的換卡與快照。
+// proven 表示兩項收益都已達上限，scoreProven 表示在此條件下也證明了最高平均分。
 //
 // 模型的限制（會寫進結果的 notes）：
 //   - 挑戰演出的綜合力和遊戲完全相同（2026-12-06 六支隊伍、九項明細）；分數算法和一般演出相同，2026-12-06 用推薦隊實打並逐顆比對過（看過錄影的譜面誤差 0.1% 以內；還沒有起點表的譜面最多高估約 0.6%，D22）。
@@ -21,7 +19,8 @@
 import { resolveCard, ownedCardIds, ownedSnapIds } from './state.js';
 import { computeTeamPower } from './power.js?v=20261229-1';
 import { cardEventBonus, snapEventBonus, teamEventBonus, challengeEventReward, challengeTeamPower, scoreRankName, teamStatBonus } from './event.js';
-import { teamOrderScores } from './event-optimize.js?v=20261229-1';
+import { searchChallengeScore, orderEventTeam } from './challenge-score.js?v=20261230-1';
+import { teamOrderScores } from './event-optimize.js?v=20261230-1';
 
 const R = 10000;
 const LEADER_SLOT = 2;
@@ -66,12 +65,11 @@ export function evaluateChallengeTeam(idx, state, team, event, songId, pc, opts 
 /**
  * 從 items（{ id, b, group, tie }）挑 k 個、每個 group 最多一個，b 的總和最大。
  * 回傳 { best, sets }：sets 是所有總和＝best 的挑法（最多 limit 個；b 相同時 tie 大的先）。
- * b＝0 的項目太多時只留 tie 最大的幾個（它們對加成沒差，只是用來補滿人數）。
+ * 只用於未能找到滿額隊的收益搜尋。
  */
-function maxSumSets(items, k, limit, zeroKeep = 6) {
+function maxSumSets(items, k, limit) {
   const sorted = items.slice().sort((a, b) => b.b - a.b || b.tie - a.tie);
-  const zeros = sorted.filter((x) => x.b <= 0);
-  const pool = [...sorted.filter((x) => x.b > 0), ...zeros.slice(0, zeroKeep * 3)];
+  const pool = sorted;
   // 最大總和：每個 group 取最大的，再取前 k 個 group
   const perGroup = new Map();
   for (const x of pool) if (!perGroup.has(x.group) || perGroup.get(x.group) < x.b) perGroup.set(x.group, x.b);
@@ -117,8 +115,8 @@ const teamOf = (cardIds, snapIds, leaderId) => {
 
 /**
  * 找挑戰演出報酬最高的隊伍。
- * @param opts { perfectRate?, lifeAtActivation?, cost=200, currentTeam?（比較用）, cardIds?, snapIds?, maxSets=40, finalists=12 }
- * @returns { team, eval, proven, upperBound: { point, item }（不含倍率）, maxBonus: { point, item }, compare: { current? }, alternatives（加成相同的其他選法數）, stats, notes }
+ * @param opts { perfectRate?, lifeAtActivation?, cost=200, currentTeam?（比較用）, cardIds?, snapIds?, maxNodes=2000000, maxSets=40, finalists=12 }
+ * @returns { team, eval, proven, scoreProven, upperBound: { point, item }（不含倍率）, maxBonus: { point, item }, compare: { current? }, alternatives（加成相同的其他選法數）, stats, notes }
  */
 export function optimizeChallengeTeam(idx, state, event, songId, pc, opts = {}) {
   const t0 = Date.now();
@@ -127,7 +125,7 @@ export function optimizeChallengeTeam(idx, state, event, songId, pc, opts = {}) 
   const ev = (team) => evaluateChallengeTeam(idx, state, team, event, songId, pc, evalOpts);
   const cardIds = opts.cardIds ?? ownedCardIds(idx, state);
   const snapIds = opts.snapIds ?? ownedSnapIds(idx, state);
-  if (cardIds.length < 5) return { team: null, notes: ['持有的卡少於 5 張，無法組隊'], stats: { ms: Date.now() - t0 } };
+  if (new Set(cardIds.map(id => idx.cards.get(id).characterId)).size < 5) return { team: null, notes: ['持有的角色少於 5 人，無法組隊'], stats: { ms: Date.now() - t0 } };
   const rows = rankRows(idx, songId);
   const [topRank] = rows.at(-1);
 
@@ -135,12 +133,33 @@ export function optimizeChallengeTeam(idx, state, event, songId, pc, opts = {}) 
   const solo = (cardId, snapId = null) => challengeTeamPower(idx, state, { slots: [{ cardId, snapId }, {}, {}, {}, {}].map((s) => ({ cardId: s.cardId ?? null, snapId: s.snapId ?? null })), leaderSlot: 0 }, event, songId, computeTeamPower).total;
   const cardItems = cardIds.map((id) => ({ id, b: cardEventBonus(idx, state, event, id).value, group: idx.cards.get(id).characterId, tie: solo(id) }));
   const statOfSnap = (id) => teamStatBonus(idx, state, { slots: [{ cardId: null, snapId: id }] }, event).slots[0].snap;
-  const snapItems = snapIds.map((id) => ({ id, b: snapEventBonus(idx, state, event, id).value, group: `s${id}`, tie: statOfSnap(id) }));
+  const snapItems = snapIds.map((id) => ({ id, b: snapEventBonus(idx, state, event, id).value, group: id, tie: statOfSnap(id) }));
+  const search = searchChallengeScore(idx, state, event, songId, pc, opts, cardItems, snapItems, ev);
+  const { maxBonus } = search;
+  const upperBound = { point: event.challengePoint[topRank] * (1 + maxBonus.point / R), item: event.challengeItem[topRank] * (1 + maxBonus.item / R) };
+  const compare = {};
+  if (opts.currentTeam?.slots?.every(s => s.cardId)) compare.current = { team: opts.currentTeam, eval: ev(opts.currentTeam) };
+  const common = { maxBonus, upperBound, compare, notes };
+  notes.push('分數為 120 種技能發動順序的平均，評價門檻暫用一般演出的設定。');
+  if (search.best) {
+    // 若加成少一個最小單位也能在捨去小數後同酬，就不能僅靠最高加成保證同酬最高分。
+    const gcd = (a, b) => b ? gcd(b, a % b) : a;
+    const distinct = (items, key) => {
+      const step = items.reduce((d, x) => gcd(d, x.b), 0);
+      if (!step) return true;
+      const bonus = { ...maxBonus, [key]: maxBonus[key] - step };
+      return challengeEventReward(idx, event, { rank: topRank, cost: evalOpts.cost, bonus })[key] < search.best.eval.expected[key];
+    };
+    const scoreProven = search.complete && distinct(cardItems, 'point') && distinct(snapItems, 'item');
+    if (!scoreProven) notes.push('兩項收益已達上限，同收益的最高平均分尚未證明。');
+    return { ...common, ...search.best, proven: true, scoreProven, method: 'maxBonusScore',
+      stats: { ...search.stats, ms: Date.now() - t0 } };
+  }
+  // 無法同時達到兩項上限時，維持原有報酬優先的選隊方式。
   const maxSets = opts.maxSets ?? 40;
   const C = maxSumSets(cardItems, 5, maxSets);
   const S = maxSumSets(snapItems, Math.min(5, snapItems.length), maxSets);
-  const maxBonus = { point: C.best, item: S.best };
-  const upperBound = { point: (event.challengePoint?.[topRank] ?? 0) * (1 + C.best / R), item: (event.challengeItem?.[topRank] ?? 0) * (1 + S.best / R) };
+  if (!search.complete) notes.push('搜尋已達預算，改用收益優先的候選隊。');
   if (C.truncated || S.truncated) notes.push(`加成相同的選法很多，只比較了前 ${maxSets} 種（依單張綜合力由高到低）。`);
 
   // 給定五張卡、隊長、可用的快照：每個位置的綜合力只跟自己裝的快照有關，所以「哪張快照裝在誰身上」是指派問題
@@ -293,23 +312,23 @@ export function optimizeChallengeTeam(idx, state, event, songId, pc, opts = {}) 
       if (real(c) > real(cur)) cur = c;
     }
     best = { team: cur, eval: evOf(cur), v: valueOf(evOf(cur)) };
-    notes.push('加成最高的隊在部分技能順序打不到最高評價，改成在分數和加成之間取捨來找；結果不保證是最佳。');
+    const floor = best.eval.expected;
+    // 不讓分數抵銷任一項收益的損失。只在兩項都至少保留原值時提升平均分。
+    const improved = climb(cur, team => {
+      const e = evOf(team);
+      return e.expected.point >= floor.point && e.expected.item >= floor.item ? e.average : -Infinity;
+    }, 20);
+    best = { team: improved, eval: evOf(improved) };
+    notes.push('未能證明兩項收益同時達到上限，顯示搜尋到的收益優先隊伍。');
   }
 
-  const compare = {};
-  if (opts.currentTeam?.slots?.every((s) => s.cardId)) compare.current = { team: opts.currentTeam, eval: ev(opts.currentTeam) };
-  notes.push('挑戰演出的綜合力和遊戲相同（2026-12-06 驗證）；分數 2026-12-06 用推薦隊實打並逐顆比對過（看過錄影的譜面誤差 0.1% 以內，其餘最多高估約 0.6%）；評價門檻假設與一般演出相同。');
+  const team = orderEventTeam(idx, best?.team);
+  const result = team ? ev(team) : null;
+  proven = !!result?.allTop && result.bonus.point === maxBonus.point && result.bonus.item === maxBonus.item;
   return {
-    team: best?.team ?? null,
-    eval: best?.eval ?? null,
-    proven,
-    method,
-    upperBound,
-    maxBonus,
+    ...common, team: team ?? null, eval: result, proven, scoreProven: false, method,
     alternatives: { cardSets: C.sets.length, snapSets: S.sets.length },
-    compare,
-    stats: { ms: Date.now() - t0, combos, evaluated },
-    notes,
+    stats: { ms: Date.now() - t0, combos, evaluated, nodes: search.stats.nodes },
   };
 }
 

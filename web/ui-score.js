@@ -1,7 +1,7 @@
 // 分數卡（預估平均、範圍、綜合力、與最佳隊的差距、驗證徽章、警示）＋分數機率分布（120 種發動順序：逐一／分布兩種檢視、可拖曳的目標分數線）。
 import { h, fmt, svg, showTip, hideTip, debounce } from './ui-util.js';
-import { icon, bandArt, rankBadge } from './ui-music.js?v=20261229-1';
-import * as W from './workbench-model.js?v=20261229-1';
+import { icon, bandArt, rankBadge } from './ui-music.js?v=20261230-1';
+import * as W from './workbench-model.js?v=20261230-1';
 
 const POWER_NOTE = '已用你帳號的28 支隊伍（27 支畫面抄錄＋1 支口述）＋10 組帶歌曲的樂團確認畫面（原本 6 組選歌對照＋〈Symbol III〉〈KiLLKiSS〉的母雞卡、〈春日影〉兩個版本的 MyGO 隊）對上遊戲畫面（誤差 0），含樂曲屬性加成與拿手樂曲加成';
 const SCORE_NOTE = '16 筆實打全部落在預測範圍內（validation/）；〈KiLLKiSS〉整場錄影逐顆驗證了單顆分數、技能時間與連擊表（docs/decisions.md D18）。LIFE≥900 型技能有 2 場支持（mvp-assumptions C8）';

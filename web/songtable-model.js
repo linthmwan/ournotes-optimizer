@@ -3,7 +3,7 @@ import titles from './data/song-titles.js?v=20261229-1';
 // 方便換皮；Node 測試也直接用這份（tests/songtable-model.test.mjs）。
 // 資料來源：presets/song-table.json，由 tools/build-song-table.mjs 依 presets/my-account.json 產生。
 import { stateFingerprint } from '../src/engine/fingerprint.js';
-import { buildSongTableData } from '../src/engine/songtable.js?v=20261229-1';
+import { buildSongTableData } from '../src/engine/songtable.js?v=20261230-1';
 
 export const SONG_TABLE_URL = 'presets/song-table.json';
 export const REBUILD_COMMAND = 'node tools/build-preset.mjs && node tools/build-song-table.mjs';

@@ -1,12 +1,13 @@
 // 活動一般演出使用同一份非支配隊伍，讓各目標與全曲門檻共用。
 // 指定有限節點預算的離線呼叫保留原有上界與未完成標記。
-import { searchEventFrontier } from './event-frontier.js?v=20261229-1';
-import { optimizeEventTeam, evaluateEventTeam } from './event-optimize.js?v=20261229-1';
+import { searchEventFrontier } from './event-frontier.js?v=20261230-1';
+import { optimizeEventTeam, evaluateEventTeam } from './event-optimize.js?v=20261230-1';
 import { stateFingerprint } from './fingerprint.js';
-import { optimizeChallengeTeam } from './challenge-optimize.js?v=20261229-1';
-import { optimizeTrialTeam } from './trial-optimize.js?v=20261229-1';
+import { optimizeChallengeTeam } from './challenge-optimize.js?v=20261230-1';
+import { optimizeTrialTeam } from './trial-optimize.js?v=20261230-1';
 import { teamStatBonus } from './event.js';
 
+export const CHALLENGE_SEARCH_VERSION = 2; // 收益相同時取最高平均分，獨立更新挑戰曲快取
 export const EVENT_SEARCH_VERSION = 3; // 每首包含已驗證的完整前緣
 
 const strip = (t) => (t ? { leaderSlot: t.leaderSlot, slots: t.slots.map((s) => ({ cardId: s.cardId, snapId: s.snapId ?? null })) } : null);
@@ -95,7 +96,7 @@ export function assembleEventTable(rows, state, event, opts = {}, ms = 0) {
   return {
     _about:
       (opts.source ?? '') +
-      ' 活動模式總表：每首 EXPERT 的「每場期望活動 pt」與「每場期望活動獎章」最佳隊伍（不含加速倍率；120 種技能順序平均；在模型內證明最佳的標 proven）；mix＝兩者各半的兼顧隊；trial＝試煉樂曲的高分隊（不保證最佳）；challenge＝挑戰演出報酬最高的隊（每場的值是消耗最少的挑戰 pt 時的）。' +
+      ' 活動模式總表：每首 EXPERT 的「每場期望活動 pt」與「每場期望活動獎章」最佳隊伍（不含加速倍率；120 種技能順序平均；在模型內證明最佳的標 proven）；mix＝兩者各半的兼顧隊；trial＝試煉樂曲的高分隊（不保證最佳）；challenge＝挑戰演出收益優先，同收益取最高平均分（每場的值是消耗最少的挑戰 pt 時的）。' +
       '帳號資料是 web/presets/my-account.json（由 validation/ 的抄錄檔重建，資料到哪一次截圖見該檔的 _about；docs/event.md）；帳號升級後要重算。',
     generatedAt: new Date().toISOString(),
     searchVersion: EVENT_SEARCH_VERSION,
@@ -132,7 +133,7 @@ export function buildEventTrial(idx, state, event, loadChart, opts = {}) {
 /**
  * 挑戰演出報酬最高的隊（活動有 challengeMusics 才有）。每場的 pt／獎章是倍率 1（消耗 200 挑戰 pt）時的期望值，介面再乘消耗倍率。
  * loadChart(songId)＝那首 EXPERT 的 prepareChart 結果，沒有譜面回傳 null（那首列進 missing）。
- * @returns {{ difficulty, songs: [{ id, title, team, point, item, bonus, maxBonus, ranks, min, max, margin, power, proven }], missing: [歌名] } | null}
+ * @returns {{ difficulty, songs: [{ id, title, team, point, item, bonus, maxBonus, ranks, mean, min, max, margin, power, proven, scoreProven }], missing: [歌名] } | null}
  */
 export function buildEventChallenge(idx, state, event, loadChart, opts = {}) {
   const list = event?.challengeMusics ?? [];
@@ -148,9 +149,9 @@ export function buildEventChallenge(idx, state, event, loadChart, opts = {}) {
       continue;
     }
     const e = r.eval;
-    songs.push({ id: m.songId, title, team: strip(r.team), point: e.expected.point, item: e.expected.item, bonus: { point: e.bonus.point, item: e.bonus.item }, maxBonus: r.maxBonus, ranks: e.rankProbs.map((x) => [x.rank, x.p]), min: e.minScore, max: e.maxScore, margin: e.margin, power: e.power.total, proven: r.proven });
+    songs.push({ id: m.songId, title, team: strip(r.team), point: e.expected.point, item: e.expected.item, bonus: { point: e.bonus.point, item: e.bonus.item }, maxBonus: r.maxBonus, ranks: e.rankProbs.map((x) => [x.rank, x.p]), mean: e.average, min: e.minScore, max: e.maxScore, margin: e.margin, power: e.power.total, proven: r.proven, scoreProven: r.scoreProven });
   }
-  return { difficulty: 'expert', songs, missing };
+  return { searchVersion: CHALLENGE_SEARCH_VERSION, difficulty: 'expert', songs, missing };
 }
 
 /**

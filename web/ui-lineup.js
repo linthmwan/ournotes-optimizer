@@ -1,5 +1,5 @@
 import { h, TYPE_VAR } from './ui-util.js';
-import { art, cardArt, icon } from './ui-music.js?v=20261229-1';
+import { art, cardArt, icon } from './ui-music.js?v=20261230-1';
 
 // 先配對相同角色，再將新成員放入空位。隊長標示仍依原始位置。
 export function alignLineup(idx, team, base) {

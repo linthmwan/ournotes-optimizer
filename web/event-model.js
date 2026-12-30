@@ -1,5 +1,15 @@
 // 活動模式的資料邏輯（不碰 DOM，有測試：tests/event-model.test.mjs）。畫面在 ui-event.js。
-import * as E from '../src/engine/index.js?v=20261229-1';
+import * as E from '../src/engine/index.js?v=20261230-1';
+import { orderEventTeam } from '../src/engine/challenge-score.js?v=20261230-1';
+
+// 推薦隊切歌時固定非隊長的位置。試煉能力值也跟著同一格移動，不更改原始總表或手動隊。
+export function orderRecommendation(idx, row) {
+  if (!row?.team) return row;
+  const team = orderEventTeam(idx, row.team);
+  const ordered = { ...row, team };
+  if (row.stat) ordered.stat = team.slots.map(slot => row.stat[row.team.slots.indexOf(slot)]);
+  return ordered;
+}
 
 export const EVENT_TABLE_URL = 'presets/event-table.json';
 export const EVENT_TABLE_COMMAND = 'node tools/build-preset.mjs && node tools/build-event-table.mjs';

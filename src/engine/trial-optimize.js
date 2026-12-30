@@ -6,8 +6,8 @@
 import { computeTeamPower } from './power.js?v=20261229-1';
 import { ownedCardIds, ownedSnapIds } from './state.js';
 import { challengeTeamPower } from './event.js';
-import { teamOrderScores } from './event-optimize.js?v=20261229-1';
-import { LEADER_SLOT } from './optimize.js?v=20261229-1';
+import { teamOrderScores } from './event-optimize.js?v=20261230-1';
+import { LEADER_SLOT } from './optimize.js?v=20261230-1';
 
 /** 遊戲裡隊長固定在正中間那一格：把隊長那一格和正中間對調（綜合力、分數都跟站哪一格無關，只是顯示和遊戲一致） */
 export function centerLeader(team) {

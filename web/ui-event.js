@@ -2,14 +2,14 @@
 // 下面的「進階」是原本的做法：本期活動、每欄的 pt／獎章加成標籤、評價分布、每場 pt／獎章／挑戰 pt（可選加速數）、活動編隊結果與比較、全曲目排行。
 // 資料邏輯在 event-model.js；計算由 app.js 串接（活動編隊在 Web Worker）。
 import { h, fmt, TYPE_VAR } from './ui-util.js';
-import { eventRecommendations } from './event-recommend.js?v=20261229-1';
-import * as EM from './event-model.js?v=20261229-1';
-import { icon, cover, bandArt, rankBadge } from './ui-music.js?v=20261229-1';
-import { memberSlot } from './ui-member.js?v=20261229-1';
-import { slotDetails } from './workbench-model.js?v=20261229-1';
-import { openTeamPicker } from './ui-picker.js?v=20261229-1';
-import { stateFingerprint } from '../src/engine/index.js?v=20261229-1';
-import { matchesTitle, songTitle } from './songtable-model.js?v=20261229-1';
+import { eventRecommendations } from './event-recommend.js?v=20261230-1';
+import * as EM from './event-model.js?v=20261230-1';
+import { icon, cover, bandArt, rankBadge } from './ui-music.js?v=20261230-1';
+import { memberSlot } from './ui-member.js?v=20261230-1';
+import { slotDetails } from './workbench-model.js?v=20261230-1';
+import { openTeamPicker } from './ui-picker.js?v=20261230-1';
+import { stateFingerprint } from '../src/engine/index.js?v=20261230-1';
+import { matchesTitle, songTitle } from './songtable-model.js?v=20261230-1';
 
 export function buildEvent({ idx, A, act, loadChart, update }) {
   const el = h('section', { class: 'panel event-panel', 'aria-label': '活動模式' });
@@ -67,7 +67,8 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
     const changed = !!current.team;
     const diff = n => n.toLocaleString('en-US', { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
     const delta = changed && (opts.goal === 'trial' ? '本曲平均 ' + diff(result.mean - original.mean)
-      : '活動 pt ' + diff(result.point - original.point) + '　獎章 ' + diff(result.item - original.item));
+      : '活動 pt ' + diff(result.point - original.point) + '　獎章 ' + diff(result.item - original.item) +
+        (opts.goal === 'challenge' ? '　平均分 ' + diff(result.mean - original.mean) : ''));
     const { lockCards, lockSnaps } = current;
     const toggle = (set, id) => {
       if (!custom && opts.goal !== 'skip') A.event.pick[opts.goal] = song.id;
@@ -214,11 +215,11 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
     const band = (id,name)=>h('button',{class:'chip'+(filter===id?' on':''),'aria-pressed':String(filter===id),
       onclick(){ filter=id; paintList(); }},name);
     chips.replaceChildren(...(rows.length>5?[band('','全部'),...idx.game.bands.map(b=>band(b.id,b.name))]:[]));
-    caption.textContent = goal==='point'?'EXPERT · 先比活動 pt，同分再比獎章':goal==='item'||goal==='mix'?'EXPERT · 先比獎章，同分再比活動 pt':goal==='skip'?'選歌設定最高評價 · 編隊不變':goal==='challenge'?'本期挑戰曲':goal==='trial'?'試煉樂曲':'EXPERT · 依活動收益排序';
+    caption.textContent = goal==='point'?'EXPERT · 先比活動 pt，同分再比獎章':goal==='item'||goal==='mix'?'EXPERT · 先比獎章，同分再比活動 pt':goal==='skip'?'選歌設定最高評價 · 編隊不變':goal==='challenge'?'EXPERT · 同收益取最高平均分':goal==='trial'?'試煉樂曲':'EXPERT · 依活動收益排序';
     const scroll = list.scrollTop;
     list.replaceChildren(...visible.map(r=>{
       const song=idx.songs.get(r.id), active=r.id===pick.id;
-      const amount=goal==='skip'?rankName(r):goal==='trial'?fmt(r.mean):goal==='item'||goal==='mix'?val(r.item)+' 枚':val(r.point)+' pt';
+      const amount=goal==='skip'?rankName(r):goal==='trial'||goal==='challenge'?fmt(r.mean):goal==='item'||goal==='mix'?val(r.item)+' 枚':val(r.point)+' pt';
       return h('button',{class:'songrow'+(active?' sel':''),'aria-pressed':String(active),onclick:()=>chooseSong(r.id)},
         cover(song),h('span',{class:'t',title:song.title},song.title),h('span',{class:'m'},amount),
         h('span',{class:'sub'},h('span',{},goal==='point'?val(r.item)+' 枚':goal==='item'||goal==='mix'?val(r.point)+' pt':song.bandIds.map(id=>idx.bands.get(id)?.name).join(' ')),
@@ -277,7 +278,7 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
       sel.value=A.event.challengeCost;
       controls.append(h('label',{},'消耗挑戰 pt ',sel));
     } else if (!tv || goal!=='trial') controls.append(h('label',{},'加速 ',boostSel));
-    let result=pick, rank;
+    let result=skip ? pick : EM.orderRecommendation(idx,pick), rank;
     if(skip){
       rank=records.get(rankKey(pick));
       const select=h('select',{'aria-label':'最高評價',onchange(e){records.set(rankKey(pick),+e.target.value);render();}},
@@ -302,18 +303,21 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
       rows.map(r=>h('option',{value:r.id},idx.songs.get(r.id).title)));
     mobile.value=pick.id;
     const head=h('div',{class:'song-bar'},h('div',{class:'song-h'},cover(song),
-      h('div',{},h('h1',{class:'title'},song.title),h('div',{class:'song-info'},skip?(manual?.changed?'SKIP · 手動編隊':'SKIP · 雙加成最高'):challenge?'本期挑戰曲':'EXPERT · 全 PERFECT',
+      h('div',{},h('h1',{class:'title'},song.title),h('div',{class:'song-info'},skip?(manual?.changed?'SKIP · 手動編隊':'SKIP · 雙加成最高'):challenge?'EXPERT · 收益優先，同收益取最高平均分':'EXPERT · 全 PERFECT',
         !skip && rankBadge(idx,pick.id,pick.mean,pick.ranks,true),
-        !skip && !manual?.changed && h('span',{class:'note'},pick.proven?'本曲已證明最佳':'本曲尚未證明最佳')))),mobile,controls);
+        !skip && !manual?.changed && h('span',{class:'note'},challenge
+          ? pick.scoreProven ? '收益與平均分均已證明最佳' : pick.proven ? '收益已達上限，平均分尚未證明最佳' : '收益與平均分尚未證明最佳'
+          : pick.proven?'本曲已證明最佳':'本曲尚未證明最佳')))),mobile,controls);
     if(!result?.team) return [header,head,h('p',{class:'warn'},'目前持有的角色不足五人。')];
     const team=result.team, L=EM.slotLabels(idx,A.state,team,ev);
-    const trial=goal==='trial'?EM.trialSlotLabels(idx,team,pick.stat):null;
+    const trial=goal==='trial'?EM.trialSlotLabels(idx,team,result.stat):null;
     const tags=i=>trial?[h('b',{class:'ev-st'},'能力 +'+pct(trial[i].cardStat)),h('b',{class:'ev-st'},'+'+pct(trial[i].snapStat))]:
       [h('b',{class:'ev-pt'},'活動 pt +'+pct(L.slots[i].point)),h('b',{class:'ev-it'},'獎章 +'+pct(L.slots[i].item))];
     const metric=(label,x)=>h('div',{class:'ev-num main'},h('small',{},label),h('b',{},val(x)));
     const summary=h('section',{class:'panel summary event-result'});
     const metrics=trial?[metric('本曲平均',pick.mean),metric('試煉合計',tv.total)]:
       [metric('每場活動 pt',result.point),metric('每場獎章',result.item)];
+    if(goal==='challenge') metrics.push(metric('本曲平均分',result.mean));
     if(goal==='item'||goal==='mix') metrics.reverse();
     summary.append(h('div',{class:'score-hero'},bandArt(summary,song),h('div',{class:'ev-nums'},metrics),
       !trial&&h('div',{class:'note'},'活動 pt +'+pct(L.point)+'　獎章 +'+pct(L.item),
@@ -323,6 +327,8 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
         h('div',{class:'panel'},'綜合力 '+fmt(pick.power),
           trial ? !tv.steps.length ? ' · 公開資料尚無試煉分數門檻' : ' · 已達 '+tv.reached+' / '+tv.steps.length+' 級'+(tv.next?' · 距下一級 '+fmt(tv.next-tv.total):'') :
           ' · '+pick.ranks.map(([rank,p])=>idx.game.eventCommon.scoreRankNames[rank]+' '+Math.round(p*100)+'%').join(' / '),
+          challenge && h('p',{},'120 種技能發動順序的分數範圍　',
+            fmt(result.evaluation?.minScore ?? pick.min),' ～ ',fmt(result.evaluation?.maxScore ?? pick.max)),
           challenge && cv.missing.length>0 && h('p',{},'缺少譜面 · '+cv.missing.join('、'))));
     return [header,notice,head,!skip && EM.eventTableStale(t,A.state,ev) && h('div',{class:'warn'},'活動總表與帳號或期別不符，請改用自選歌曲重算。'),
       h('div',{class:'team-head'},h('h2',{},icon('team',21),manual.changed?'手動隊伍':skip?'SKIP 專用隊':'推薦隊伍'),manual.controls),
@@ -382,7 +388,7 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
     if (res?.evals?.best && A.pc?.musicId === A.songId) {
       const base = res.evals.best;
       const boost = A.event.boost;
-      const original = {team:res.team,...EM.rewardAtBoost(idx,ev,base.rankProbs,base.bonus,boost)};
+      const original = EM.orderRecommendation(idx,{team:res.team,...EM.rewardAtBoost(idx,ev,base.rankProbs,base.bonus,boost)});
       const manual = editor(A.song(),original,{ goal:'custom', boost, ...A.evalOpts() });
       const team = manual.result.team, evaluation = manual.result.evaluation ?? base;
       parts.push(

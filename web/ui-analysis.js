@@ -1,5 +1,5 @@
 // 計算明細（收合）：技能時段表、各成員的綜合力計算。九項明細在「為什麼是這隊」。
-import * as E from '../src/engine/index.js?v=20261229-1';
+import * as E from '../src/engine/index.js?v=20261230-1';
 import { h, fmt } from './ui-util.js';
 
 export function buildAnalysis({ idx, A }) {

@@ -24,7 +24,7 @@
 import { resolveCard, resolveSnap, ownedCardIds, ownedSnapIds } from './state.js';
 import { computeTeamPower } from './power.js?v=20261229-1';
 import { estimateScore, estimateScoreForOrder, hasBandLive, snapLiveEffects, SKILL_ORDERS } from './score.js?v=20261229-1';
-import { makePowerModel, optimizeTeam, LEADER_SLOT } from './optimize.js?v=20261229-1';
+import { makePowerModel, optimizeTeam, LEADER_SLOT } from './optimize.js?v=20261230-1';
 import { cardEventBonus, snapEventBonus, teamEventBonus, liveEventReward, scoreRankName } from './event.js';
 
 const R = 10000;

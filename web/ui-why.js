@@ -1,7 +1,7 @@
 // 隊伍比較：各成員貢獻（綜合力帶來的分數＋技能加分）、基礎／COMBO／技能佔比、綜合力九項、與其他候選隊的差距。
 import { h, fmt, TYPE_VAR } from './ui-util.js';
 
-import { lineup } from './ui-lineup.js?v=20261229-1';
+import { lineup } from './ui-lineup.js?v=20261230-1';
 
 export function buildWhy({ idx, A, act }) {
   const el = h('section', { class: 'panel', 'aria-label': '隊伍比較' });

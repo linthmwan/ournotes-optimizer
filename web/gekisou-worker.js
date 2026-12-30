@@ -1,7 +1,7 @@
 import { chartData } from './chart-data.js?v=20261229-1';
-import { createIndex, prepareChart, arenaSong } from '../src/engine/index.js?v=20261229-1';
-import { optimizeArenaRows } from './arena-swap.js?v=20261229-1';
-import { compareArenaTeams } from '../src/engine/gekisou-optimize.js?v=20261229-1';
+import { createIndex, prepareChart, arenaSong } from '../src/engine/index.js?v=20261230-1';
+import { optimizeArenaRows } from './arena-swap.js?v=20261230-1';
+import { compareArenaTeams } from '../src/engine/gekisou-optimize.js?v=20261230-1';
 
 // 一個 worker 只處理一組舞台條件。切換條件時由畫面終止先前的搜尋。
 self.onmessage = async ({ data: { game, state, ids, diff, opts, previous } }) => {

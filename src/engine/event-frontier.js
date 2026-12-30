@@ -2,9 +2,9 @@
 import { cardEventBonus, snapEventBonus } from './event.js';
 import { ownedCardIds, ownedSnapIds } from './state.js';
 import { LEADER_STAT_EFFECTS } from './skills.js?v=20261229-1';
-import { makePowerModel } from './optimize.js?v=20261229-1';
+import { makePowerModel } from './optimize.js?v=20261230-1';
 import { SKILL_ORDERS } from './score.js?v=20261229-1';
-import { evaluateEventTeam, makeEventPairs, eventComparisonTeams, pointFloor } from './event-optimize.js?v=20261229-1';
+import { evaluateEventTeam, makeEventPairs, eventComparisonTeams, pointFloor } from './event-optimize.js?v=20261230-1';
 
 const lockError = '找不到符合鎖定條件的隊伍，請確認卡庫和鎖定。';
 function check(condition) {

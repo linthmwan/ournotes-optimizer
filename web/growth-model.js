@@ -5,7 +5,7 @@
 //   新最佳＝max(原最佳, 升級後「分數高於原最佳」的最佳隊)。optimizeTeam 帶 scoreFloor＝原最佳，分枝定界會剪掉所有不可能超過的組合，
 //   升級沒有用的時候幾乎立刻結束；結果仍然是模型內的最佳（不是近似）。
 //   「卡×快照」表也共用：綜合力表 a 只清掉這次升級影響到的卡或快照；技能權重表 q 只在演出技能 Lv 改變時清掉那張卡。
-import * as E from '../src/engine/index.js?v=20261229-1';
+import * as E from '../src/engine/index.js?v=20261230-1';
 
 const clone = (s) => JSON.parse(JSON.stringify(s));
 const cardName = (idx, c) => `${(idx.characters.get(c.characterId)?.name ?? '').replace(/^.*\/\s*/, '')}［${c.title}］`;

@@ -3,7 +3,7 @@
 import { computeTeamPower } from './power.js?v=20261229-1';
 import { ownedCardIds, ownedSnapIds } from './state.js';
 import { createGekisouEvaluator, missionPattern } from './gekisou.js?v=20261229-1';
-import { optimizeTeam, LEADER_SLOT } from './optimize.js?v=20261229-1';
+import { optimizeTeam, LEADER_SLOT } from './optimize.js?v=20261230-1';
 import { gameTimeMs } from './event.js';
 
 // 使用台灣時間的舞台排程，賽季空窗或主資料到期時不猜下一天。

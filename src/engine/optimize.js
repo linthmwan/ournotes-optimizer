@@ -33,9 +33,9 @@ export function evaluateTeam(idx, state, team, song, pc, opts = {}) {
 }
 
 /** 只算綜合力的快速版本（不含 Snap），用來在搜尋中評估大量組合；結果與 computeTeamPower 一致。 */
-export function makePowerModel(idx, state, song, ids) {
+export function makePowerModel(idx, state, song, ids, cardBoost) {
   // 每張卡：基礎值、與隊長無關的固定加成（樂曲、樂團道具、角色等級、總等級、T.G.W）
-  const fake = (cardIds) => ({ slots: cardIds.map((id) => ({ cardId: id, snapId: null })), leaderSlot: 0 });
+  const fake = (cardIds) => ({ slots: cardIds.map((id) => ({ cardId: id, snapId: null, statBonus: cardBoost && { card: cardBoost.get(id) } })), leaderSlot: 0 });
   const info = new Map();
   for (const id of ids) {
     const rc = resolveCard(idx, state, id);
@@ -122,7 +122,13 @@ export function makePairTable(idx, state, pc, opts, cardIds, snapIds, shared) {
   const qCache = shared?.q ?? new Map(); // q 跟譜面與 PERFECT 率／LIFE 有關：共用時呼叫端要確保是同一首、同條件
   const unit = { total: 1, unsupported: [] };
   const c = unitBase(pc, idx);
-  const one = (cardId, snapId) => ({ slots: [{ cardId, snapId }, ...Array.from({ length: 4 }, () => ({ cardId: null, snapId: null }))], leaderSlot: 0 });
+  // 挑戰演出的能力值加成要在每一項取整前套用。這兩張表與 aCache 都只限同活動、同卡庫。
+  const one = (cardId, snapId) => ({
+    slots: [{ cardId, snapId, statBonus: shared?.cardBoost && {
+      card: shared.cardBoost.get(cardId), snap: shared.snapBoost.get(snapId),
+    } }, ...Array.from({ length: 4 }, () => ({ cardId: null, snapId: null }))],
+    leaderSlot: 0,
+  });
   const basePower = new Map();
   const aOf = (cardId, snapId) => {
     const key = `${cardId}:${snapId}`;
