@@ -69,9 +69,10 @@ async function get(url, what, asJson) {
 }
 
 function localState() {
-  const versions = fs.readdirSync(RAW).filter((d) => !d.endsWith('.failed') && fs.existsSync(path.join(RAW, d, 'SOURCE.json'))).sort(compareVersions);
+  const versions = !fs.existsSync(RAW) ? [] : fs.readdirSync(RAW).filter((d) => !d.endsWith('.failed') && fs.existsSync(path.join(RAW, d, 'SOURCE.json'))).sort(compareVersions);
   const version = versions.at(-1);
-  if (!version) fail(`data/raw 底下沒有任何版本資料夾。`);
+  // 新資料要疊在完整的舊主資料上。公開版只附 SOURCE.json，連網之前就要擋下。
+  if (!version || !fs.existsSync(path.join(RAW, version, 'master', 'MasterText.json'))) fail('這份專案沒有附原始主資料。請改用工作台「活動模式」的「更新活動」。');
   const source = readJson(path.join(RAW, version, 'SOURCE.json'));
   return { version, source, chartFolder: source.chartdbFrom ?? version };
 }
@@ -280,5 +281,5 @@ let warnings = reportDiff(diffGame(before, game), game);
 const missing = songsWithoutChart(game, WEB_DATA);
 if (missing.length) console.log(`  ※ 還沒有 EXPERT 譜面的歌 ${missing.length} 首：${missing.map((s) => `〈${s.title}〉`).join('、')}（譜面庫還沒跟上；這幾首不會出現在排行裡）`);
 warnings += reportEvents(game, version);
-console.log(`\n接下來：更新帳號（capture-account → read-capture --write --rebuild），或直接跑 node tools/refresh.mjs --skip-data。見 docs/new-event.md。`);
+console.log(`\n接下來：從 OtoNote 匯出養成 JSON，雙擊 import-otonote.bat 更新帳號與推薦隊。帳號沒變時執行 node tools/refresh.mjs --skip-account --skip-data。見 docs/new-event.md。`);
 process.exit(warnings ? 3 : 0);

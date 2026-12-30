@@ -184,3 +184,42 @@ test('120 種發動順序的分數：min／max 與 orderRange 一致，平均與
   // 12-01（validation/2026-12-01-account-*：樂團道具、覺醒、新卡）：
   assert.deepEqual([ev.power.total, ev.score.total, ev.score.range.min, ev.score.range.max], [1503102, 10133395, 9982423, 10262348]);
 });
+
+test('鎖定未持有的卡：照鎖定編入並說明，持有的卡不加說明', () => {
+  const song = idx.songs.get(100001);
+  const pc = chartOf(100001);
+  const cardIds = [54, 52, 72, 53, 68, 51];
+  const snapIds = [56, 55, 51, 53, 59];
+  const st = structuredClone(state);
+  const id = game.cards.find((c) => !cardIds.some((x) => idx.cards.get(x).characterId === c.characterId)).id;
+  const solve = (locks) => E.optimizeTeam(idx, st, song, pc, { cardIds, snapIds, locks });
+  st.cards[id] = { owned: false };
+  const r = solve([{ cardId: id }]);
+  assert.ok(r.team.slots.some((s) => s.cardId === id));
+  assert.ok(r.proven);
+  assert.ok(r.notes.some((s) => s.includes(E.cardLabel(idx, idx.cards.get(id))) && s.includes('未持有') && s.includes('滿等')));
+  st.cards[id] = { owned: false, level: 1 };
+  assert.ok(solve([{ cardId: id }]).notes.some((s) => s.includes('目前填寫的養成')));
+  assert.ok(!solve([{ cardId: 54 }]).notes.some((s) => s.includes('未持有')));
+});
+
+test('卡片夠多但不同角色少於 5 人：說明無法組隊；鎖定的卡補足人數時可以組隊', () => {
+  const song = idx.songs.get(100001);
+  const pc = chartOf(100001);
+  const cardIds = [51, 52, 53, 54].flatMap((x) => game.cards.filter((c) => c.characterId === idx.cards.get(x).characterId).slice(0, 2).map((c) => c.id));
+  assert.equal(cardIds.length, 8);
+  const r = E.optimizeTeam(idx, state, song, pc, { cardIds, snapIds: [56] });
+  assert.equal(r.team, null);
+  assert.deepEqual(r.notes, ['持有的角色少於 5 人，無法組隊']);
+  const fifth = game.cards.find((c) => !cardIds.some((x) => idx.cards.get(x).characterId === c.characterId)).id;
+  assert.ok(E.optimizeTeam(idx, state, song, pc, { cardIds, snapIds: [56], locks: [{ cardId: fifth }] }).team);
+});
+
+test('突破上限依各自的資料表計算，換了新資料不沿用舊值', () => {
+  const card = game.cards[0];
+  const top = E.maxRank(idx, card);
+  const table = idx.curves.cardRank[card.rankGroup];
+  const more = { ...idx, curves: { ...idx.curves, cardRank: { ...idx.curves.cardRank, [card.rankGroup]: { ...table, [top + 1]: table[top] } } } };
+  assert.equal(E.maxRank(more, card), top + 1);
+  assert.equal(E.maxRank(idx, card), top);
+});

@@ -34,12 +34,19 @@ function eventNote() {
   if (!event) return { event: null, warn: eventArg ? `資料裡沒有活動 ${eventArg}（有的：${game.events.map((e) => e.id).join('、')}）。` : '資料裡沒有任何已開始的活動。' };
   const upcoming = game.events.filter((e) => gameTimeMs(e.startAt) > now);
   let warn = null;
-  if (!eventArg && now > gameTimeMs(event.endAt)) warn = `資料裡最新的活動 ${event.id}〈${event.name}〉已經在 ${event.endAt} 結束，上面的編隊是照它的加成算的。下一期的資料還沒進社群主資料，晚一點再跑一次。`;
+  if (!eventArg && now > gameTimeMs(event.endAt)) warn = `資料裡最新的活動 ${event.id}〈${event.name}〉已經在 ${event.endAt} 結束，上面的編隊是照它的加成算的。要算下一期，請先在工作台「活動模式」按「更新活動」。`;
   else if (!eventArg && upcoming.length) warn = `下一期（活動 ${upcoming[0].id}〈${upcoming[0].name}〉，${upcoming[0].startAt} 開始）的資料已經有了。上面是現在這一期的；要先看下一期：node tools/refresh.mjs --skip-data --skip-account --event ${upcoming[0].id}`;
   else if (eventArg && !(gameTimeMs(event.startAt) <= now && now <= gameTimeMs(event.endAt))) warn = `上面是活動 ${event.id}〈${event.name}〉（${event.startAt} ～ ${event.endAt}）的編隊，不是現在進行中的。介面的活動模式只看現在的活動，會提示總表是別期的。`;
   return { event, warn };
 }
 
+
+let stage;
+const p2 = n => String(n).padStart(2, '0');
+function stageName() {
+  const d = new Date();
+  return `refresh-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}-`;
+}
 
 function refresh() {
   if (flag('--capture')) throw new Error('請改用 --account 指定 OtoNote JSON');
@@ -55,14 +62,14 @@ function refresh() {
     if (script === 'update-data' && p.status === 3 && flag('--ignore-event-warnings')) return;
     if (p.status !== 0) throw new Error(script + ' 執行失敗，請查看上方訊息。');
   };
-  let input;
+  let input, fileTime;
   if (!skipAccount) {
     const file = flag('--account') ? path.resolve(arg('account')) : latestDownload();
     console.log('本次來源：' + path.basename(file));
     input = readJSON(file);
-    if (input?.format !== 'ournotes-growth-snapshot') throw new Error('請選 OtoNote 的養成 JSON');
+    fileTime = fs.statSync(file).mtime;
   }
-  const stage = fs.mkdtempSync(path.join(dir, 'refresh-'));
+  stage = fs.mkdtempSync(path.join(dir, stageName()));
   const write = (name, obj) => fs.writeFileSync(path.join(stage, name), JSON.stringify(obj, null, 2) + '\n', { flag: 'wx' });
   if (!accountOnly && !flag('--skip-data')) run('update-data');
   const localAccount = path.join(presetDir, 'my-account.json');
@@ -74,9 +81,10 @@ function refresh() {
     preset = saved.exportedAt ? makePreset(saved, previous) : previous;
   } else {
     const game = readJSON(path.join(ROOT, 'web/data/game.json'));
-    const result = convertSnapshot(input, game, saved);
+    const result = convertSnapshot(input, game, saved, fileTime);
     const { state, exportedAt, changes } = result;
-    console.log('匯出時間 ' + exportedAt + '，與上次相比 ' + changes.length + ' 項變動');
+    if (result.fileTimeUsed) console.log('這份網站備份沒有記錄匯出時間，已改用檔案時間核對新舊，並逐項檢查有沒有缺卡或等級倒退。');
+    console.log((result.fileTimeUsed ? '檔案時間 ' : '匯出時間 ') + exportedAt + '，與上次相比 ' + changes.length + ' 項變動');
     for (const line of changes.slice(0, 30)) console.log('  ' + line);
     preset = makePreset(result, previous);
     write('otonote-account.json', { exportedAt, state });
@@ -116,6 +124,11 @@ function refresh() {
 }
 
 try { refresh(); } catch (error) {
-  console.error('更新中止：' + error.message);
+  // 還沒套用就失敗時，暫存夾只剩沒用到的卡庫副本。有 previous/ 的是上版備份，一律保留。
+  if (stage && !fs.existsSync(path.join(stage, 'previous'))) try { fs.rmSync(stage, { recursive: true, force: true }); } catch {}
+  const message = error.syscall ? '本機檔案無法讀寫（' + error.code + '）。請關閉正在使用專案檔案的程式，並確認磁碟空間，再試一次。' : error.message;
+  console.error('更新中止：' + message + (error.syscall ? '\n' + error.message : ''));
+  // 只把本專案寫的訊息交給工作台顯示。程式錯誤（TypeError 等）留給伺服器的通用說明。
+  if (flag('--sync-status') && error.constructor === Error) console.log('@error ' + JSON.stringify(message));
   process.exitCode = 1;
 }

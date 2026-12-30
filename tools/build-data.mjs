@@ -26,12 +26,20 @@ const skillStartOf = (musicId, difficulty) => {
   if (!/^[YN]{5}$/.test(s)) throw new Error(`skill-start-table.json：${musicId} ${difficulty} 要是五個 Y／N，現在是 ${JSON.stringify(s)}`);
   return [...s].map((c) => c === 'Y');
 };
+const noRaw = () => {
+  console.error('這份專案沒有附原始主資料，不能轉檔。要更新活動、卡片和歌曲，請改用工作台「活動模式」的「更新活動」。');
+  process.exit(1);
+};
+if (!fs.existsSync(RAW)) noRaw();
 const version = process.argv[2] || fs.readdirSync(RAW).filter((d) => !d.endsWith('.failed') && fs.statSync(path.join(RAW, d)).isDirectory()).sort(compareVersions).pop();
+// 只剩空資料夾或 SOURCE.json 也算沒有。要在動到 web/data 之前擋下。
+if (!version || !fs.existsSync(path.join(RAW, version, 'master', 'MasterText.json'))) noRaw();
 const MASTER = path.join(RAW, version, 'master');
 // 譜面資料庫沒有跟著出新版時，SOURCE.json 的 chartdbFrom 指向放著譜面的那個版本資料夾（不重複存一份）
 const chartdbVersion = JSON.parse(fs.readFileSync(path.join(RAW, version, 'SOURCE.json'), 'utf8').replace(/^﻿/, '')).chartdbFrom ?? version;
 const CHARTDB = path.join(RAW, chartdbVersion, 'chartdb', 'unpacked');
 const OUT = path.join(ROOT, 'web', 'data');
+if (!fs.existsSync(path.join(CHARTDB, 'index.json'))) noRaw();
 
 const load = (t) => JSON.parse(fs.readFileSync(path.join(MASTER, `${t}.json`), 'utf8').replace(/^﻿/, ''))._allData;
 import { TYPE_NAMES, byRank, groupBy, twTime, convertCatalog } from '../src/catalog/convert.js';

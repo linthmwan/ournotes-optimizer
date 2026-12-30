@@ -1,8 +1,8 @@
-import { h, fmt, debounce, trapFocus } from './ui-util.js';
-import { cardArt, art, typeIcon } from './ui-music.js';
-import * as E from '../src/engine/index.js';
-import { applyCard, applySnap } from './workbench-model.js';
-import { arenaSnapInfo } from './arena-swap.js';
+import { h, fmt, debounce, trapFocus } from './ui-util.js?v=20261230-7';
+import { cardArt, art, typeIcon } from './ui-music.js?v=20261230-7';
+import * as E from '../src/engine/index.js?v=20261230-7';
+import { applyCard, applySnap } from './workbench-model.js?v=20261230-7';
+import { arenaSnapInfo } from './arena-swap.js?v=20261230-7';
 
 export function openPicker({ idx, title, kinds, compute, label, onPick, ownedOnly = false, showBand = true, hint, extra, guardFilter = false }) {
   const game = idx.game;
@@ -43,7 +43,8 @@ export function openPicker({ idx, title, kinds, compute, label, onPick, ownedOnl
 }
 
 // 同團舞台以拖曳換位，點卡只替換該角色的版本。活動仍可交換不同角色。
-export function teamPickerChoices({ idx, state, team, slot, kind, bandId, event, locked }, filter = {}) {
+// song：快照的樂曲條件要知道是哪首歌，才標得出目前生效的那一項。
+export function teamPickerChoices({ idx, state, team, slot, kind, bandId, event, locked, song }, filter = {}) {
   const card = kind === 'card';
   const character = bandId && card ? idx.cards.get(team.slots[slot].cardId)?.characterId : null;
   const q = filter.q?.trim().toLowerCase();
@@ -57,7 +58,7 @@ export function teamPickerChoices({ idx, state, team, slot, kind, bandId, event,
     const resolved = card ? E.resolveCard(idx, state, id) : E.resolveSnap(idx, state, id);
     if (!resolved.owned) continue;
     const name = card ? E.cardLabel(idx, entry) : E.snapLabel(idx, entry);
-    const info = bandId && !card ? arenaSnapInfo(idx, state, idx.cards.get(team.slots[slot].cardId), id) : null;
+    const info = bandId && !card ? arenaSnapInfo(idx, state, idx.cards.get(team.slots[slot].cardId), id, song) : null;
     if (filter.guard && !info?.guard) continue;
     if (q && ![name, info?.text, ...(info?.details ?? [])].join(' ').toLowerCase().includes(q)) continue;
     const next = card ? applyCard(idx, team, slot, id) : applySnap(team, slot, id);
@@ -71,14 +72,14 @@ export function teamPickerChoices({ idx, state, team, slot, kind, bandId, event,
   return items.sort((a, b) => Number(b.current) - Number(a.current) || b.bonus - a.bonus || b.level - a.level);
 }
 
-export function openTeamPicker({ idx, state, team, slot, kind, bandId, onPick, locked, event = bandId ? null : E.eventAt(idx) }) {
+export function openTeamPicker({ idx, state, team, slot, kind, bandId, onPick, locked, song, event = bandId ? null : E.eventAt(idx) }) {
   const card = kind === 'card';
   const character = bandId && card ? idx.characters.get(idx.cards.get(team.slots[slot].cardId).characterId)?.name : null;
   const title = (character?.replace(/^.*\/\s*/, '') ?? '第 ' + (slot + 1) + ' 格') + (slot === team.leaderSlot ? '（隊長）' : '') + (card ? '換卡' : '換快照');
   openPicker({
     idx, title, kinds: card ? ['band'] : [], ownedOnly: true, showBand: !bandId, guardFilter: !!bandId && !card,
     hint: (bandId && card ? '只列此角色的持有卡片' : '只列持有項目') + '，選取後重算這支隊伍',
-    compute: filter => teamPickerChoices({ idx, state, team, slot, kind, bandId, event, locked }, filter),
+    compute: filter => teamPickerChoices({ idx, state, team, slot, kind, bandId, event, locked, song }, filter),
     label: it => h('span', {}, typeIcon(idx, it.entry.type), h('b', {}, it.name), h('br'),
       h('small', {}, it.entry.rarity + ' · Lv' + it.level + (card ? ' · 覺醒 ' : ' · 突破 ') + it.rank,
         it.current && ' · 目前', it.swapWith != null && ' · 與第 ' + (it.swapWith + 1) + ' 格交換'),

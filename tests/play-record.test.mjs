@@ -418,6 +418,7 @@ class Element {
   constructor(tag) { this.tag = tag; this.children = []; this.attrs = {}; this.on = {}; this.value = ''; this.style = {}; }
   classList = { add() {}, remove() {}, toggle() {} };
   setAttribute(key, value) { this.attrs[key] = String(value); }
+  getAttribute(key) { return this.attrs[key] ?? null; }
   removeAttribute(key) { delete this.attrs[key]; }
   addEventListener(key, action) { this.on[key] = action; }
   // 和真的 DOM 一樣：不是節點的東西（例如整個陣列）會被轉成文字
@@ -426,6 +427,7 @@ class Element {
   replaceChildren(...nodes) { for (const c of this.children) if (c instanceof Element) c.parent = null; this.children = []; this.append(...nodes); }
   remove() { this.parent?.children.splice(this.parent.children.indexOf(this), 1); this.parent = null; }
   focus() { globalThis.document.activeElement = this; }
+  contains(node) { for (let n = node; n; n = n.parent) if (n === this) return true; return false; }
   click() { if (!this.disabled) this.on.click?.({ target: this, currentTarget: this }); }
   get hidden() { return 'hidden' in this.attrs; }
   set hidden(on) { if (on) this.attrs.hidden = ''; else delete this.attrs.hidden; }
@@ -699,6 +701,97 @@ test('舞台頁記的是畫面上那批結果，條件改了還沒重算時先�
   assert.ok(!dialog());
   assert.ok(focused(summary()));
   assert.equal(R.listRecords(storage).length, blobs.length);
+});
+
+// 排程過期的舞台頁，由測試決定何時算完。每首歌共用同一份結果，不重跑搜尋。
+let arenaResult;
+function manualStage(t, storage = memory()) {
+  const { body } = dom(t), jobs = [];
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: Date.UTC(2026, 11, 30, 4) });
+  assert.equal(E.arenaRuleAt(idx, 1), null, '測試用的時間不能有排程');
+  globalThis.window = { scrollTo() {} };
+  globalThis.localStorage = storage;
+  globalThis.Worker = class { constructor() { jobs.push(this); } postMessage(task) { this.task = task; } terminate() { this.stopped = true; } };
+  t.after(() => { for (const k of ['window', 'localStorage', 'Worker']) delete globalThis[k]; });
+  arenaResult ??= optimizeArenaRows(idx, example, song1, pc1, { bandId: 1, mission: 3, musicType: 3, ranks: [1, 1, 1], challengeRanks: [1, 1, 1], justRate: 0.13, perfectRate: 1, lifeAtActivation: 1000 });
+  const A = { state: example, diff: 'expert', songId: song1.id, opts: { perfectRate: 1, life: 1000 }, song: () => song1 };
+  let loaded;
+  const stage = buildGekisou({ idx, A, renderTopbar() {}, loadChart: () => new Promise(resolve => { loaded = () => resolve(pc1); }) });
+  body.append(stage.el);
+  stage.button.click();
+  const at = key => stage.el.querySelector('[data-focus="' + key + '"]');
+  const choose = (key, value) => { const s = at(key); s.value = value; s.on.change({ target: s }); };
+  const send = id => jobs.at(-1).onmessage({ data: { id, result: structuredClone(arenaResult) } });
+  return { stage, at, choose, send, jobs, storage, body, load: () => { loaded(); return new Promise(setImmediate); } };
+}
+
+test('沒有排程時說明還缺哪個條件，換團保留手動選的屬性和挑戰，JUST 率下次開啟仍在', t => {
+  const p = manualStage(t);
+  const empty = () => p.stage.el.all(e => e.className === 'panel arena-empty')[0]?.textContent;
+  assert.match(empty(), /還沒選舞台屬性和挑戰/);
+  p.choose('type', 3);
+  assert.match(empty(), /還沒選挑戰/);
+  p.at('mission-3').focus();
+  p.at('mission-3').click();
+  assert.equal(empty(), undefined);
+  assert.ok(document.activeElement === p.at('mission-3'), '按完仍停在同一顆按鈕');
+  p.at('band-2').click();
+  assert.equal(p.at('type').value, 3);
+  assert.equal(p.at('mission-3').attrs['aria-pressed'], 'true');
+  assert.deepEqual([p.jobs.at(-1).task.opts.mission, p.jobs.at(-1).task.opts.musicType, p.jobs.at(-1).task.opts.bandId], [3, 3, 2]);
+  p.choose('just', 30);
+  assert.equal(p.storage.data.get('ournotes-optimizer:just-rate'), '30');
+  const again = buildGekisou({ idx, A: { state: example, diff: 'expert', songId: song1.id, opts: { perfectRate: 1, life: 1000 }, song: () => song1 }, renderTopbar() {}, loadChart() {} });
+  again.button.click();
+  again.el.querySelector('[data-focus="type"]').value = 3;
+  again.el.querySelector('[data-focus="type"]').on.change({ target: { value: 3 } });
+  again.el.querySelector('[data-focus="mission-3"]').click();
+  assert.equal(again.el.querySelector('[data-focus="just"]').value, 30);
+});
+
+test('比較全團途中不重畫控制項，手機按在卡片上不會拖動，按住標籤時延後重畫', async t => {
+  const p = manualStage(t);
+  p.choose('type', 3);
+  p.at('mission-3').click();
+  p.send(song1.id);
+  p.jobs.at(-1).onmessage({ data: { done: true } });
+  p.at('run').click();
+  const [a, b, ...rest] = p.jobs.at(-1).task.ids;
+  assert.ok(b);
+  const song = p.at('song');
+  p.send(a);
+  t.mock.timers.tick(1000);
+  assert.ok(p.at('song') === song, '開著的樂曲選單不能被換掉');
+  assert.match(p.at('run').textContent, new RegExp('剩 ' + (rest.length + 1) + ' 首'));
+  assert.ok(p.at('ranking-' + a));
+
+  // 拖曳：觸控按在卡片上不接手，按在隊長標籤才接手
+  const grid = p.stage.el.all(e => e.tag === 'div' && e.className === 'slots')[0], slots = grid.children;
+  const leader = slots[2].all(e => e.className === 'badge leader lead-handle')[0];
+  slots.forEach((s, i) => { s.getBoundingClientRect = () => ({ left: 0, right: 100, top: i * 100, bottom: i * 100 + 99 }); });
+  for (const e of [leader, slots[0]]) { e.setPointerCapture = () => { e.captured = true; }; e.closest = () => slots[2]; }
+  const down = (pointerType, hit) => grid.on.pointerdown({ isPrimary: true, button: 0, pointerType, pointerId: 1, clientX: 5, clientY: 250,
+    target: { closest: selector => selector.split(', ').includes(hit) ? leader : null } });
+  down('touch', '.cardbtn');
+  assert.ok(!leader.captured);
+  down('touch', '.lead-handle');
+  assert.ok(leader.captured);
+  for (const id of [b, ...rest]) p.send(id);
+  p.jobs.at(-1).onmessage({ data: { done: true } });
+  assert.ok(p.stage.el.contains(grid), '拖到一半不能重畫');
+  grid.on.pointermove({ pointerId: 1, clientX: 5, clientY: 50 });
+  grid.on.pointerup({ type: 'pointerup', pointerId: 1, clientX: 5, clientY: 50 });
+  assert.ok(!p.stage.el.contains(grid), '放開後要換成最後結果');
+  assert.match(p.at('run').textContent, /比較全團樂曲/);
+  await p.load();
+  assert.match(p.stage.el.textContent, /手動調整/);
+
+  // 鍵盤按王冠：重算後焦點回到同一格
+  p.at('challenge-lead-0').focus();
+  p.at('challenge-lead-0').click();
+  assert.ok(!p.at('challenge-lead-0'));
+  await p.load();
+  assert.ok(document.activeElement === p.at('challenge-lead-0'));
 });
 
 test('畫面程式不使用 innerHTML，紀錄模型不碰 DOM', () => {

@@ -1,6 +1,6 @@
 // 工作台的資料邏輯（不碰 DOM，Node 測試直接用：tests/workbench-model.test.mjs）。
 // 畫面模組（ui-*.js）只呼叫這裡的函式，之後換皮不用動這份。
-import * as E from '../src/engine/index.js';
+import * as E from '../src/engine/index.js?v=20261230-7';
 
 export const NOISE_PCT = 2; // 技能順序隨機的浮動約 ±2%：差距小於這個＝「差不多」
 

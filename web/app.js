@@ -1,30 +1,31 @@
 // 組隊工作台：左欄選歌 → 主區直接給推薦隊伍＋分數；可鎖卡／鎖快照、手動換、看分數分布、存隊建議；帳號資料在抽屜裡。
 // 資料邏輯在 workbench-model.js／songtable-model.js（不碰 DOM、有測試），這裡只負責狀態與串接畫面模組。
-import { buildWebImport, buildWelcome, hasAccount, local, convertGrowth } from './otonote-link.js?v=20261220-2';
-import * as E from '../src/engine/index.js';
-import { h, fmt, store, debounce, toast, nextFrame, switcher } from './ui-util.js';
-import { chartData } from './chart-data.js';
-import { loadCatalog, updateControl, showUpdateResult } from './catalog.js';
-import { icon, cover, catalogArt } from './ui-music.js';
-import * as W from './workbench-model.js';
-import * as M from './songtable-model.js';
-import { buildSongList } from './ui-songlist.js';
-import { buildTeam } from './ui-team.js';
-import { buildScore } from './ui-score.js';
-import { buildSaved } from './ui-saved.js';
-import { buildDrawer } from './ui-drawer.js';
-import { buildAnalysis } from './ui-analysis.js';
-import { buildTimeline } from './ui-timeline.js';
-import { buildWhy } from './ui-why.js';
-import { buildGrowth } from './ui-growth.js';
-import * as X from './analysis-model.js';
-import { buildEvent } from './ui-event.js?v=20261230-3';
-import { buildGekisou } from './ui-gekisou.js';
-import * as EM from './event-model.js?v=20261230-3';
-import { buildCustomEvent, eventPolicy, customEventChoice } from '../src/engine/event-frontier.js?v=20261230-3';
-import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261230-3';
+import { buildWebImport, buildWelcome, hasAccount, local, convertGrowth } from './otonote-link.js?v=20261230-7';
+import * as E from '../src/engine/index.js?v=20261230-7';
+import { h, fmt, store, debounce, toast, nextFrame, switcher, keepFocus } from './ui-util.js?v=20261230-7';
+import { chartData } from './chart-data.js?v=20261230-7';
+import { loadCatalog, updateControl, showUpdateResult } from './catalog.js?v=20261230-7';
+import { icon, cover, catalogArt } from './ui-music.js?v=20261230-7';
+import * as W from './workbench-model.js?v=20261230-7';
+import * as M from './songtable-model.js?v=20261230-7';
+import { buildSongList } from './ui-songlist.js?v=20261230-7';
+import { buildTeam } from './ui-team.js?v=20261230-7';
+import { buildScore } from './ui-score.js?v=20261230-7';
+import { buildSaved } from './ui-saved.js?v=20261230-7';
+import { buildDrawer } from './ui-drawer.js?v=20261230-7';
+import { buildAnalysis } from './ui-analysis.js?v=20261230-7';
+import { buildTimeline } from './ui-timeline.js?v=20261230-7';
+import { buildWhy } from './ui-why.js?v=20261230-7';
+import { buildGrowth } from './ui-growth.js?v=20261230-7';
+import * as X from './analysis-model.js?v=20261230-7';
+import { buildEvent } from './ui-event.js?v=20261230-7';
+import { buildGekisou } from './ui-gekisou.js?v=20261230-7';
+import * as EM from './event-model.js?v=20261230-7';
+import { buildCustomEvent, eventPolicy, customEventChoice } from '../src/engine/event-frontier.js?v=20261230-7';
+import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261230-7';
 
 const PREFIX = 'ournotes-optimizer:';
+const BUNDLE = PREFIX + 'bundle', HISTORY = PREFIX + 'account-backups';
 const DIFF_LABEL = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', expert: 'EXPERT' };
 const LIFE_OPTS = [[1000, '≥ 900'], [800, '700–899'], [600, '< 700']];
 const root = document.getElementById('app');
@@ -32,23 +33,23 @@ const root = document.getElementById('app');
 export async function boot() {
   const [game, login] = await Promise.all([
     loadCatalog(),
-    local ? import('./ui-otonote.js') : null,
+    local ? import('./ui-otonote.js?v=20261230-7') : null,
   ]);
   Object.assign(catalogArt, game.catalogArt);
-  const updated = showUpdateResult();
+  showUpdateResult();
   let initial;
-  try { initial = JSON.parse(store.get(PREFIX + 'bundle')); } catch {}
+  try { initial = JSON.parse(store.get(BUNDLE)); } catch {}
   if (!local && !hasAccount(initial, game)) {
     root.replaceChildren(buildWelcome(async file => {
       const data = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
       const growth = ['ournotes-growth-snapshot', 'otonote-personal-growth'].includes(data?.format);
       const bundle = growth ? { state: await convertGrowth(data, game) } : data;
       if (!hasAccount(bundle, game)) throw Error('找不到可用的卡庫，請確認備份檔與遊戲版本。');
-      start(game, null, bundle, true);
+      start(game, null, bundle);
     }, icon('wave', 32), updateControl(game)));
     return;
   }
-  start(game, login?.buildOtoNote, initial, updated);
+  start(game, login?.buildOtoNote, initial);
 }
 
 function normState(s) {
@@ -63,14 +64,14 @@ function normState(s) {
   };
 }
 
-function start(game, localLogin, initial, imported = false) {
+function start(game, localLogin, initial) {
   for (const song of game.songs) song.title = M.songTitle(song);
   const idx = E.createIndex(game);
   const firstSong = game.songs.find((s) => s.charts?.expert) ?? game.songs[0];
   const A = {
     state: E.emptyState(), team: E.emptyTeam(), songId: firstSong.id, diff: 'expert',
     opts: { perfectRate: 1, life: 1000 }, lockCards: new Set(), lockSnaps: new Set(),
-    pcCache: new Map(), pc: null, loadErr: '', rec: null, freeBest: null, cur: null, prevTeam: null,
+    pcCache: new Map(), pairs: { key: '', a: new Map() }, pc: null, loadErr: '', teamErr: '', rec: null, freeBest: null, cur: null, prevTeam: null,
     table: null, tableSource: 'file', fileTable: null, k: null, savedN: null,
     list: { q: '', band: '', sort: 'mean-desc' }, drawerOpen: false, target: null,
     // 活動模式：result＝目前這首（同條件）的活動編隊結果；cache 依條件存；curEval＝目前隊伍的活動報酬
@@ -117,8 +118,49 @@ function start(game, localLogin, initial, imported = false) {
     }
   }
   const bundle = () => ({ accountReady: true, state: A.state, team: A.team, song: A.songId, difficulty: A.diff, options: { perfectRate: A.opts.perfectRate, life: A.opts.life, lockCards: [...A.lockCards], lockSnaps: [...A.lockSnaps], k: A.k, eventMode: A.event.on, eventObjective: A.event.objective, eventPointLoss: A.event.pointLoss, eventBoost: A.event.boost } });
+  // 同時開兩個分頁時，舊分頁不能把另一個分頁剛匯入的帳號蓋回去。
+  // ownAccount＝這個分頁最後讀到或寫入的帳號。儲存空間裡的帳號若不是它，也不是目前這份，就停止儲存並請使用者重新載入。
+  const accountIn = (text) => { try { const s = JSON.parse(text)?.state; return s ? E.stateFingerprint(normState(s)) : null; } catch { return null; } };
+  let ownAccount = accountIn(store.get(BUNDLE)), saveBlocked = false, saveFailed = false, ready = false;
+  const conflict = h('div', { class: 'sync-status', role: 'alert', hidden: true },
+    h('span', {}, '帳號已在另一個分頁更新。這個分頁已停止儲存，避免蓋掉新資料。要保留這裡的修改，請先到「帳號資料」匯出 JSON。'),
+    h('button', { class: 'primary', onclick: () => location.reload() }, '重新載入'));
+  function foreignAccount(text) {
+    const stored = accountIn(text);
+    if (!stored || stored === ownAccount || stored === E.stateFingerprint(A.state)) return false;
+    saveBlocked = true;
+    conflict.hidden = false;
+    return true;
+  }
   let saveT = 0;
-  const save = () => { clearTimeout(saveT); saveT = setTimeout(() => store.set(PREFIX + 'bundle', JSON.stringify(bundle())), 150); };
+  function saveNow() {
+    clearTimeout(saveT);
+    if (saveBlocked || foreignAccount(store.get(BUNDLE))) return false;
+    const ok = store.set(BUNDLE, JSON.stringify(bundle()));
+    if (ok) ownAccount = E.stateFingerprint(A.state);
+    else if (!saveFailed) toast('瀏覽器儲存空間無法寫入，關閉分頁後修改會消失。請到「帳號資料」匯出 JSON。');
+    saveFailed = !ok;
+    return ok;
+  }
+  const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
+  addEventListener('storage', (e) => { if (e.key === BUNDLE && e.newValue) foreignAccount(e.newValue); });
+  addEventListener('pagehide', () => { if (ready) saveNow(); });
+
+  // ---- 復原帳號：大量改動或匯入前留一份，存在這個瀏覽器，重新整理後仍可復原 ----
+  let backups = [];
+  try { const list = JSON.parse(store.get(HISTORY)); if (Array.isArray(list)) backups = list.filter((x) => x?.state && x.label); } catch {}
+  const accountCopy = () => JSON.parse(JSON.stringify({ state: A.state, team: A.team, song: A.songId, difficulty: A.diff }));
+  // 空間不夠時只少存較舊的幾份。這個分頁裡仍可復原全部。
+  function saveBackups() {
+    let kept = backups;
+    while (!store.set(HISTORY, JSON.stringify(kept)) && kept.length) kept = kept.slice(1);
+  }
+  let undoing = false;
+  function remember(label, copy = accountCopy()) {
+    backups = [...backups, { label, ...copy }].slice(-5);
+    saveBackups();
+    drawer.renderUndo();
+  }
   let hadTeam = false;
   try {
     if (initial) { applyBundle(initial, false); hadTeam = A.team.slots.every((s) => s.cardId); }
@@ -128,7 +170,8 @@ function start(game, localLogin, initial, imported = false) {
 
   // ---- 動作 ----
   const act = {
-    reoptimize: () => recommendNow('重新編隊'),
+    reoptimize: () => A.pc ? recommendNow('重新編隊') : loadAndRecommend(false),
+    retryLoad: () => loadAndRecommend(false),
     backToRecommended() { if (A.rec?.team) setTeam(W.stabilizeOrder(A.rec.team, A.team), '已回到推薦隊伍'); },
     undoTeam() { if (A.prevTeam) { const p = A.prevTeam; setTeam(p, '已回到上一個隊伍'); } },
     setTeam: (t, msg) => setTeam(t, msg),
@@ -144,7 +187,21 @@ function start(game, localLogin, initial, imported = false) {
     setK(k) { A.k = k; A.savedN = null; saved.render(); songs.render(); renderSongHead(); save(); },
     filterSaved(n) { A.savedN = n; saved.render(); songs.render(); if (n != null) showSongs(); },
     stateChanged: debounce(() => { save(); afterStateEdit(); }, 250),
-    loadMyAccount, loadFullPool, exportJson, importFile,
+    loadMyAccount, loadFullPool, exportJson, importFile, remember,
+    lastChange: () => backups.at(-1)?.label ?? null,
+    async undoAccount() {
+      const prev = backups.at(-1);
+      if (!prev || undoing) return;
+      undoing = true;
+      try {
+        await replaceState({ ...prev, accountReady: true }, '已復原「' + prev.label + '」之前的帳號');
+        backups = backups.filter((x) => x !== prev);
+        saveBackups();
+      } catch (e) { toast('復原失敗：' + e.message); } finally { undoing = false; }
+      drawer.renderUndo();
+      ensureTable();
+    },
+    drawerClosed: () => ensureTable(),
     selectSong: (id) => selectSong(id),
     toggleEvent() { A.event.on = !A.event.on; renderTopbar(); if (A.event.on) { refreshEventCur(); if (A.event.adv && !showCachedEvent()) runEvent(); } eventPanel.render(); save(); },
     // 依目的顯示的那幾塊：pick＝每一塊現在看的是哪首歌（沒選就是第一名）；adv＝「進階」有沒有展開（展開才當場編隊）
@@ -172,12 +229,12 @@ function start(game, localLogin, initial, imported = false) {
     if (songDialog.open) songDialog.close();
     window.scrollTo(0, 0);
     selectSong(id);
-  }, onRebuild: rebuildTable, onCancelRebuild: () => rebuildCtl?.abort(), onClearSaved: () => act.filterSaved(null) });
+  }, onRebuild: () => rebuildTable(true), onCancelRebuild: () => rebuildCtl?.abort(), onClearSaved: () => act.filterSaved(null) });
   const team = buildTeam({ idx, game, A, act });
   // 分數分布直方圖 ↔ 技能時間軸：點直方圖的長條 → 時間軸顯示該區間的順序；時間軸換順序 → 直方圖標出目前順序
   let timeline = null;
   const score = buildScore({
-    idx, A,
+    idx, A, onRetry: () => act.retryLoad(),
     onJudgements: (j) => { A.opts.judgements = j; renderTopbar(); refreshEstimate(); toast(j ? '已改用判定數計算' : '已回到 PERFECT 率'); },
     onBin: (lo, hi, last) => { timelineDetails.open = true; timeline.showBin(lo, hi, last); },
     onOrder: (order, i, n) => { timelineDetails.open = true; timeline.showOrder(order, `逐一檢視：由低到高第 ${i + 1}／${n} 種`); },
@@ -186,7 +243,7 @@ function start(game, localLogin, initial, imported = false) {
     getSorted: () => A.timeline?.orders.sorted ?? null,
     orderText: (order) => order.map((slot) => (A.timeline?.lanes[slot]?.name ?? '（空）').replace(/［.*$/, '')).join(' → '),
   });
-  const saved = buildSaved({ idx, A, act });
+  const saved = buildSaved({ idx, A, act, onRebuild: () => rebuildTable(true), onCancelRebuild: () => rebuildCtl?.abort() });
   const analysis = buildAnalysis({ idx, A });
   const drawerSummary = h('small', { class: 'note' });
   const drawer = buildDrawer({ idx, game, A, act, drawerSummary });
@@ -194,8 +251,7 @@ function start(game, localLogin, initial, imported = false) {
   const why = buildWhy({ idx, A, act });
   const growth = buildGrowth({ idx, A, loadChart: (song, diff) => loadChart(song, diff) });
   const update = updateControl(game, () => {
-    clearTimeout(saveT);
-    localStorage.setItem(PREFIX + 'bundle', JSON.stringify(bundle()));
+    if (!saveNow() && !saveBlocked) throw Error('目前卡庫無法存進瀏覽器，請先匯出 JSON 再更新。');
   });
   const eventPanel = buildEvent({ idx, A, act, loadChart, update });
   const stage = buildGekisou({ idx, A, renderTopbar, loadChart });
@@ -267,6 +323,7 @@ function start(game, localLogin, initial, imported = false) {
     if (narrow.matches && !songDialog.open && stage.el.hidden) {
       songDialog.append(songs.el);
       songDialog.showModal();
+      songs.showSelected();
     }
   }
   const changeSong = h('button', { class: 'change-song', onclick: showSongs }, icon('list'), '選歌');
@@ -293,7 +350,7 @@ function start(game, localLogin, initial, imported = false) {
   const main = h('main', { class: 'main' }, songBar, eventPanel.el, general,
     h('footer', { class: 'note' }, 'Our Notes 組隊工作台 · 非官方粉絲工具，與 Bushiroad 及官方無關'));
   const workbench = h('div', { class: 'wb' }, songs.el, eventPanel.library, main);
-  root.replaceChildren(topbar, sync.banner, saved.el, stageSettings, stage.el, workbench, songDialog);
+  root.replaceChildren(topbar, conflict, sync.banner, saved.el, stageSettings, stage.el, workbench, songDialog);
   songDialog.addEventListener('close', () => workbench.prepend(songs.el));
   narrow.addEventListener('change', () => { if (songDialog.open) songDialog.close(); });
 
@@ -318,10 +375,10 @@ function start(game, localLogin, initial, imported = false) {
     renderSongHead();
     workbench.classList.toggle('event-overview', A.event.on && !A.event.adv);
     const s = A.song();
-    diffsEl.replaceChildren(...E.DIFFICULTIES.map((d) => {
+    keepFocus(diffsEl, () => diffsEl.replaceChildren(...E.DIFFICULTIES.map((d) => {
       const c = s.charts[d];
-      return h('button', { class: d === A.diff ? 'on' : '', 'aria-pressed': String(d === A.diff), disabled: !c || c.available === false, onclick: () => setDiff(d) }, DIFF_LABEL[d], h('small', {}, c ? `Lv.${c.displayLevel}` : '—'));
-    }));
+      return h('button', { class: d === A.diff ? 'on' : '', 'data-focus': 'diff-' + d, 'aria-pressed': String(d === A.diff), disabled: !c || c.available === false, onclick: () => setDiff(d) }, DIFF_LABEL[d], h('small', {}, c ? `Lv.${c.displayLevel}` : '—'));
+    })));
     prSlider.value = Math.round(A.opts.perfectRate * 100);
     prSlider.disabled = stage.el.hidden && !!A.opts.judgements;
     prLabel.textContent = prSlider.disabled ? '依判定數' : Math.round(A.opts.perfectRate * 100) + '%';
@@ -375,34 +432,51 @@ function start(game, localLogin, initial, imported = false) {
     growth.render();
     analysis.render();
   }
-  function computeFreeBest(rec, locks) {
+  // 「卡×快照」綜合力只跟帳號有關，換歌可以沿用；帳號一改就換新的一份。
+  function pairTable() {
+    const key = E.stateFingerprint(A.state);
+    if (A.pairs.key !== key) A.pairs = { key, a: new Map() };
+    return A.pairs.a;
+  }
+  const searchOpts = (pairCache = { a: pairTable() }) => ({ ...A.evalOpts(), pairCache });
+  function computeFreeBest(rec, locks, opts = searchOpts()) {
     if (!locks.length && rec?.team) return W.evaluate(idx, A.state, rec.team, A.song(), A.pc, A.evalOpts()).score.total;
-    const free = W.recommend(idx, A.state, A.song(), A.pc, A.evalOpts());
+    const free = W.recommend(idx, A.state, A.song(), A.pc, opts);
     return free.team ? W.evaluate(idx, A.state, free.team, A.song(), A.pc, A.evalOpts()).score.total : null;
   }
   async function recommendNow(label, keepTeam = false) {
     if (!A.pc) return;
     const request = chartRequest;
     team.setBusy(true);
+    A.teamErr = '';
     try {
       const locks = W.enginelocks(A.team, A.lockCards, A.lockSnaps);
+      // q、sig 只能在同一首、同條件內共用：有鎖定時，鎖定與不鎖定兩次搜尋共用一份。
+      const opts = searchOpts({ a: pairTable(), q: new Map(), sig: new Map() });
       const t0 = performance.now();
       let rec = !label && !A.opts.judgements && W.tableRecommendation(idx, A.state, A.song(), A.pc, A.table, A.diff, A.evalOpts(), locks);
       if (!rec) {
         await nextFrame();
         if (request !== chartRequest) return;
-        rec = W.recommend(idx, A.state, A.song(), A.pc, A.evalOpts(), locks);
+        rec = W.recommend(idx, A.state, A.song(), A.pc, opts, locks);
       }
-      if (!rec.team) { toast('鎖定的條件無法同時滿足，請減少鎖定'); return; }
+      if (!rec.team) {
+        const few = ownedCharacters() < 5;
+        const reason = few || !locks.length ? '持有的角色少於 5 人，無法組隊。請到「帳號資料」確認持有的卡片。' : '鎖定的條件無法同時滿足，請減少鎖定。';
+        if (few) A.rec = null;
+        A.teamErr = reason;
+        toast(reason);
+        return;
+      }
       A.rec = rec;
       if (!keepTeam) {
         const next = W.stabilizeOrder(rec.team, A.team);
         if (A.team.slots.some((x) => x.cardId) && JSON.stringify(next) !== JSON.stringify(A.team)) A.prevTeam = clone(A.team);
         A.team = next;
       }
-      A.freeBest = computeFreeBest(rec, locks);
+      A.freeBest = computeFreeBest(rec, locks, opts);
       const ms = performance.now() - t0;
-      renderSongHead(`${rec.proven ? '推薦隊伍在模型內已證明最佳' : '推薦隊伍未能證明最佳'}${locks.length ? `（含 ${locks.length} 項鎖定）` : ''}${ms > 1000 ? `・計算 ${(ms / 1000).toFixed(1)} 秒` : ''}`);
+      renderSongHead(`${rec.proven ? '推薦隊伍在模型內已證明最佳' : '推薦隊伍未能證明最佳'}${locks.length ? `（含 ${locks.length} 項鎖定）` : ''}${rec.notes?.some((n) => n.includes('未持有')) ? '・鎖定的卡未持有，依設定或滿等養成計算' : ''}${ms > 1000 ? `・計算 ${(ms / 1000).toFixed(1)} 秒` : ''}`);
       if (label && !keepTeam) toast(`${label}完成`);
     } catch (e) {
       console.error(e);
@@ -416,6 +490,7 @@ function start(game, localLogin, initial, imported = false) {
       }
     }
   }
+  const ownedCharacters = () => E.ownedCharacterCount(idx, A.state);
   function setTeam(t, msg) {
     if (!t) { toast('同角色的另一張卡已在隊伍中，遊戲不允許'); return; }
     A.prevTeam = clone(A.team);
@@ -445,7 +520,12 @@ function start(game, localLogin, initial, imported = false) {
     A.loadErr = '';
     A.pc = null;
     A.cur = null;
+    A.rec = null;
     A.freeBest = null;
+    // 舊歌的活動結果不可留在新歌名下面
+    if (pendingKey) cancelEvent();
+    Object.assign(A.event, { result: null, curEval: null, err: '' });
+    if (A.event.on) eventPanel.render();
     score.resetTarget();
     renderTopbar();
     renderSongHead('');
@@ -458,8 +538,10 @@ function start(game, localLogin, initial, imported = false) {
     } catch (e) {
       if (request !== chartRequest) return;
       A.loadErr = '譜面載入失敗：' + e.message;
+      A.timeline = A.why = null;
       team.setBusy(false);
-      score.render();
+      team.render();
+      for (const panel of [score, eventPanel, timeline, why, growth, analysis]) panel.render();
       return;
     }
     await recommendNow(null, keepTeam);
@@ -484,8 +566,10 @@ function start(game, localLogin, initial, imported = false) {
     refreshEstimate();
     if (stage.el.hidden && !A.event.on) toast('已重算目前隊伍的分數。按「重新編隊」可更新推薦。');
   }, 200);
+  // 帳號改變而停下的重算不必通知，抽屜關閉後會自動重新開始。
+  const stopRebuild = () => rebuildCtl?.abort(Object.assign(new Error('帳號已變更'), { name: 'AbortError', quiet: true }));
   function afterStateEdit() {
-    rebuildCtl?.abort();
+    stopRebuild();
     renderOwned();
     refreshEstimate();
     chooseTable();
@@ -502,6 +586,18 @@ function start(game, localLogin, initial, imported = false) {
     if (!A.event.on || !ev || !A.pc || !A.team.slots.every((s) => s.cardId)) return;
     try { A.event.curEval = E.evaluateEventTeam(idx, A.state, A.team, A.song(), A.pc, ev, A.evalOpts()); } catch (e) { console.error(e); A.event.err = '活動報酬計算錯誤：' + e.message; }
   }
+  // 分頁一直開著時，活動結束或下一期開始要自己換過去。檔期沒變就不重畫，免得打斷操作。
+  function checkEventPeriod() {
+    if (!A.event.on || document.hidden) return;
+    const now = EM.eventStatus(idx), old = A.event.status;
+    if (now.event?.id === old.event?.id && now.state === old.state) return;
+    refreshEventCur();
+    if (A.event.adv && !showCachedEvent()) runEvent();
+    eventPanel.render();
+    toast('活動檔期已改變，已換成目前的活動資料');
+  }
+  setInterval(checkEventPeriod, 60000);
+  document.addEventListener('visibilitychange', checkEventPeriod);
   const eventInput = () => ({
     songId: A.songId, diff: A.diff, perfectRate: A.evalOpts().perfectRate, life: A.opts.life,
     locks: W.enginelocks(A.team, A.lockCards, A.lockSnaps),
@@ -581,7 +677,7 @@ function start(game, localLogin, initial, imported = false) {
     };
     try {
       const first = !eventWorker;
-      eventWorker ??= new Worker(new URL('./event-worker.js?v=20261230-3', import.meta.url), { type: 'module' });
+      eventWorker ??= new Worker(new URL('./event-worker.js?v=20261230-7', import.meta.url), { type: 'module' });
       eventWorker.onmessage = ({ data }) => {
         if (data.id !== job) return;
         if (data.error) fail(data.error);
@@ -613,8 +709,8 @@ function start(game, localLogin, initial, imported = false) {
     if (A.table) A.k = M.validK(A.table, A.k);
   }
   function browserSongTable(state, options) {
-    if (local || !globalThis.Worker) return M.rebuildSongTable(idx,state,s => loadChart(s,'expert'),options);
-    const worker = new Worker(new URL('./songtable-worker.js?v=20261220-2',import.meta.url),{type:'module'});
+    if (!globalThis.Worker) return M.rebuildSongTable(idx,state,s => loadChart(s,'expert'),options);
+    const worker = new Worker(new URL('./songtable-worker.js?v=20261230-7',import.meta.url),{type:'module'});
     return new Promise((resolve,reject) => {
       options.signal.addEventListener('abort', () => reject(options.signal.reason), {once:true});
       worker.onerror = () => reject(Error('無法啟動歌曲總表計算，請重新載入。'));
@@ -627,55 +723,88 @@ function start(game, localLogin, initial, imported = false) {
     }).finally(() => worker.terminate());
   }
   let rebuildCtl = null;
-  async function rebuildTable() {
-    if (rebuildCtl || new Set(E.ownedCardIds(idx,A.state).map(id=>idx.cards.get(id).characterId)).size < 5) return;
+  // 總表不存在或和目前帳號不符時，在背景重算。編輯帳號期間先不動，等抽屜關閉。
+  function ensureTable() {
+    if (A.drawerOpen || rebuildCtl || (A.table && !M.isStale(A.table, A.state))) return;
+    rebuildTable();
+  }
+  function tableProgress(progress) {
+    songs.renderFoot(progress);
+    saved.renderProgress(progress);
+  }
+  async function rebuildTable(asked = false) {
+    if (rebuildCtl) return;
+    if (ownedCharacters() < 5) {
+      if (asked) toast('持有的角色少於 5 人，無法計算總表。請到「帳號資料」確認持有的卡片。');
+      return;
+    }
     const source = A.state;
-    rebuildCtl = new AbortController();
-    let last = 0;
+    const ctl = rebuildCtl = new AbortController();
+    let last = 0, stopped = false;
     try {
       const t = await browserSongTable(source, {
         signal: rebuildCtl.signal,
-        onProgress: (done, total, phase) => { const now = performance.now(); if (now - last > 80 || done === total) { last = now; songs.renderFoot({ done, total, phase }); } },
+        onProgress: (done, total, phase) => { const now = performance.now(); if (now - last > 80 || done === total) { last = now; tableProgress({ done, total, phase }); } },
       });
-      if (A.state !== source) return;
-      try { store.set(PREFIX + 'songtable', JSON.stringify(t)); } catch (e) { /* 存不下就只用這次 */ }
+      if (A.state !== source) { stopped = true; return; }
+      store.set(PREFIX + 'songtable', JSON.stringify(t)); // 存不下就只用這次
       A.table = t;
       A.tableSource = 'browser';
       A.k = M.validK(t, A.k);
       toast(`總表已重算：${t.songs.length} 首，${(t.stats.ms / 1000).toFixed(1)} 秒`);
     } catch (e) {
-      toast(e.name === 'AbortError' ? '已取消重算' : '重算失敗：' + e.message);
+      stopped = !!ctl.signal.reason?.quiet;
+      if (!stopped) toast(e.name === 'AbortError' ? '已取消重算' : '重算失敗：' + e.message);
     } finally {
       rebuildCtl = null;
-      songs.renderFoot(null);
+      tableProgress(null);
       songs.render();
       saved.render();
+      if (stopped) ensureTable();
     }
   }
 
   // ---- 帳號資料 ----
-  async function replaceState(newBundle, msg) {
+  // undo＝{ label, copy? }：替換成功後把原本的帳號留下來，抽屜裡可以復原。
+  async function replaceState(newBundle, msg, undo) {
     if (!local && newBundle?.state && !hasAccount(newBundle,game)) throw Error('找不到可用的卡庫，請確認備份檔與遊戲版本。');
+    const copy = undo?.copy ?? accountCopy(), song = A.songId, diff = A.diff;
     applyBundle(newBundle, true);
-    if (newBundle.state) rebuildCtl?.abort();
+    if (undo && newBundle.state && ready) remember(undo.label, copy);
+    if (newBundle.state) {
+      stopRebuild();
+      // 換成別份卡庫時，不沿用新卡庫沒有的鎖定，否則會推薦手上沒有的卡
+      for (const id of A.lockCards) if (!E.resolveCard(idx, A.state, id).owned) A.lockCards.delete(id);
+      for (const id of A.lockSnaps) if (!E.resolveSnap(idx, A.state, id).owned) A.lockSnaps.delete(id);
+    }
     drawer.invalidate();
     chooseTable();
     renderTopbar();
     songs.render();
     saved.render();
-    await recommendNow(null);
+    // 備份裡有完整隊伍就保留；只有卡庫的資料一律重新推薦。
+    const keepTeam = !!newBundle.team && A.team.slots.every((s) => s.cardId);
+    A.rec = null;
+    if (A.songId !== song || A.diff !== diff || !A.pc) {
+      A.opts.judgements = null; // 判定數只對原本那張譜面有意義
+      await selectSong(A.songId, { keepTeam });
+    } else {
+      await recommendNow(null, keepTeam);
+      if (A.event.on && A.event.adv && !showCachedEvent()) runEvent();
+    }
     save();
-    toast(msg);
+    if (!A.loadErr && !A.teamErr) toast(msg);
   }
   async function loadMyAccount() {
     try {
       const res = await fetch('presets/my-account.json', { cache: 'no-store' });
       if (!res.ok) throw new Error('找不到 presets/my-account.json');
       const b = await res.json();
-      await replaceState({ state: b.state }, `已載入我的帳號：${Object.keys(b.state?.cards ?? {}).length} 張卡、${Object.keys(b.state?.snaps ?? {}).length} 張快照`);
+      await replaceState({ state: b.state }, `已載入我的帳號：${Object.keys(b.state?.cards ?? {}).length} 張卡、${Object.keys(b.state?.snaps ?? {}).length} 張快照`, { label: '載入我的帳號' });
+      ensureTable();
     } catch (e) { toast('載入失敗：' + e.message); }
   }
-  async function loadFullPool() { await replaceState({ state: E.emptyState(), accountReady:true }, '已改成全卡池、全部滿等，帳號加成歸零'); }
+  async function loadFullPool() { await replaceState({ state: E.emptyState(), accountReady:true }, '已改成全卡池、全部滿等，帳號加成歸零。可在「帳號資料」復原。', { label: '改成全卡池滿等' }); ensureTable(); }
   function exportJson() {
     const blob = new Blob([JSON.stringify(bundle(), null, 2)], { type: 'application/json' });
     const a = h('a', { href: URL.createObjectURL(blob), download: 'ournotes-account.json' });
@@ -685,20 +814,16 @@ function start(game, localLogin, initial, imported = false) {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast('已匯出 JSON');
   }
-  async function applyGrowth({ state, songs: songTable, events, accountOnly }) {
+  async function applyGrowth({ state, songs: songTable, events }) {
     if (!state?.cards || !state.snaps || !state.account ||
         Object.keys(state.cards).some(id => !idx.cards.has(Number(id))) ||
         Object.keys(state.snaps).some(id => !idx.snaps.has(Number(id)))) {
       throw Error('養成資料與目前卡表不一致，請更新後重試。');
     }
-    const fp = E.stateFingerprint(state);
+    const fp = E.stateFingerprint(state), copy = accountCopy();
     const unchanged = fp === E.stateFingerprint(A.state);
     if ((songTable || events) && [songTable, events].some(t => t?.accountFingerprint !== fp || !t.songs?.length))
       throw Error('總表與帳號不一致，未更新。');
-    if (rebuildCtl) {
-      rebuildCtl.abort();
-      while (rebuildCtl) await new Promise(resolve => setTimeout(resolve, 40));
-    }
     cancelEvent();
     A.event.cache.clear();
     Object.assign(A.event, { busy: false, result: null, err: '', table: events || null, pick: {}, more: {} });
@@ -713,29 +838,53 @@ function start(game, localLogin, initial, imported = false) {
     }
     drawer.close();
     await replaceState({ state }, '已更新 ' + Object.keys(state.cards).length + ' 張團員卡、' +
-      Object.keys(state.snaps).length + ' 張快照，T.G.W Rank ' + state.account.tgwCardRank);
-    if (!songTable && !accountOnly) await rebuildTable();
+      Object.keys(state.snaps).length + ' 張快照，T.G.W Rank ' + state.account.tgwCardRank,
+      unchanged ? null : { label: '匯入 OtoNote', copy });
+    ensureTable();
     return { unchanged };
   }
-  function importFile(f) {
-    const fr = new FileReader();
-    fr.onerror = () => toast('讀取檔案失敗');
-    fr.onload = async () => {
-      try {
-        const data = JSON.parse(String(fr.result).replace(/^\uFEFF/, ''));
-        if (['ournotes-growth-snapshot', 'otonote-personal-growth'].includes(data?.format)) await applyGrowth({ state: await convertGrowth(data, game) });
-        else await replaceState(data, '匯入成功');
-      } catch (err) { toast('匯入失敗：' + err.message); }
-    };
-    fr.readAsText(f);
+  /** 匯入檔案。回傳 { ok, message? }，讓匯入列可以把失敗原因留在畫面上。 */
+  async function importFile(f) {
+    try {
+      const data = JSON.parse((await f.text()).replace(/^\uFEFF/, ''));
+      if (['ournotes-growth-snapshot', 'otonote-personal-growth'].includes(data?.format)) await applyGrowth({ state: await convertGrowth(data, game) });
+      else {
+        await replaceState(data, '匯入成功', { label: '匯入 JSON' });
+        ensureTable();
+      }
+      return { ok: true, message: A.teamErr || A.loadErr };
+    } catch (err) {
+      const message = err instanceof SyntaxError ? '這個檔案不是有效的 JSON，請重新選擇。' : err.message;
+      toast('匯入失敗：' + message);
+      return { ok: false, message };
+    }
   }
 
   // ---- 啟動 ----
   (async () => {
-    // ?load=my-account：開啟時直接載入專案裡的帳號資料（新瀏覽器、截圖用）
-    if (local && new URLSearchParams(location.search).get('load') === 'my-account') {
-      try { const b = await (await fetch('presets/my-account.json', { cache: 'no-store' })).json(); applyBundle({ state: b.state }, true); hadTeam = false; } catch (e) { /* 載不到就用原本的 */ }
+    // ?load=my-account：載入專案裡的帳號資料一次（import-otonote.bat 用）。存好後拿掉參數，重新整理才不會蓋掉之後的修改。
+    // 本機第一次開啟也載入同一份，否則會在沒有提示的情況下用「全卡池滿等」編隊。
+    const asked = new URLSearchParams(location.search).get('load') === 'my-account';
+    if (local && (asked || !initial)) {
+      try {
+        const res = await fetch('presets/my-account.json', { cache: 'no-store' });
+        if (!res.ok) throw Error('找不到 presets/my-account.json');
+        const b = await res.json();
+        const before = initial && accountCopy();
+        applyBundle({ state: b.state }, true);
+        hadTeam = false;
+        ready = true;
+        if (before && E.stateFingerprint(before.state) !== E.stateFingerprint(A.state)) remember('載入我的帳號', before);
+        const saved = saveNow();
+        if (saved && asked) {
+          const url = new URL(location.href);
+          url.searchParams.delete('load');
+          window.history.replaceState(null, '', url);
+        }
+        if (saved && !asked) toast('已載入專案裡的帳號資料。可在「帳號資料」更換。');
+      } catch (e) { toast('無法載入專案裡的帳號，' + (asked ? '沿用這個瀏覽器的資料。' : '先以全卡池滿等試算。')); }
     }
+    ready = true;
     if (local) {
       [A.fileTable, A.event.table] = await Promise.all([
         M.fetchSongTable().catch(() => null), EM.fetchEventTable(),
@@ -749,8 +898,8 @@ function start(game, localLogin, initial, imported = false) {
     chooseTable();
     saved.render();
     await selectSong(A.songId, { keepTeam: hadTeam });
-    // 網頁版沒有預先產生的總表。網站更新讓舊版快取失效時，也要用已匯入的卡庫重算。
-    if (!A.table && (!local || imported || game.catalogTitles)) rebuildTable();
+    // 沒有總表、或總表是別份帳號算的，就在背景用目前的卡庫重算，歌單才不會列出別人的分數。
+    ensureTable();
     sync.resume?.();
   })();
 }

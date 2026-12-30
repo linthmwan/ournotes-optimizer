@@ -1,10 +1,10 @@
 // 激奏舞台試算。名次是外部情境，挑戰成績與區間得分分開計算。
 // 公式來源、抽樣假設與驗證範圍見 docs/gekisou.md。
-import { resolveCard, resolveSnap } from './state.js';
-import { evalCondition } from './skills.js';
-import { estimateScoreForOrder, teamBand, lowerBound, upperBound, SKILL_ORDERS } from './score.js';
-import { prepareLuck } from './gekisou-luck.js';
-import { cardLabel } from './gamedata.js';
+import { resolveCard, resolveSnap } from './state.js?v=20261230-7';
+import { evalCondition } from './skills.js?v=20261230-7';
+import { estimateScoreForOrder, teamBand, lowerBound, upperBound, SKILL_ORDERS } from './score.js?v=20261230-7';
+import { prepareLuck } from './gekisou-luck.js?v=20261230-7';
+import { cardLabel } from './gamedata.js?v=20261230-7';
 
 export const MISSION_NAMES = ['', 'COMBO', 'LUCK', 'JUST'];
 const COMBO = 1, LUCK = 2, JUST = 3;

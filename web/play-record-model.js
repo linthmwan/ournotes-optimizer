@@ -1,8 +1,8 @@
 // 激奏舞台的實打紀錄（不碰 DOM，Node 測試直接用：tests/play-record.test.mjs）。
 // 一場一份 JSON：畫面上的隊伍、當時的預估、結算畫面的數字，加上足以在 Node 重算這支隊伍的最小帳號資料。
 // 紀錄不含任何玩家名稱或 ID。格式與使用方式見 docs/play-records.md。
-import { computeTeamPower, estimateGekisouScore, stateFingerprint, cardLabel, MISSION_NAMES } from '../src/engine/index.js';
-import { missionPattern } from '../src/engine/gekisou.js';
+import { computeTeamPower, estimateGekisouScore, stateFingerprint, cardLabel, MISSION_NAMES } from '../src/engine/index.js?v=20261230-7';
+import { missionPattern } from '../src/engine/gekisou.js?v=20261230-7';
 
 export const RECORD_FORMAT = 'ournotes-play-record';
 export const RECORD_VERSION = 1;

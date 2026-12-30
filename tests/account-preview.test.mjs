@@ -91,3 +91,23 @@ test('唯讀 API 僅向指定網址送憑證，拒絕轉址，錯誤不印出伺
   await assert.rejects(readTeamData('hnk_test', async () => new Response('secret', { status: 401 })), e => /401/.test(e.message) && !e.message.includes('secret'));
   await assert.rejects(readTeamData(''), /team:read/);
 });
+
+test('卡表沒有的新卡要列出編號，與重複、等級核對失敗分開', () => {
+  const input = save();
+  // 新卡沒有等級組：必須在換算 EXP 之前就認出來
+  input.player._memberCards.push({ _masterId: 999999, _exp: '209', _rank: 1, _awakeCount: 1, _liveSkillLevel: 1 });
+  input.player._supportCards.push({ _masterId: 888888, _exp: '210', _rank: 1 });
+  assert.throws(() => check(input), e => e.unknownCard && /團員卡 #999999/.test(e.message) && /快照 #888888/.test(e.message));
+  const repeated = teamData();
+  repeated.snaps.push(repeated.snaps[0]);
+  assert.throws(() => check(repeated), e => !e.unknownCard && /快照 #\d+ 重複/.test(e.message));
+});
+
+test('等級倒退時說得出是哪張卡的哪個欄位', () => {
+  const data = teamData();
+  const row = data.members.find(r => r.level > 1);
+  row.level = 1;
+  const { problems } = check(data);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], new RegExp('^團員卡 #' + row.cardId + '〈.+〉的等級低於本機資料'));
+});

@@ -1,10 +1,10 @@
 // 一般演出。所有報酬以整數分子比較，共同分母為 120 × 10000。
-import { cardEventBonus, snapEventBonus } from './event.js';
-import { ownedCardIds, ownedSnapIds } from './state.js';
-import { LEADER_STAT_EFFECTS } from './skills.js';
-import { makePowerModel } from './optimize.js';
-import { SKILL_ORDERS } from './score.js';
-import { evaluateEventTeam, makeEventPairs, eventComparisonTeams, pointFloor } from './event-optimize.js?v=20261223-2';
+import { cardEventBonus, snapEventBonus } from './event.js?v=20261230-7';
+import { ownedCardIds, ownedSnapIds } from './state.js?v=20261230-7';
+import { LEADER_STAT_EFFECTS } from './skills.js?v=20261230-7';
+import { makePowerModel } from './optimize.js?v=20261230-7';
+import { SKILL_ORDERS } from './score.js?v=20261230-7';
+import { evaluateEventTeam, makeEventPairs, eventComparisonTeams, pointFloor } from './event-optimize.js?v=20261230-7';
 
 const lockError = '找不到符合鎖定條件的隊伍，請確認卡庫和鎖定。';
 function check(condition) {

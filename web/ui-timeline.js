@@ -1,8 +1,8 @@
 // 技能時間軸（甘特圖）：一次只看「一種」發動順序——橫軸時間、底層每秒判定數，五列成員各畫他在這個順序下實際發動的那一段。
 // 順序怎麼選：代表性順序（最高／偏高／中間／偏低／最低）、隨機抽一場、點分數分布直方圖的某一條、手動對調「技能 1～5」的成員。
 // 下方可收合的 5×5 矩陣：每位成員排在每個位置的加分（回答「誰排哪裡最賺」）。資料：analysis-model.js。
-import { h, fmt, svg, showTip, hideTip, debounce, TYPE_VAR } from './ui-util.js';
-import * as X from './analysis-model.js';
+import { h, fmt, svg, showTip, hideTip, debounce, TYPE_VAR } from './ui-util.js?v=20261230-7';
+import * as X from './analysis-model.js?v=20261230-7';
 
 const shortName = (name) => (name ?? '（空）').replace(/［.*$/, '');
 

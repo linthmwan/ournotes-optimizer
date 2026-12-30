@@ -3,11 +3,11 @@
 //   - 分數：和一般演出同一套，取 120 種技能發動順序的平均。
 //   - 找法：先用綜合力挑候選，再反覆「換一張卡／換一張快照／兩格快照對調／換隊長」，平均分數變高就換，直到換不動；
 //     從幾個不同的起點各做一次，取最好的。**不保證是最佳解**。
-import { computeTeamPower } from './power.js';
-import { ownedCardIds, ownedSnapIds } from './state.js';
-import { challengeTeamPower } from './event.js';
-import { teamOrderScores } from './event-optimize.js';
-import { LEADER_SLOT } from './optimize.js';
+import { computeTeamPower } from './power.js?v=20261230-7';
+import { ownedCardIds, ownedSnapIds } from './state.js?v=20261230-7';
+import { challengeTeamPower } from './event.js?v=20261230-7';
+import { teamOrderScores } from './event-optimize.js?v=20261230-7';
+import { LEADER_SLOT } from './optimize.js?v=20261230-7';
 
 /** 遊戲裡隊長固定在正中間那一格：把隊長那一格和正中間對調（綜合力、分數都跟站哪一格無關，只是顯示和遊戲一致） */
 export function centerLeader(team) {

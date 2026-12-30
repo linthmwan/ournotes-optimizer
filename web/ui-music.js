@@ -1,5 +1,5 @@
-import { h, svg } from './ui-util.js';
-import { predictedRank } from './workbench-model.js';
+import { h, svg } from './ui-util.js?v=20261230-7';
+import { predictedRank } from './workbench-model.js?v=20261230-7';
 
 export function rankBadge(idx, songId, score, ranks, detailed = false) {
   const rank = predictedRank(idx, songId, score, ranks);

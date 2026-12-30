@@ -16,11 +16,11 @@
 //   所以「打得到最高評價」要看餘裕：最低的順序分數比門檻高多少。
 // 規則假設同 optimize.js：同角色不重複、同一張快照只裝一次。
 
-import { resolveCard, ownedCardIds, ownedSnapIds } from './state.js';
-import { computeTeamPower } from './power.js';
-import { cardEventBonus, snapEventBonus, teamEventBonus, challengeEventReward, challengeTeamPower, scoreRankName, teamStatBonus } from './event.js';
-import { searchChallengeScore, orderEventTeam } from './challenge-score.js';
-import { teamOrderScores } from './event-optimize.js';
+import { resolveCard, ownedCardIds, ownedSnapIds, characterCount, TOO_FEW_CHARACTERS } from './state.js?v=20261230-7';
+import { computeTeamPower } from './power.js?v=20261230-7';
+import { cardEventBonus, snapEventBonus, teamEventBonus, challengeEventReward, challengeTeamPower, scoreRankName, teamStatBonus } from './event.js?v=20261230-7';
+import { searchChallengeScore, orderEventTeam } from './challenge-score.js?v=20261230-7';
+import { teamOrderScores } from './event-optimize.js?v=20261230-7';
 
 const R = 10000;
 const LEADER_SLOT = 2;
@@ -125,13 +125,14 @@ export function optimizeChallengeTeam(idx, state, event, songId, pc, opts = {}) 
   const ev = (team) => evaluateChallengeTeam(idx, state, team, event, songId, pc, evalOpts);
   const cardIds = opts.cardIds ?? ownedCardIds(idx, state);
   const snapIds = opts.snapIds ?? ownedSnapIds(idx, state);
-  if (new Set(cardIds.map(id => idx.cards.get(id).characterId)).size < 5) return { team: null, notes: ['持有的角色少於 5 人，無法組隊'], stats: { ms: Date.now() - t0 } };
+  if (characterCount(idx, cardIds) < 5) return { team: null, notes: [TOO_FEW_CHARACTERS], stats: { ms: Date.now() - t0 } };
   const rows = rankRows(idx, songId);
   const [topRank] = rows.at(-1);
 
   // 單獨一張卡（不裝快照）在挑戰演出的綜合力：加成相同時優先選強的
   const solo = (cardId, snapId = null) => challengeTeamPower(idx, state, { slots: [{ cardId, snapId }, {}, {}, {}, {}].map((s) => ({ cardId: s.cardId ?? null, snapId: s.snapId ?? null })), leaderSlot: 0 }, event, songId, computeTeamPower).total;
   const cardItems = cardIds.map((id) => ({ id, b: cardEventBonus(idx, state, event, id).value, group: idx.cards.get(id).characterId, tie: solo(id) }));
+  const soloPower = new Map(cardItems.map((x) => [x.id, x.tie]));
   const statOfSnap = (id) => teamStatBonus(idx, state, { slots: [{ cardId: null, snapId: id }] }, event).slots[0].snap;
   const snapItems = snapIds.map((id) => ({ id, b: snapEventBonus(idx, state, event, id).value, group: id, tie: statOfSnap(id) }));
   const search = searchChallengeScore(idx, state, event, songId, pc, opts, cardItems, snapItems, ev);
@@ -162,15 +163,19 @@ export function optimizeChallengeTeam(idx, state, event, songId, pc, opts = {}) 
   if (!search.complete) notes.push('搜尋已達預算，改用收益優先的候選隊。');
   if (C.truncated || S.truncated) notes.push(`加成相同的選法很多，只比較了前 ${maxSets} 種（依單張綜合力由高到低）。`);
 
-  // 給定五張卡、隊長、可用的快照：每個位置的綜合力只跟自己裝的快照有關，所以「哪張快照裝在誰身上」是指派問題
-  const bestAssignments = (cards, leaderId, pool, keep) => {
-    const base = challengeTeamPower(idx, state, teamOf(cards, [], leaderId), event, songId, computeTeamPower).total;
-    const gain = cards.map((cardId, i) =>
+  // 快照多出的綜合力只看裝它的那張卡，和隊友、隊長都無關 → 同一首歌裡每一對只算一次
+  const gains = new Map();
+  const gainOf = (cardId, sid) => {
+    const key = `${cardId}:${sid}`;
+    if (!gains.has(key)) gains.set(key, solo(cardId, sid) - soloPower.get(cardId));
+    return gains.get(key);
+  };
+  // 給定五張卡、可用的快照：每個位置的綜合力只跟自己裝的快照有關，所以「哪張快照裝在誰身上」是指派問題
+  // 換隊長不影響指派，回傳的 gain 是快照合計多出的綜合力
+  const bestAssignments = (cards, pool, keep) => {
+    const gain = cards.map((cardId) =>
       pool
-        .map((sid) => {
-          const snaps = cards.map((_, j) => (j === i ? sid : null));
-          return { sid, g: challengeTeamPower(idx, state, teamOf(cards, snaps, leaderId), event, songId, computeTeamPower).total - base };
-        })
+        .map((sid) => ({ sid, g: gainOf(cardId, sid) }))
         .sort((a, b) => b.g - a.g)
         .slice(0, 5 + (pool.length === 5 ? 0 : 1)),
     );
@@ -180,7 +185,7 @@ export function optimizeChallengeTeam(idx, state, event, songId, pc, opts = {}) 
     const need = Math.min(5, pool.length);
     const walk = (i, sum, filled) => {
       if (i === cards.length) {
-        if (filled === need) out.push({ power: base + sum, snaps: pick.slice() });
+        if (filled === need) out.push({ gain: sum, snaps: pick.slice() });
         return;
       }
       for (const { sid, g } of gain[i]) {
@@ -198,16 +203,18 @@ export function optimizeChallengeTeam(idx, state, event, songId, pc, opts = {}) 
       }
     };
     walk(0, 0, 0);
-    return out.sort((a, b) => b.power - a.power).slice(0, keep);
+    return out.sort((a, b) => b.gain - a.gain).slice(0, keep);
   };
 
   // ---- 加成最高的卡 × 加成最高的快照：比綜合力，取前幾名做完整評估 ----
   const finalists = [];
   let combos = 0;
   for (const cards of C.sets) {
+    const bases = cards.map((leaderId) => challengeTeamPower(idx, state, teamOf(cards, [], leaderId), event, songId, computeTeamPower).total);
     for (const snaps of S.sets) {
       combos += 1;
-      for (const leaderId of cards) for (const a of bestAssignments(cards, leaderId, snaps, 3)) finalists.push({ cards, leaderId, ...a });
+      const top = bestAssignments(cards, snaps, 3);
+      cards.forEach((leaderId, i) => { for (const a of top) finalists.push({ cards, leaderId, power: bases[i] + a.gain, snaps: a.snaps }); });
     }
   }
   finalists.sort((a, b) => b.power - a.power);

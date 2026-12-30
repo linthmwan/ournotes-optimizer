@@ -11,8 +11,8 @@
 // 預設假設 ALL PERFECT、全程 Full Combo、LIFE 維持在滿血。可用 opts.perfectRate 調整
 // （其餘判定當成 GREAT，仍保持連擊）。
 
-import { resolveCard, resolveSnap } from './state.js';
-import { LIVE_EFFECTS, SNAP_EFFECTS, evalCondition, judgementTargets } from './skills.js';
+import { resolveCard, resolveSnap } from './state.js?v=20261230-7';
+import { LIVE_EFFECTS, SNAP_EFFECTS, evalCondition, judgementTargets } from './skills.js?v=20261230-7';
 
 const R = 10000;
 
@@ -274,6 +274,7 @@ export function hasBandLive(idx, id) {
   return !!skill?.levels[1]?.effects.some(e => e.condition?.some(c => c.type === 3001));
 }
 
+// opts.slotCache（Map，選填）：同一支隊伍、同一首歌、同樣養成重複計算時共用每一格的養成和技能內容，只能在這個範圍內重用。
 export function estimateScoreForOrder(idx, state, team, pc, power, opts, order, skillTrace = null) {
   const p = Math.max(0, Math.min(1, opts.perfectRate ?? 1));
   const greatPct = (idx.scoring.judgementPercent['4'] ?? 80) / 100;
@@ -298,12 +299,21 @@ export function estimateScoreForOrder(idx, state, team, pc, power, opts, order, 
       windows.push({ k, slot, cardId: null, extra: 0 });
       continue;
     }
-    const rc = resolveCard(idx, state, s.cardId);
-    const rs = s.snapId ? resolveSnap(idx, state, s.snapId) : null;
+    let member = opts.slotCache?.get(slot);
+    if (!member) {
+      const card = resolveCard(idx, state, s.cardId);
+      member = { rc: card, snap: snapLiveEffects(idx, s.snapId ? resolveSnap(idx, state, s.snapId) : null, card.card, song), live: new Map() };
+      opts.slotCache?.set(slot, member);
+    }
+    const { rc, snap } = member;
     // opts.lifeAtSkill[k]：第 k 個技能發動時的 LIFE（breaks.js 依 BAD／MISS 扣血算）；沒給時用 lifeAtActivation
-    const lifeK = opts.lifeAtSkill?.[k];
-    const live = liveSkillRates(idx, rc, lifeK == null ? opts : { ...opts, lifeAtActivation: lifeK }, teamBandId);
-    const snap = snapLiveEffects(idx, rs, rc.card, song);
+    const life = opts.lifeAtSkill?.[k] ?? opts.lifeAtActivation ?? 1000;
+    const ratesOf = (goodOrWorseOccurs) => {
+      const key = life * 2 + Number(goodOrWorseOccurs);
+      if (!member.live.has(key)) member.live.set(key, liveSkillRates(idx, rc, { lifeAtActivation: life, goodOrWorseOccurs }, teamBandId));
+      return member.live.get(key);
+    };
+    const live = ratesOf(!!opts.goodOrWorseOccurs);
     unsupported.push(...live.unsupported, ...snap.unsupported);
     if (rc.liveSkillLevelAssumed) {
       const who = `${idx.characters?.get(rc.card.characterId)?.name ?? ''}［${rc.card.title ?? rc.card.name ?? rc.card.id}］`;
@@ -335,7 +345,7 @@ export function estimateScoreForOrder(idx, state, team, pc, power, opts, order, 
       // opts.releaseAt：GOOD 以下判定的位置（BAD／MISS）。窗內出現時，「出現 GOOD 以下前」的那部分加成從那裡起失效
       const b = opts.releaseAt?.find((i) => i >= win.i0 && i < win.i1);
       if (b != null && live.hasRelease) {
-        const rel = liveSkillRates(idx, rc, { ...opts, lifeAtActivation: lifeK ?? opts.lifeAtActivation, goodOrWorseOccurs: true }, teamBandId);
+        const rel = ratesOf(true);
         liveGain = (base * ((pc.prefix[b] - pc.prefix[win.i0]) * rate(live) + (pc.prefix[win.i1] - pc.prefix[b]) * rate(rel))) / R;
       } else {
         liveGain = (base * sumWc * rate(live)) / R;

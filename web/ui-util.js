@@ -34,8 +34,18 @@ export function switcher(label, entries, initial = 0, onChange = () => {}) {
 export const TYPE_COLORS = { 1: '#e5484d', 2: '#3b82f6', 3: '#22a06b', 4: '#d9a000', 5: '#8b5cf6' };
 export const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
+  /** 存不進去（空間滿、無痕模式）時回傳 false。 */
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
 };
+/** 背景計算的進度列。節點只建一次，更新時按到一半的「取消」和鍵盤焦點都不會掉。 */
+export function progressBlock(onCancel) {
+  const text = h('div', { role: 'status' }), bar = h('div');
+  const el = h('div', { class: 'progress-block' }, text, h('div', { class: 'progress' }, bar), h('button', { onclick: onCancel }, '取消重算'));
+  return { el, update(label, { done, total }) {
+    text.textContent = label;
+    bar.style.width = Math.round((done / Math.max(1, total)) * 100) + '%';
+  } };
+}
 export function debounce(fn, ms) { let t = 0; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 export const TYPE_VAR = (type) => `var(--t${type ?? 0}, var(--line))`;
 export const SVGNS = 'http://www.w3.org/2000/svg';
@@ -68,7 +78,7 @@ export function toast(text) {
   el.textContent = text;
   el.style.display = '';
   clearTimeout(toastT);
-  toastT = setTimeout(() => { el.style.display = 'none'; }, 3500);
+  toastT = setTimeout(() => { el.style.display = 'none'; }, Math.max(3500, String(text).length * 130)); // 訊息長就留久一點，才讀得完
 }
 // 讓「計算中」先畫出來再做重的計算。背景分頁不會觸發 requestAnimationFrame（以前在背景開啟會一直停在「計算中…」），
 // 所以分頁隱藏時改用 MessageChannel；顯示中也加 100 ms 保險，哪個先到用哪個。
@@ -84,6 +94,21 @@ export const nextFrame = () => new Promise((resolve) => {
   requestAnimationFrame(() => setTimeout(go, 0));
   setTimeout(go, 100);
 });
+
+/**
+ * 重畫 root 時保留鍵盤焦點：原本的按鈕被換掉後，把焦點交給同一個 data-focus 的新按鈕。
+ * data-focus 在 root 內要唯一。焦點不在 root 裡、原節點還在、或新按鈕停用時不動作。
+ */
+export function keepFocus(root, render) {
+  const active = document.activeElement;
+  const key = active && root.contains(active) ? active.getAttribute?.('data-focus') : null;
+  const result = render();
+  if (key && !root.contains(active)) {
+    const next = root.querySelector(`[data-focus="${key}"]`);
+    if (next && !next.disabled) next.focus({ preventScroll: true });
+  }
+  return result;
+}
 
 /**
  * 對話框的焦點陷阱：Tab／Shift+Tab 只在 container 裡循環、Esc 呼叫 onEscape；release() 解除並把焦點還給打開前的元素。

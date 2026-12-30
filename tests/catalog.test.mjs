@@ -7,6 +7,7 @@ import { convertChart } from '../src/catalog/chart.js';
 import { fetchHaneoka } from '../src/catalog/haneoka.js';
 import { publishCatalog } from '../tools/update-catalog.mjs';
 import { chartData } from '../web/chart-data.js';
+import { upToDateText } from '../web/catalog.js';
 
 const score = {
   events: { bpm:[{bpm:120,t:0}], skill:[0,480,960,1440,1920], fever:[[0,480],[960,1440],[1920,2400]] },
@@ -24,6 +25,15 @@ test('靜態版轉檔使用同份內嵌譜面，時間軸或判定數不符時�
   const bad = structuredClone(score);
   bad.events.fever[1].reverse();
   assert.throws(() => convertChart({score:bad},1,'hard',3), /時間軸/);
+});
+
+test('沒有新資料時，下一期已在手上就報開始時間，不說尚未公布', () => {
+  const event = (id, startAt, endAt) => ({ id, name:'第' + id + '期', startAt, endAt });
+  const game = { events:[event(1,'2026/12/19 14:00:00','2026/12/28 13:59:59'), event(2,'2026/12/29 14:00:00','2027/01/07 13:59:59')] };
+  const at = text => Date.parse(text + '+08:00');
+  assert.equal(upToDateText(game, at('2026-12-27T12:00:00')), '已是最新資料。');
+  assert.equal(upToDateText(game, at('2026-12-28T18:00:00')), '已是最新資料。下一期〈第2期〉12/29 14:00 開始。');
+  assert.match(upToDateText(game, at('2027-01-08T12:00:00')), /尚未公布下一期/);
 });
 
 test('缺一筆卡或中途斷線就拒絕整批資料', async () => {

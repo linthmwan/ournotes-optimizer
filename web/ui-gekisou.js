@@ -1,13 +1,15 @@
-import * as E from '../src/engine/index.js';
-import { h, fmt, hideTip, toast, trapFocus } from './ui-util.js';
-import { cover, typeIcon } from './ui-music.js';
-import { memberSlot } from './ui-member.js';
-import { openTeamPicker } from './ui-picker.js';
-import { arenaSlotDetails, rescoreArenaTeam, sameLineup, swapArenaMembers } from './arena-swap.js';
-import * as R from './play-record-model.js';
+import * as E from '../src/engine/index.js?v=20261230-7';
+import { h, fmt, hideTip, toast, trapFocus, store, keepFocus } from './ui-util.js?v=20261230-7';
+import { cover, typeIcon } from './ui-music.js?v=20261230-7';
+import { memberSlot, refocus as focusAgain, foldMemory } from './ui-member.js?v=20261230-7';
+import { openTeamPicker } from './ui-picker.js?v=20261230-7';
+import { arenaSlotDetails, rescoreArenaTeam, sameLineup, swapArenaMembers } from './arena-swap.js?v=20261230-7';
+import * as R from './play-record-model.js?v=20261230-7';
 
 // 由各排獨立處理指標，避免把角色拖進另一支隊伍。輕點仍開啟換卡清單。
-function enableMemberDrag(grid, swap) {
+// 手機的卡片幾乎佔滿整列，手指按在卡上要能捲動頁面，所以觸控只能拖編號或隊長標籤。
+// hold(true/false)：按住期間不能重畫，否則拖到一半的卡會消失。
+function enableMemberDrag(grid, swap, hold) {
   const slots = Array.from(grid.children);
   let drag, moved = false;
   grid.classList.add('reorderable');
@@ -15,8 +17,9 @@ function enableMemberDrag(grid, swap) {
   grid.addEventListener('pointerdown', e => {
     if (!e.isPrimary || e.button !== 0) return;
     moved = false;
-    const handle = e.target.closest('.cardbtn, .move-member');
+    const handle = e.target.closest(e.pointerType === 'mouse' ? '.cardbtn, .move-member, .lead-handle' : '.move-member, .lead-handle');
     if (!handle) return;
+    hold(true);
     const source = handle.closest('.slot');
     drag = { id:e.pointerId, source, x:e.clientX, y:e.clientY, from:slots.indexOf(source) };
     handle.setPointerCapture(e.pointerId);
@@ -47,6 +50,7 @@ function enableMemberDrag(grid, swap) {
     source.classList.remove('moving-member');
     source.style.translate = '';
     for (const slot of slots) slot.classList.remove('drop-member');
+    hold(false);
     if (to) swap(from, slots.indexOf(to));
   }
   for (const name of ['pointerup','pointercancel','lostpointercapture']) grid.addEventListener(name, finish);
@@ -150,11 +154,16 @@ export function buildRecordList({ storage = browserStorage, download = downloadJ
   return { el, refresh };
 }
 
+const JUST_KEY = 'ournotes-optimizer:just-rate';
+const JUST_RATES = [0, 5, 8, 10, 13, 16, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100];
+const PROGRESS_MS = 1000; // 全團比較途中多久更新一次進度和排行
+
 export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
   const el = h('main', { class: 'arena', hidden: true });
   const button = h('button', { 'aria-pressed': 'false', onclick: () => { if (el.hidden) toggle(true); } }, '激奏舞台');
-  let bandId, songId, mission, musicType, rule, worker, lastKey, timer, stable;
-  let just = Math.round(E.DEFAULT_JUST_RATE * 100), pending = [], error = '', lastRanks;
+  let bandId, songId, mission = 0, musicType = 0, rule, worker, lastKey, timer, stable;
+  const savedJust = store.get(JUST_KEY);
+  let just = JUST_RATES.find(n => String(n) === savedJust) ?? Math.round(E.DEFAULT_JUST_RATE * 100), pending = [], error = '', lastRanks;
   const ranks = [1, 1, 1], challengeRanks = [1, 1, 1];
   let useSongRules = false;
   const results = new Map();
@@ -164,6 +173,7 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
   let expanded = false;
   // 畫面上這批結果的試算條件。記錄時照這份寫，不重讀上方的控制項。
   let shown;
+  const fold = foldMemory();
   // 重畫時沿用同一個節點，展開狀態才不會被背景計算的進度更新收起來。
   const saved = buildRecordList();
   // 整頁重畫後原本的按鈕已經不在，把焦點交給同一排的新按鈕。正在重算、沒有隊伍卡時交給「已記錄」那一行。
@@ -206,14 +216,20 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
       }, 15000);
     } else {
       clearInterval(timer);
+      holding = false;
+      waiting = null;
       cancel();
     }
   }
   function selectBand(id, preferred) {
     bandId = id;
+    const previous = rule;
     rule = E.arenaRuleAt(idx, id);
-    mission = rule?.missions[0] ?? 0;
-    musicType = rule?.musicType ?? 0;
+    // 沒有排程時保留手動選的屬性和挑戰，換團比較不用重選。排程剛出現或剛過期才重設。
+    if (rule || previous) {
+      mission = rule?.missions[0] ?? 0;
+      musicType = rule?.musicType ?? 0;
+    }
     songId = preferred;
     refresh();
   }
@@ -251,7 +267,7 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
     cancel();
     error = '';
     pending = ids;
-    const job = new Worker(new URL('./gekisou-worker.js', import.meta.url), { type: 'module' });
+    const job = new Worker(new URL('./gekisou-worker.js?v=20261230-7', import.meta.url), { type: 'module' });
     worker = job;
     function fail(msg) {
       if (worker !== job) return;
@@ -270,6 +286,11 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
       } else {
         results.set(data.id, data.result);
         pending = pending.filter(id => id !== data.id);
+        // 比較途中只更新進度和排行，其餘控制項不重畫。目前這首算好或全部算完才整頁更新。
+        if (pending.length && data.id !== songId) {
+          progressTimer ||= setTimeout(() => { progressTimer = 0; if (worker === job && !holding) paintProgress(opts); }, PROGRESS_MS);
+          return;
+        }
       }
       render(opts);
     };
@@ -277,18 +298,18 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
     job.postMessage({ game: idx.game, state: A.state, diff: A.diff, ids, opts, previous });
     render(opts);
   }
-  function choose(label, items, value, change) {
-    const input = h('select', { 'aria-label': label, onchange: e => { change(Number(e.target.value)); refresh(); } },
+  function choose(label, items, value, change, key, cls = '') {
+    const input = h('select', { 'aria-label': label, 'data-focus': key, onchange: e => { change(Number(e.target.value)); refresh(); } },
       items.map(([id, text]) => h('option', { value: id }, text)));
     input.value = value;
-    return h('label', { class: 'ctl' }, label, input);
+    return h('label', { class: 'ctl' + cls }, label, input);
   }
-  const chip = (name, active, onclick) => h('button', { class: 'chip' + (active ? ' on' : ''), 'aria-pressed': String(active), onclick }, name);
-  function rankControls(title, values) {
+  const chip = (name, active, key, onclick) => h('button', { class: 'chip' + (active ? ' on' : ''), 'data-focus': key, 'aria-pressed': String(active), onclick }, name);
+  function rankControls(title, values, goal) {
     return h('div', { class: 'arena-row rank-controls', role:'group', 'aria-label':title + '假設名次' },
       h('b', {}, title), values.map((rank, i) => {
         const label = '第 ' + (i + 1) + ' 區';
-        const field = choose(label, [1,2,3,4,5].map(v => [v, v + ' 名']), rank, v => { values[i] = v; });
+        const field = choose(label, [1,2,3,4,5].map(v => [v, v + ' 名']), rank, v => { values[i] = v; }, 'rank-' + goal + '-' + i);
         field.querySelector('select').setAttribute('aria-label', title + ' ' + label);
         return field;
       }));
@@ -314,8 +335,10 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
       edits.delete(key);
       locks.delete(key);
       refresh();
+      focusAgain(el, 'expand');
     };
-    async function updateTeam(team) {
+    // from：換完要把焦點交回哪一顆按鈕。拖曳沒有。
+    async function updateTeam(team, from) {
       if (el.hidden || id !== songId || results.get(id) !== result || edits.get(key) !== edit) return;
       if (sameLineup(team, row.team)) return;
       if (sameLineup(team, result[goal].team)) { edits.delete(key); return refresh(); }
@@ -333,24 +356,27 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
         draft.error = e.message || '無法重算這支隊伍';
       }
       draft.pending = false;
-      if (edits.get(key) === draft && songId === id) refresh();
+      if (edits.get(key) === draft && songId === id) {
+        refresh();
+        if (from) focusAgain(el, goal + '-' + from);
+      }
     }
     function pick(kind, slot) {
-      openTeamPicker({ idx, state: A.state, team: row.team, slot, kind, bandId,
-        locked: kind === 'card' ? lockCards : lockSnaps, onPick: updateTeam });
+      openTeamPicker({ idx, state: A.state, team: row.team, slot, kind, bandId, song: idx.songs.get(id),
+        locked: kind === 'card' ? lockCards : lockSnaps, onPick: team => updateTeam(team, kind + '-' + slot) });
     }
-    const swap = (from, to) => updateTeam(swapArenaMembers(row.team, from, to));
-    const actions = edit?.pending ? {} : { onCard: i => pick('card', i), onSnap: i => pick('snap', i),
-      swap, onLead: i => swap(i, row.team.leaderSlot),
+    const swap = (from, to, focus) => updateTeam(swapArenaMembers(row.team, from, to), focus);
+    const actions = edit?.pending ? {} : { focusKey: goal, onCard: i => pick('card', i), onSnap: i => pick('snap', i),
+      swap, onLead: i => swap(i, row.team.leaderSlot, 'lead-' + i),
       manualLocks: true, lockCards, lockSnaps, toggleCard: v => flip(lockCards, v), toggleSnap: v => flip(lockSnaps, v) };
     const adjusted = edit?.row && !sameLineup(row.team, recommended.team);
     const description = adjusted ? h('div', { class: 'arena-row', role: 'status' },
       '手動調整 · 與推薦隊相比，總分 ' + difference(row.score.total, recommended.score.total),
-      h('button', { onclick: restore, 'aria-label': title + '回到推薦' }, '回到推薦')) : text;
+      h('button', { 'data-focus': goal + '-restore', onclick: restore, 'aria-label': title + '回到推薦' }, '回到推薦')) : text;
     return teamCard(title, row, [
       description, edit?.pending && h('span', { role: 'status' }, ' 正在重算…'),
-      !!(lockCards.size || lockSnaps.size) && h('button', { 'aria-label': title + '清除鎖定',
-        onclick() { locks.delete(key); render(opts); } }, '清除鎖定'),
+      !!(lockCards.size || lockSnaps.size) && h('button', { 'data-focus': goal + '-unlock', 'aria-label': title + '清除鎖定',
+        onclick() { locks.delete(key); render(opts); focusAgain(el, 'expand'); } }, '清除鎖定'),
       edit?.error && h('div', { class: 'err', role: 'alert' }, edit.error),
     ], actions, adjusted ? recommended.score : null, edit?.pending);
   }
@@ -362,14 +388,14 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
     const { team, score } = row;
     const members = arenaSlotDetails(idx, A.state, team, A.opts.life, idx.songs.get(songId));
     const grid = h('div', { class: 'slots' + (expanded ? ' expanded' : '') }, members.map(d => memberSlot(idx, d, actions)));
-    if (actions?.swap) enableMemberDrag(grid, actions.swap);
+    if (actions?.swap) enableMemberDrag(grid, actions.swap, hold);
     const guards = members.filter(d => d.snap?.guard);
     const metric = (label, value, cls = 'sub') => h('div', { class: 'ev-num ' + cls }, h('small', {}, label), h('b', {}, fmt(value)));
     return h('article', { class: 'ev-goal' },
       h('div', {class:'arena-summary'}, h('h3', {}, title), h('div', { class: 'note' }, text),
       h('div', { class: 'ev-nums' }, metric('預估總分（含 BONUS）', score.total, 'main'), metric('演出分', score.play), metric('名次 BONUS', score.bonus), metric('綜合力', row.power),
         // 重算中畫面還是上一支隊伍的分數，等算完才能記。
-        h('button', { class: 'record-open', 'data-record': title, 'aria-label': title + '：記錄這場', disabled: busy,
+        h('button', { class: 'record-open', 'data-focus': 'record-' + title, 'data-record': title, 'aria-label': title + '：記錄這場', disabled: busy,
           onclick: e => record(title, row, e.currentTarget) }, '記錄這場')),
       h('div', {class:'arena-stats'}, score.points.map((v,i)=>h('div',{},
         h('small',{},'第 '+(i+1)+' 區 · 假設第 '+score.ranks[i]+' 名'),
@@ -379,7 +405,7 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
       grid,
       score.missions.includes(1) && guards.length > 0 &&
         h('div', { class:'note' }, guards.map(d => d.snap.activeText).join('／'), '。分數假設全連，未估算失誤時保住連擊的收益。'),
-      h('details',{},h('summary',{},'技能與計分明細'),
+      fold('detail-' + title, {}, h('summary',{},'技能與計分明細'),
         h('p',{},'演出 '+fmt(score.play)+' ＋ 激奏 BONUS '+fmt(score.bonus)+' ＝ '+fmt(score.total)),
         score.sectionScores.map((v,i)=>h('p',{class:'note'},'第 '+(i+1)+' 區　'+fmt(v)+' × '+score.rankPercents[i]+'%　+'+fmt(score.sectionBonuses[i]))),
         members.map(d=>{
@@ -390,7 +416,38 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
         })),
       [...score.warnings, ...score.unsupported].map(w => h('div', { class: 'warn-inline' }, w)));
   }
+  // 按住卡片時先不重畫，放開後再補上最後一次。
+  let holding = false, waiting = null, progressTimer = 0;
+  function hold(on) {
+    holding = on;
+    if (on) return;
+    // 放開後瀏覽器才送出 click，等它處理完再重畫。
+    setTimeout(() => { if (waiting && !holding) render(waiting); });
+  }
   function render(opts) {
+    if (holding) { waiting = opts; return; }
+    waiting = null;
+    clearTimeout(progressTimer);
+    progressTimer = 0;
+    const active = document.activeElement;
+    keepFocus(el, () => draw(opts));
+    // 已記錄清單沿用原節點，抽離再放回會丟掉焦點。
+    if (active && active !== document.activeElement && saved.el.contains(active)) active.focus({ preventScroll: true });
+  }
+  const runBox = h('span'), ranking = h('div', { class: 'arena-row arena-ranking' });
+  function paintProgress(opts) {
+    keepFocus(el, () => {
+      const list = songs(), remaining = list.filter(s => !results.has(s.id)).map(s => s.id);
+      const ready = !!songId && (useSongRules || !!(mission && musicType));
+      runBox.replaceChildren(worker
+        ? h('button', { 'data-focus': 'run', onclick: () => { cancel(); render(opts); } }, pending.length ? '計算中，停止（剩 ' + pending.length + ' 首）' : '正在比較通用隊，停止')
+        : h('button', { class: 'primary', 'data-focus': 'run', disabled: !ready || !!stable, onclick: () => run(remaining, opts) }, '比較全團樂曲（' + results.size + ' / ' + list.length + '）'));
+      const sorted = [...results].sort((a, b) => b[1].best.score.total - a[1].best.score.total);
+      ranking.replaceChildren(...(sorted.length > 1 ? sorted : []).map(([id, x]) =>
+        chip(idx.songs.get(id).title + ' ' + fmt(x.best.score.total), songId === id, 'ranking-' + id, () => { songId = id; refresh(); })));
+    });
+  }
+  function draw(opts) {
     hideTip();
     shown = opts;
     const list = songs();
@@ -399,38 +456,36 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
     const sequence = useSongRules ? missions.map(m => E.MISSION_NAMES[m]).join(' → ') : E.MISSION_NAMES[mission] + ' × 3';
     const ready = !!song && (useSongRules || !!(mission && musicType));
     const r = results.get(songId);
-    const remaining = list.filter(s => !results.has(s.id)).map(s => s.id);
-    const sorted = [...results].sort((a, b) => b[1].best.score.total - a[1].best.score.total);
-    const select = id => { songId = id; refresh(); };
+    const missing = [!musicType && '舞台屬性', !mission && '挑戰（COMBO、JUST 或 LUCK）'].filter(Boolean);
+    const touch = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
+    paintProgress(opts);
     const status = useSongRules ? '依歌曲屬性和三區判定試算' : rule ? '賽季 ' + rule.seasonId + '　' + (idx.types.get(rule.musicType)?.name ?? '無屬性') + ' ・ ' +
       E.MISSION_NAMES[rule.missions[0]] + ' × 3　至 ' + rule.endAt + '（台灣）' : '排程未涵蓋目前時間，請依遊戲畫面指定屬性和挑戰。';
     el.replaceChildren(...[
       h('section', { class: 'panel' },
         h('h2', {}, '激奏舞台 ‧ 同團編隊', h('span', { class: 'note' }, status), h('span', { class: 'spacer' }),
-          h('button', { onclick: () => toggle(false) }, '回工作台')),
-        h('div', { class: 'arena-row' }, idx.game.bands.map(b => chip(b.name, b.id === bandId, () => selectBand(b.id)))),
+          h('button', { 'data-focus': 'close', onclick: () => toggle(false) }, '回工作台')),
+        h('div', { class: 'arena-row' }, idx.game.bands.map(b => chip(b.name, b.id === bandId, 'band-' + b.id, () => selectBand(b.id)))),
         h('div', { class: 'arena-row' },
-          choose('樂曲', list.map(s => [s.id, s.title + ' ・ Lv.' + s.charts[A.diff].displayLevel]), songId, id => { songId = id; }),
+          choose('樂曲', list.map(s => [s.id, s.title + ' ・ Lv.' + s.charts[A.diff].displayLevel]), songId, id => { songId = id; }, 'song', ' arena-song'),
           useSongRules ? h('span', { class: 'ctl' }, '歌曲屬性 ', typeIcon(idx, song?.musicType), idx.types.get(song?.musicType)?.name ?? '—')
-            : choose('舞台屬性', [[0, '請選擇'], ...idx.game.types.map(t => [t.id, t.name]), [99, '無屬性']], musicType, v => { musicType = v; }),
-          [1, 3, 2].map(m => chip(E.MISSION_NAMES[m], !useSongRules && mission === m, () => { useSongRules = false; mission = m; refresh(); })),
-          chip('這首歌的判定', useSongRules, () => { useSongRules = !useSongRules; refresh(); }),
+            : choose('舞台屬性', [[0, '請選擇'], ...idx.game.types.map(t => [t.id, t.name]), [99, '無屬性']], musicType, v => { musicType = v; }, 'type'),
+          [1, 3, 2].map(m => chip(E.MISSION_NAMES[m], !useSongRules && mission === m, 'mission-' + m, () => { useSongRules = false; mission = m; refresh(); })),
+          chip('這首歌的判定', useSongRules, 'song-rules', () => { useSongRules = !useSongRules; refresh(); }),
           useSongRules && h('span', { class:'note' }, sequence)),
-        h('div', { class:'arena-ranks' }, rankControls('總分優先', ranks), rankControls('挑戰優先', challengeRanks)),
+        h('div', { class:'arena-ranks' }, rankControls('總分優先', ranks, 'best'), rankControls('挑戰優先', challengeRanks, 'challenge')),
         h('div', { class: 'arena-row' },
-          missions.includes(3) && choose('未擴窗 JUST 率', [0, 5, 8, 10, 13, 16, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100].map(n => [n, n + '%']), just, v => { just = v; }),
-          h('span', { class: 'spacer' }),
-          worker ? h('button', { onclick: () => { cancel(); render(opts); } }, pending.length ? '計算中，停止（剩 ' + pending.length + ' 首）' : '正在比較通用隊，停止') :
-            h('button', { class: 'primary', disabled: !ready || !!stable, onclick: () => run(remaining, opts) }, '比較全團樂曲（' + results.size + ' / ' + list.length + '）')),
-        h('details', { class: 'note' }, h('summary', {}, '編隊條件 · 假設全連'), '限同團五人，快照不限團。依上方難度、PERFECT 率和 LIFE 重新編隊。舞台獨立計算，不沿用自由演出的鎖定與斷連紀錄。'),
-        saved.el,
-        sorted.length > 1 && h('div', { class: 'arena-row' }, sorted.map(([id, x]) => chip(idx.songs.get(id).title + ' ' + fmt(x.best.score.total), songId === id, () => select(id))))),
+          missions.includes(3) && choose('未擴窗 JUST 率', JUST_RATES.map(n => [n, n + '%']), just, v => { just = v; store.set(JUST_KEY, String(v)); }, 'just'),
+          h('span', { class: 'spacer' }), runBox),
+        fold('conditions', { class: 'note' }, h('summary', {}, '編隊條件 · 假設全連'), '限同團五人，快照不限團。依上方難度、PERFECT 率和 LIFE 重新編隊。舞台獨立計算，不沿用自由演出的鎖定與斷連紀錄。'),
+        saved.el, ranking),
       error && h('div', { class: 'err' }, error),
       !songId && h('div', { class: 'note' }, '這個樂團目前沒有可用的譜面。'),
+      song && !ready && h('section', { class: 'panel arena-empty', role: 'status' }, '還沒選' + missing.join('和') + '。選好後會列出推薦隊伍。'),
       ready && h('section', { class: 'panel' },
         h('h2', {}, cover(idx.songs.get(songId)), idx.songs.get(songId).title + ' ・ ' + A.diff.toUpperCase() + ' Lv.' + idx.songs.get(songId).charts[A.diff].displayLevel +
           ' ・ ' + sequence, h('span', { class: 'warn-inline' }, '試算，未證明最佳')),
-        h('details', { class: 'note' }, h('summary', {}, '沒有對手資料，名次僅供試算。查看計分方式'),
+        fold('scoring', { class: 'note' }, h('summary', {}, '沒有對手資料，名次僅供試算。查看計分方式'),
           h('p', {}, '總分優先依上方假設名次，比較演出分與三區 BONUS 的合計。各區 BONUS 是該區演出分乘上名次倍率。'),
           h('p', {}, '挑戰優先把各區挑戰成績各加 1 後相乘，乘積較高者優先，平手才比總分。兩隊分別依各自的假設名次計算 BONUS。挑戰成績用來爭名次，不直接加進總分。'),
           [...new Set(missions)].map(m => h('p', {}, ({
@@ -439,8 +494,10 @@ export function buildGekisou({ idx, A, renderTopbar, loadChart }) {
           3: '先比累計 JUST。未擴窗 JUST 率指沒有擴窗快照時，每顆音符打進 ±2ms 的機率。預設 13% 取自兩場實打（擴窗 +300% 後命中 41%），擴窗越大命中越高，但不會等比例增加。長押中間點不會打出 JUST。分數快照依本區預期 JUST 判定數逐顆累加，打出 JUST 的那顆自己也算一層。角色額外增加的挑戰次數不算快照層數。13% 就是從這兩場換算的，兩場總分與預估差 0.3% 和 4.1%，還沒有其他場次可以驗證。',
         })[m]))),
         r && h('div', { class: 'actions' },
-          h('span', { class: 'note' }, '滑過看技能，點卡換版本。拖曳角色連同快照換位，移到第 3 格或點王冠即可當隊長。鎖定只限制手動換卡。'),
-          h('button', { 'aria-expanded': String(expanded), onclick() { expanded = !expanded; render(opts); } }, expanded ? '收合技能' : '技能詳情')),
+          h('span', { class: 'note' }, touch
+            ? '點卡換版本。按住編號或「隊長」標籤拖曳，角色連同快照換位。點王冠可設為隊長。鎖定只限制手動換卡。'
+            : '滑過看技能，點卡換版本。拖曳角色連同快照換位，移到第 3 格或點王冠即可當隊長。鎖定只限制手動換卡。'),
+          h('button', { 'data-focus': 'expand', 'aria-expanded': String(expanded), onclick() { expanded = !expanded; render(opts); } }, expanded ? '收合技能' : '技能詳情')),
         r ? h('div', { class: 'ev-goals' },
           editableCard('總分優先', 'best', '比同團一般計分隊打舞台多 ' + fmt(r.best.score.total - r.normal.score.total) + ' 分', opts),
           editableCard('挑戰優先', 'challenge', '優先提高三區的挑戰成績，平手才比總分。', opts),

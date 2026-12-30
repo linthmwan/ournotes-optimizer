@@ -121,6 +121,18 @@ test('活動狀態：期間內、結束後、資料之前', () => {
   const gap = EM.eventStatus(idx, E.gameTimeMs('2026/12/09 10:00:00'));
   assert.deepEqual([gap.state, gap.event.id], ['ended', 7]);
   assert.match(gap.text, /已在 12\/8 13:59 結束/);
+  // 下一期已在資料裡就說出開始時間，不能說還沒有。真的沒有才說沒有。
+  assert.equal(gap.next.id, 8);
+  assert.match(gap.text, /下一期〈.+〉12\/9 11:00 開始/);
+  assert.doesNotMatch(gap.text, /還沒有/);
+  assert.equal(ended.next, null);
+  assert.match(ended.text, /下一期的資料還沒有/);
+  // 最後一天改報小時、分鐘
+  const left = ms => EM.eventStatus(idx, E.gameTimeMs(last.endAt) - ms).text;
+  assert.match(left(25 * 3600000), /還有約 2 天/);
+  assert.match(left(23.5 * 3600000), /還有約 23 小時/);
+  assert.match(left(10 * 60000), /還有約 10 分鐘/);
+  assert.match(left(1000), /還有不到 1 分鐘/);
   // 暫定資料的活動：狀態文字要說出來
   const prov = game.events.find((e) => e.provisional);
   if (prov) assert.match(EM.eventStatus(idx, E.gameTimeMs(prov.startAt) + 3600000).text, /暫定資料/);

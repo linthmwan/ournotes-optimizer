@@ -2,8 +2,8 @@ import titles from './data/song-titles.js';
 // 「全曲目總表」的資料與查詢邏輯（不碰 DOM）。畫面（ui-songtable.js 或之後重新設計的介面）只呼叫這裡的函式，
 // 方便換皮；Node 測試也直接用這份（tests/songtable-model.test.mjs）。
 // 資料來源：presets/song-table.json，由 tools/build-song-table.mjs 依 presets/my-account.json 產生。
-import { stateFingerprint } from '../src/engine/fingerprint.js';
-import { buildSongTableData } from '../src/engine/songtable.js';
+import { stateFingerprint } from '../src/engine/fingerprint.js?v=20261230-7';
+import { buildSongTableData } from '../src/engine/songtable.js?v=20261230-7';
 
 export const SONG_TABLE_URL = 'presets/song-table.json';
 // 個人卡庫的總表在 import/local-presets/，由 refresh 重算；build-song-table 只重建 web/presets/ 的公開範例。

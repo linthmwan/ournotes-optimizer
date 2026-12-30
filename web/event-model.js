@@ -1,6 +1,6 @@
 // 活動模式的資料邏輯（不碰 DOM，有測試：tests/event-model.test.mjs）。畫面在 ui-event.js。
-import * as E from '../src/engine/index.js';
-import { orderEventTeam } from '../src/engine/challenge-score.js';
+import * as E from '../src/engine/index.js?v=20261230-7';
+import { orderEventTeam } from '../src/engine/challenge-score.js?v=20261230-7';
 
 // 推薦隊切歌時固定非隊長的位置。試煉能力值也跟著同一格移動，不更改原始總表或手動隊。
 export function orderRecommendation(idx, row) {
@@ -30,22 +30,37 @@ export const shortTime = (s) => {
   return m ? `${Number(m[1])}/${Number(m[2])} ${pad(m[3])}:${m[4]}` : String(s);
 };
 
+/** 還沒開始的活動中最早的一期，資料裡沒有就回傳 null */
+export function nextEvent(idx, now = Date.now()) {
+  return (idx.game.events ?? []).filter(e => E.gameTimeMs(e.startAt) > now)
+    .sort((a, b) => E.gameTimeMs(a.startAt) - E.gameTimeMs(b.startAt))[0] ?? null;
+}
+
+// 不到一天就改報小時、分鐘，一律捨去，免得讓人以為還有更多時間。
+function timeLeft(ms) {
+  if (ms >= 86400000) return `約 ${Math.ceil(ms / 86400000)} 天`;
+  if (ms >= 3600000) return `約 ${Math.floor(ms / 3600000)} 小時`;
+  return ms >= 60000 ? `約 ${Math.floor(ms / 60000)} 分鐘` : '不到 1 分鐘';
+}
+
 /**
- * 依時間選活動並說明狀態。
- * @returns {{ event, state: 'running'|'ended'|'none', text }}
+ * 依時間選活動並說明狀態。parts 是 text 的分段（名稱、時間、補充），窄螢幕只在段落之間換行。
+ * @returns {{ event, next, state: 'running'|'ended'|'none', text, parts }}
  */
 export function eventStatus(idx, now = Date.now()) {
   const event = E.eventAt(idx, now);
-  if (!event) return { event: null, state: 'none', text: '目前沒有活動資料。' };
+  const next = nextEvent(idx, now);
+  const status = (state, ...parts) => ({ event, next, state, parts: parts.filter(Boolean), text: parts.join('') });
+  if (!event) return status('none', '目前沒有活動資料。', next && `下一期〈${next.name}〉${shortTime(next.startAt)} 開始。`);
   const end = E.gameTimeMs(event.endAt);
   const period = `${shortTime(event.startAt)} ～ ${shortTime(event.endAt)}`;
   if (now <= end) {
-    const days = Math.max(0, Math.ceil((end - now) / 86400000));
     // 暫定資料（tools/provisional.mjs）：社群主資料還沒有這一期，加成條件是從遊戲畫面抄的
     const note = event.provisional ? '・暫定資料：加成條件抄自遊戲畫面，每場的基礎 pt／道具沿用前幾期（還沒驗證）' : '';
-    return { event, state: 'running', text: `〈${event.name}〉${period}（還有約 ${days} 天）${note}` };
+    return status('running', `〈${event.name}〉`, `${period}（還有${timeLeft(end - now)}）`, note);
   }
-  return { event, state: 'ended', text: `〈${event.name}〉已在 ${shortTime(event.endAt)} 結束；下一期的資料還沒有，以下用這一期的加成條件試算。` };
+  return status('ended', `〈${event.name}〉`, `已在 ${shortTime(event.endAt)} 結束；`,
+    next ? `下一期〈${next.name}〉${shortTime(next.startAt)} 開始，` : '下一期的資料還沒有，', '以下用這一期的加成條件試算。');
 }
 
 const cardName = (idx, id) => {
@@ -152,8 +167,8 @@ export const GOALS = [
   { id: 'item', label: '活動獎章', hint: '每場活動獎章最高的歌和隊伍' },
   { id: 'mix', label: '兩者兼顧', hint: '在可接受的 pt 損失範圍內找最多獎章' },
 ];
-/** 平均分比最高評價（SS）門檻高不到這個比例時，提醒「要接近全 PERFECT」 */
-export const TIGHT_MARGIN = 0.02;
+/** 平均分比最高評價（SS）門檻高不到這個比例時，提醒「需接近全 PERFECT」。實算高 2.1%、2.2% 的歌在 PERFECT 97% 也會掉評價 */
+export const TIGHT_MARGIN = 0.03;
 
 /** 這首歌現在能不能在一般演出打：還沒到開放時間的不行（例：活動 8 的〈葉有燈〉活動結束後才開放，活動期間只在試煉樂曲出現） */
 export function songPlayable(idx, id, now = Date.now()) {
@@ -169,6 +184,24 @@ export const GOAL_ROWS_MORE = 40;
 export function topRankMargin(row, entry) {
   const top = (row.thresholds ?? []).reduce((a, b) => (b[0] > (a?.[0] ?? -1) ? b : a), null);
   return top && top[1] > 0 && entry?.mean ? entry.mean / top[1] - 1 : null;
+}
+
+/** 推薦隊離 SS 門檻多遠的說明。總表以全 PERFECT 計算 */
+export function marginText({ margin, tight } = {}) {
+  if (margin == null) return '';
+  const percent = (Math.abs(margin) * 100).toFixed(1) + '%';
+  return margin < 0 ? '平均分低於 SS 門檻 ' + percent : '平均分高於 SS 門檻 ' + percent + (tight ? '，需接近全 PERFECT' : '');
+}
+
+/** 讀回 SKIP 的最高評價。鍵是 live-歌曲 或 challenge-活動-歌曲。不認得的評價與已不在資料裡的活動不留 */
+export function readSkipRanks(idx, text) {
+  let saved;
+  try { saved = JSON.parse(text); } catch { /* 壞掉的內容當成沒有 */ }
+  const names = idx.game.eventCommon?.scoreRankNames ?? {};
+  return new Map(Object.entries(saved && typeof saved === 'object' ? saved : {}).filter(([key, rank]) => {
+    const [, eventId] = key.match(/^(?:live|challenge-(\d+))-\d+$/) ?? [null, null];
+    return Number.isInteger(rank) && Object.hasOwn(names, rank) && eventId !== null && (eventId === undefined || !!E.eventById(idx, Number(eventId)));
+  }));
 }
 
 /**
@@ -208,7 +241,7 @@ export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true, 
         ranks: e.ranks,
         topProb: e.ranks?.find((x) => x[0] === topRank(r))?.[1] ?? 0,
         margin,
-        tight: margin !== null && margin < TIGHT_MARGIN,
+        tight: margin !== null && margin >= 0 && margin < TIGHT_MARGIN,
         mean: e.mean,
         power: e.power,
         team: e.team,

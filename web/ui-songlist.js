@@ -1,15 +1,20 @@
 // 左欄「選歌」：搜尋、樂團 chips、排序、歌單（上下鍵移動、Enter 載入）、底部總表狀態與重算。
-import * as W from './workbench-model.js';
-import { h, fmt, debounce } from './ui-util.js';
-import { icon, cover, rankBadge } from './ui-music.js';
-import * as M from './songtable-model.js';
+import * as W from './workbench-model.js?v=20261230-7';
+import { h, fmt, debounce, progressBlock } from './ui-util.js?v=20261230-7';
+import { icon, cover, rankBadge } from './ui-music.js?v=20261230-7';
+import * as M from './songtable-model.js?v=20261230-7';
 
 export function buildSongList({ idx, game, A, onSelect, onRebuild, onCancelRebuild, onClearSaved }) {
   const S = { cursor: null, rows: [], building: false };
   const search = h('input', { type: 'search', placeholder: '搜尋歌名', 'aria-label': '搜尋歌名', oninput: debounce((e) => { A.list.q = e.target.value; renderRows(); }, 120) });
   search.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); list.focus(); move(1); }
-    if (e.key === 'Enter' && S.rows.length) { e.preventDefault(); onSelect(S.rows[0].id); }
+    // 注音、日文輸入法用 Enter 選字時不載入歌曲（Safari 只給 keyCode 229）
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      if (A.list.q !== search.value) { A.list.q = search.value; renderRows(); } // 篩選有 120 ms 延遲，先補上
+      if (S.rows.length) onSelect(S.rows[0].id);
+    }
   });
   const chips = h('div', { class: 'chips', role: 'group', 'aria-label': '依樂團篩選' });
   const sortSel = h('select', { 'aria-label': '排序', onchange: (e) => { A.list.sort = e.target.value; renderRows(); } },
@@ -24,7 +29,7 @@ export function buildSongList({ idx, game, A, onSelect, onRebuild, onCancelRebui
     else if (e.key === 'Home') { e.preventDefault(); S.cursor = S.rows[0]?.id ?? null; paintCursor(true); }
     else if (e.key === 'End') { e.preventDefault(); S.cursor = S.rows.at(-1)?.id ?? null; paintCursor(true); }
   });
-  const foot = h('div', { class: 'foot' });
+  const foot = h('div', { class: 'foot' }), running = progressBlock(onCancelRebuild);
   const el = h('aside', { class: 'songs', 'aria-label': '選歌' },
     h('div', { class: 'tools' }, h('div', { class: 'list-h' }, icon('list', 22), h('b', {}, '歌曲列表'), count),
       h('label', { class: 'search-box' }, icon('search', 16), search, h('kbd', {}, '/')), chips,
@@ -76,18 +81,18 @@ export function buildSongList({ idx, game, A, onSelect, onRebuild, onCancelRebui
     paintCursor(false);
   }
   function renderFoot(progress) {
+    if (progress) running.update(`${progress.phase}… ${progress.done} / ${progress.total}`, progress);
     const kids = [];
-    if (!A.table) kids.push(h('div', {}, '還沒有總表，列表沒有預估分數。'));
+    if (!A.table) kids.push(h('div', {}, progress ? '正在計算每首歌的預估分數。' : '還沒有總表，列表沒有預估分數。'));
     else {
       const stale = M.isStale(A.table, A.state);
-      kids.push(h('div', { class: stale ? 'status-stale' : 'status-ok' }, stale ? '持有資料已變更，列表分數可能過期。' : '總表與持有資料一致'));
+      kids.push(h('div', { class: stale ? 'status-stale' : 'status-ok' }, stale ? (progress ? '正在用目前的卡庫重算，完成前先顯示舊分數。' : '持有資料已變更，列表分數可能過期。') : '總表與持有資料一致'));
       kids.push(h('div', { class: 'note' }, `${A.tableSource === 'browser' ? '瀏覽器重算' : '專案檔案'} · ${new Date(A.table.generatedAt).toLocaleString('zh-TW', { hour12: false })}`));
     }
     if (progress) {
-      kids.push(h('div', {}, `${progress.phase}… ${progress.done} / ${progress.total}`), h('div', { class: 'progress' }, h('div', { style: `width:${Math.round((progress.done / Math.max(1, progress.total)) * 100)}%` })),
-        h('button', { onclick: onCancelRebuild }, '取消重算'));
+      kids.push(running.el);
     } else {
-      kids.push(h('button', { class: A.table && !M.isStale(A.table, A.state) ? '' : 'primary', onclick: onRebuild, title: '用目前的持有資料重算全部 EXPERT 歌曲（約 10～30 秒）' }, icon('refresh', 15), '重新計算總表'));
+      kids.push(h('button', { class: A.table && !M.isStale(A.table, A.state) ? '' : 'primary', onclick: onRebuild, title: '用目前的持有資料重算全部 EXPERT 歌曲（約 5～30 秒）' }, icon('refresh', 15), '重新計算總表'));
     }
     foot.replaceChildren(...kids);
   }
@@ -96,7 +101,15 @@ export function buildSongList({ idx, game, A, onSelect, onRebuild, onCancelRebui
   return {
     el,
     render() { renderRows(); renderFoot(S.progress); },
-    renderFoot(progress) { S.progress = progress; renderFoot(progress); },
+    renderFoot(progress) {
+      const ongoing = progress && S.progress;
+      S.progress = progress;
+      // 重算途中只更新進度列，其他文字不變
+      if (ongoing) running.update(`${progress.phase}… ${progress.done} / ${progress.total}`, progress);
+      else renderFoot(progress);
+    },
+    /** 手機歌單每次打開都回到目前這首，不用從頭捲。 */
+    showSelected() { list.querySelector('.songrow.sel')?.scrollIntoView({ block: 'center' }); },
     focusSearch() { search.focus(); search.select(); },
   };
 }

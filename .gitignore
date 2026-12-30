@@ -5,6 +5,7 @@ MuMu_*.exe
 *.webm
 import/
 validation/otonote-account.json
+validation/otonote-account.json.new
 # 個人匯出檔與本機報表：不進公開倉庫（tests/presets-hygiene.test.mjs 會檢查這幾條）
 ournotes-growth*.json
 otonote-personal-growth*.json

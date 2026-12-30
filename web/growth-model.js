@@ -5,7 +5,7 @@
 //   新最佳＝max(原最佳, 升級後「分數高於原最佳」的最佳隊)。optimizeTeam 帶 scoreFloor＝原最佳，分枝定界會剪掉所有不可能超過的組合，
 //   升級沒有用的時候幾乎立刻結束；結果仍然是模型內的最佳（不是近似）。
 //   「卡×快照」表也共用：綜合力表 a 只清掉這次升級影響到的卡或快照；技能權重表 q 只在演出技能 Lv 改變時清掉那張卡。
-import * as E from '../src/engine/index.js';
+import * as E from '../src/engine/index.js?v=20261230-7';
 
 const clone = (s) => JSON.parse(JSON.stringify(s));
 const cardName = (idx, c) => `${(idx.characters.get(c.characterId)?.name ?? '').replace(/^.*\/\s*/, '')}［${c.title}］`;
@@ -73,7 +73,7 @@ function cacheFor(base, inval) {
   let sig = base.sig;
   if (inval.sigSnaps?.length) {
     const suf = new Set(inval.sigSnaps.map((x) => `:${x}`));
-    sig = new Map([...base.sig].filter(([k]) => !suf.has(k.slice(k.indexOf(':')))));
+    sig = new Map([...base.sig].filter(([k]) => !suf.has(k.slice(k.lastIndexOf(':'))))); // 鍵＝樂曲:卡:快照
   }
   return { a, q, sig };
 }
@@ -82,6 +82,7 @@ function cacheFor(base, inval) {
 export function songBase(idx, state, song, pc, opts = {}, aShared = null) {
   const cache = { a: aShared ?? new Map(), q: new Map(), sig: new Map() };
   const r = E.optimizeTeam(idx, state, song, pc, { perfectRate: opts.perfectRate, lifeAtActivation: opts.lifeAtActivation, pairCache: cache });
+  if (!r.team) throw new Error(E.TOO_FEW_CHARACTERS); // 沒有鎖定和分數門檻時，只有這個原因會組不出隊伍
   return { best: r.score.total, team: r.team, cache };
 }
 

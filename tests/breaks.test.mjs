@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as E from '../src/engine/index.js';
 import { estimateScoreForOrder, SKILL_ORDERS, liveSkillRates } from '../src/engine/score.js';
+import { sampleWithMaxCombo } from '../src/engine/breaks.js';
 import * as W from '../web/workbench-model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -165,4 +166,35 @@ test('對照假設 B（comboReset:false）：那個判定 0 分、COMBO 照算�
   assert.ok(sets.every((p) => p.every((i) => i <= 26 || i >= pcK.n - 27)));
   assert.ok(sets.some((p) => p.includes(26)) && sets.some((p) => p.includes(722)));
   assert.throws(() => E.estimateWithJudgements(idx, state, hen, pcK, powerHen, { judgements: { miss: 2 }, maxCombo: 200 }), /不相容/);
+});
+
+test('最大 COMBO＋3 個以上斷連擊：每種符合的排法抽到的機會相同', () => {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+  const [n, nb, count] = [10, 3, 40000];
+  for (const maxCombo of [2, 3, 5, 7]) {
+    const valid = new Map();
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) if (E.longestRun(n, [a, b, c]) === maxCombo) valid.set(`${a},${b},${c}`, 0);
+    for (const at of sampleWithMaxCombo(n, nb, maxCombo, count, rnd)) {
+      assert.ok(valid.has(String(at)), `${at} 的最大 COMBO 不是 ${maxCombo}`);
+      valid.set(String(at), valid.get(String(at)) + 1);
+    }
+    const mean = count / valid.size;
+    for (const [at, times] of valid) assert.ok(Math.abs(times - mean) < 5 * Math.sqrt(mean), `最大 COMBO ${maxCombo}、${at}：${times} 次，平均 ${mean}`);
+  }
+});
+
+test('最大 COMBO＋3 個以上斷連擊：只用符合的位置估分，接近下限也算得出來，不可能的值會報錯', () => {
+  const n = pcK.n;
+  const run = (miss, maxCombo) => E.estimateWithJudgements(idx, state, hen, pcK, powerHen, { judgements: { miss }, maxCombo, samples: 60 });
+  const free = run(3);
+  for (const [miss, maxCombo] of [[3, 700], [3, Math.ceil((n - 3) / 4)], [10, 90], [3, n - 3]]) {
+    const r = run(miss, maxCombo);
+    for (const x of [r.positions.worst, r.positions.best]) assert.equal(E.longestRun(n, x.at), maxCombo);
+    assert.ok(r.range.min <= r.total && r.total <= r.range.max);
+    assert.ok(r.notes.some((s) => s.includes(`依最大 COMBO ${maxCombo} 篩選`)));
+    assert.deepEqual(run(miss, maxCombo), r);
+  }
+  assert.ok(run(3, 700).total > free.total * 1.02, '幾乎全接的場次要比位置未知時高');
+  for (const maxCombo of [5, Math.ceil((n - 3) / 4) - 1, n - 2]) assert.throws(() => run(3, maxCombo), /不相容/);
 });

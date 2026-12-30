@@ -1,4 +1,4 @@
-import { h } from './ui-util.js';
+import { h } from './ui-util.js?v=20261230-7';
 
 const messages = {
   starting: '正在開啟 OtoNote 本機登入頁…',
@@ -27,7 +27,10 @@ async function request(action = '') {
   const response = await fetch('/api/otonote' + (action === '/start' ? '/start?mode=account' : action), opts);
   if (response.status === 404) throw Error('請關閉舊的本機伺服器，重新啟動工作台。');
   if (!response.ok && response.status !== 409) throw Error('無法連線到同步服務，請確認本機伺服器仍開著。');
-  return response.json();
+  const info = await response.json();
+  // 409 帶 error 是拒絕開始，內附的狀態屬於上一次同步，不能當成這次的結果。
+  if (response.status === 409 && info.error) throw Error(info.error);
+  return info;
 }
 
 async function readResult(accountOnly) {
@@ -75,6 +78,7 @@ export function buildOtoNote(apply) {
   function start() {
     if (button.disabled || busy) return;
     retries = 0;
+    remember(null); // 清掉上一次的工作編號，開始失敗時才會直接顯示原因而不是重試
     button.disabled = true;
     show(messages.starting, 0);
     poll('/start');

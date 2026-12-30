@@ -52,5 +52,11 @@ test('防斷篩選顯示實際秒數、保護次數及對應樂團的 BAD 條件
   assert.equal(guards.some(r => r.snapId === 89), false);
   assert.match(guards.find(r => r.snapId === 82).info.text, /MISS 最多 5 次 · 整段/);
   assert.match(guards.find(r => r.snapId === 90).info.text, /MISS／BAD 最多 5 次 · 2 秒/);
+  // 97 號的效果依樂曲的樂團而不同，換快照時要標出這首歌生效的是哪一項
+  const mygo = idx.game.songs.find(s => s.bandIds.includes(1)), other = idx.game.songs.find(s => !s.bandIds.includes(1));
+  const own = { ...state, snaps: { ...state.snaps, 97: { owned: true } } };
+  const active = song => teamPickerChoices({ ...args, state: own, song }).find(r => r.snapId === 97).info.details.filter(line => line.includes('生效中'));
+  assert.match(active(mygo).join(), /MyGO!!!!!樂曲（生效中）.*\+3%/);
+  assert.match(active(other).join(), /^一般（生效中）.*\+1%/);
   assert.match(teamPickerChoices(args, { q: '迷濛之中的我們' })[0].info.text, /JUST 判定範圍.*整段/);
 });

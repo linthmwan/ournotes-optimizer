@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as E from '../src/engine/index.js';
 import { buildEventTableRow, EVENT_SEARCH_VERSION, CHALLENGE_SEARCH_VERSION } from '../src/engine/event-table.js';
-import { goalSongs, topSongs, GOALS, cacheKey, matchingFrontier } from '../web/event-model.js';
+import { goalSongs, topSongs, GOALS, cacheKey, matchingFrontier, marginText, readSkipRanks, skipTeam, eventStatus } from '../web/event-model.js';
+import { buildEvent } from '../web/ui-event.js';
 import { hasAccount } from '../web/otonote-link.js';
 import { autoPlan, balanceQueue, eventRecommendations } from '../web/event-recommend.js';
 import { autoValue, lossForPoint } from '../src/engine/event-optimize.js';
@@ -329,4 +330,169 @@ test('自選搜尋共用目標快取，卡庫、譜面、活動、判定、體�
   assert.ok(locked?.frontier.length,messages.at(-1).error);
   for(const x of locked.frontier)
     assert.ok(x.team.slots.some(s=>s.cardId===slot.cardId && s.snapId===slot.snapId));
+});
+
+test('SS 門檻差距：高出多少都寫出來，低於門檻不當成「差一點」，也不改變排序', () => {
+  const song = (id, mean) => { const e = {valuePoint:100,valueItem:100,mean,ranks:[[7,1]]}; return {id,thresholds:[[6,500],[7,1000]],point:e,item:e}; };
+  const rows = goalSongs({songs:[song(1,1100),song(2,1006.6),song(3,600)]},'point');
+  assert.deepEqual(rows.map(r=>r.id),[1,2,3]);
+  assert.deepEqual(rows.map(r=>r.tight),[false,true,false]);
+  assert.deepEqual(rows.map(marginText),['平均分高於 SS 門檻 10.0%','平均分高於 SS 門檻 0.7%，需接近全 PERFECT','平均分低於 SS 門檻 40.0%']);
+  assert.equal(marginText({margin:null,tight:false}),'');
+});
+
+test('SKIP 最高評價讀回時略過壞掉的內容、不存在的評價與已移除的活動', () => {
+  assert.equal(readSkipRanks(idx,null).size,0);
+  assert.equal(readSkipRanks(idx,'{oops').size,0);
+  const kept = {'live-100001':7,['challenge-'+event.id+'-100001']:5};
+  assert.deepEqual(Object.fromEntries(readSkipRanks(idx,JSON.stringify({...kept,'live-100002':0,'live-100003':'7','challenge-9999-100001':6,other:7}))),kept);
+});
+
+// ---- 活動頁的畫面（最小的假 DOM，焦點和節點沿用照瀏覽器的規則） ----
+class Element {
+  constructor(tag) { this.tag = tag; this.tagName = tag.toUpperCase(); this.childNodes = []; this.attrs = {}; this.on = {}; this.style = {setProperty(){}}; this.dataset = {}; }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  removeAttribute(k) { delete this.attrs[k]; }
+  addEventListener(k, f) { this.on[k] = f; }
+  append(...nodes) { for (const n of nodes) this.insertBefore(n, null); }
+  insertBefore(node, before) {
+    if (node instanceof Element) node.remove();
+    const at = before ? this.childNodes.indexOf(before) : this.childNodes.length;
+    this.childNodes.splice(at, 0, node);
+    if (node instanceof Element) node.parent = this;
+  }
+  replaceChildren(...nodes) { for (const c of [...this.childNodes]) if (c instanceof Element) c.remove(); this.childNodes = []; this.append(...nodes); }
+  remove() {
+    if (!this.parent) return;
+    if (this.contains(document.activeElement)) document.activeElement = document.body;
+    this.parent.childNodes.splice(this.parent.childNodes.indexOf(this), 1);
+    this.parent = null;
+  }
+  contains(node) { for (let n = node; n; n = n.parent) if (n === this) return true; return false; }
+  focus() { if (document.body.contains(this)) document.activeElement = this; }
+  // 只往上傳到有掛處理的祖先，夠這裡用
+  fire(type) { for (let n = this; n; n = n.parent) n.on[type]?.({ target:this, currentTarget:n }); }
+  get textContent() { return this.childNodes.map(c => c instanceof Element ? c.textContent : c).join(''); }
+  set textContent(text) { this.replaceChildren(String(text)); }
+  all(test) { return this.childNodes.filter(c => c instanceof Element).flatMap(c => [...(test(c) ? [c] : []), ...c.all(test)]); }
+  querySelector(selector) { const [, k, v] = selector.match(/^\[([\w-]+)="(.*)"\]$/); return this.all(e => e.attrs[k] === v)[0] ?? null; }
+}
+function eventPage(t, patch = {}) {
+  const storage = new Map(), jobs = [], calls = [];
+  const body = new Element('body');
+  Object.assign(globalThis, { Node:Element, window:{ scrollTo() {} },
+    document:{ body, activeElement:body, createElement:tag => new Element(tag), createElementNS:(ns, tag) => new Element(tag),
+      createTextNode:String, contains:n => body.contains(n) },
+    localStorage:{ getItem:k => storage.get(k) ?? null, setItem:(k, v) => storage.set(k, v) },
+    Worker:class { constructor() { jobs.push(this); } postMessage(task) { this.task = task; } terminate() { this.stopped = true; } } });
+  t.after(() => { for (const k of ['Node','window','document','localStorage','Worker']) delete globalThis[k]; });
+  t.mock.timers.enable({ apis:['setTimeout','Date'], now:E.gameTimeMs(event.startAt) + 3600000 });
+  const small = E.createIndex({...game,songs:game.songs.filter(s => s.charts.expert?.file).slice(0,3)});
+  const A = { songId:small.game.songs[0].id, song:() => small.songs.get(A.songId), diff:'expert', state, team:skipTeam(small,state,event), pc:null, loadErr:'',
+    evalOpts:() => ({perfectRate:1,lifeAtActivation:1000}),
+    event:{ on:true, adv:false, objective:'point', pointLoss:5, boost:0, pick:{}, challengeCost:200, table:null, status:eventStatus(small) }, ...patch };
+  let page;
+  const act = { setEventPick(goal, id) { A.event.pick[goal] = id; page.render(); }, setEventBoost(n) { A.event.boost = n; page.render(); }, retryLoad() { calls.push('retry'); } };
+  const build = () => { page = buildEvent({ idx:small, A, act, update:new Element('div') }); body.replaceChildren(page.el, page.library); page.render(); return page; };
+  const at = key => body.querySelector('[data-focus="' + key + '"]');
+  // 回傳一首的結果。分數越高的歌排越前面。
+  function finish(point) {
+    const job = jobs.find(w => !w.stopped && w.task);
+    const { id, special } = job.task;
+    job.task = null;
+    const e = { team:A.team, proven:true, scoreProven:true, valuePoint:point, valueItem:50, mean:1006000, power:1, ranks:[[7,1]] };
+    job.onmessage({ data:special ? {special,challenge:{searchVersion:CHALLENGE_SEARCH_VERSION,songs:[]},trial:{songs:[]}}
+      : {row:{id,title:small.songs.get(id).title,thresholds:[[7,1000000]],point:e,item:e}} });
+    return special ? finish(point) : id;
+  }
+  return { A, build, at, finish, storage, calls, body, idx:small };
+}
+
+test('搜尋途中只更新進度和列表，開著的選單、明細和焦點都保留，做完一定換成最後結果', t => {
+  const p = eventPage(t), page = p.build();
+  const status = () => page.el.all(e => e.className === 'note event-status')[0]?.textContent;
+  const title = () => page.el.all(e => e.tag === 'h1')[0]?.textContent;
+  assert.match(status(), /0 \/ 3/);
+  const first = p.finish(100);
+  t.mock.timers.tick(1000);
+  assert.equal(title(), p.idx.songs.get(first).title);
+  // 門檻差距寫在結果和列表，差一點的歌要提醒
+  assert.match(page.el.textContent, /SS 100%　平均分高於 SS 門檻 0\.6%，需接近全 PERFECT/);
+  assert.match(p.at('song-' + first).textContent, /\+0\.6%/);
+  const report = page.el.all(e => e.className === 'report')[0];
+  report.open = true;
+  report.fire('toggle');
+  // 較差的歌算好：主畫面不變，原本的選單不能被換掉
+  const boost = p.at('boost');
+  boost.focus();
+  boost.fire('pointerdown');
+  p.finish(90);
+  t.mock.timers.tick(1000);
+  assert.ok(p.at('boost') === boost && document.activeElement === boost);
+  assert.match(status(), /2 \/ 3/);
+  assert.equal(page.library.all(e => e.className?.startsWith('songrow')).length, 2);
+  assert.deepEqual(p.at('song').childNodes.map(o => o.textContent.slice(0,9)), ['1. 100 pt','2. 90 pt ']);
+  // 選單還開著，最後一首就算換了第一名也要畫出來
+  const best = p.finish(200);
+  assert.equal(title(), p.idx.songs.get(best).title);
+  assert.equal(status(), undefined);
+  assert.equal(document.activeElement, p.at('boost'));
+  assert.equal(page.el.all(e => e.className === 'report')[0].attrs.open, '');
+  p.at('goal-item').focus();
+  p.at('goal-item').fire('click');
+  assert.equal(document.activeElement, p.at('goal-item'));
+  assert.equal(p.at('goal-item').attrs['aria-pressed'], 'true');
+});
+
+test('途中換了第一名：選單開著先不動，選完或離開後就更新', t => {
+  const p = eventPage(t), page = p.build();
+  const title = () => page.el.all(e => e.tag === 'h1')[0]?.textContent;
+  const first = p.finish(100);
+  t.mock.timers.tick(1000);
+  p.at('boost').focus();
+  p.at('boost').fire('pointerdown');
+  const second = p.finish(150);
+  t.mock.timers.tick(1000);
+  assert.equal(title(), p.idx.songs.get(first).title);
+  p.at('boost').fire('focusout');
+  t.mock.timers.tick(1000);
+  assert.equal(title(), p.idx.songs.get(second).title);
+});
+
+test('SKIP 可以直接選 SS，重新整理後保留，選回未設定就刪除', t => {
+  const p = eventPage(t);
+  p.build();
+  p.at('goal-skip').fire('click');
+  const pick = value => { const s = p.at('rank'); s.value = value; s.fire('change'); };
+  assert.equal(p.at('rank').value, '');
+  assert.equal(p.at('rank').childNodes[0].textContent, '未設定（以 SS 試算）');
+  pick('7');
+  const key = 'ournotes-optimizer:skip-ranks', id = p.idx.game.songs[0].id;
+  assert.deepEqual(JSON.parse(p.storage.get(key)), {['live-' + id]:7});
+  p.build();
+  p.at('goal-skip').fire('click');
+  assert.equal(p.at('rank').value, 7);
+  assert.match(p.at('song').childNodes[0].textContent, /^SS · /);
+  pick('');
+  assert.deepEqual(JSON.parse(p.storage.get(key)), {});
+});
+
+test('自選歌曲：譜面還沒到或載入失敗時不留舊隊伍，失敗可以重試', t => {
+  const p = eventPage(t);
+  p.A.event.adv = true;
+  p.A.event.curEval = {rankProbs:[],bonus:{point:0,item:0},score:{total:1},power:{total:1}};
+  const page = p.build();
+  assert.match(page.el.textContent, /正在載入譜面…/);
+  assert.doesNotMatch(page.el.textContent, /目前的隊伍/);
+  p.A.loadErr = '譜面載入失敗：offline';
+  page.render();
+  const alert = page.el.all(e => e.attrs.role === 'alert')[0];
+  assert.match(alert.textContent, /offline/);
+  assert.doesNotMatch(page.el.textContent, /目前的隊伍|正在載入/);
+  alert.all(e => e.tag === 'button')[0].fire('click');
+  assert.deepEqual(p.calls, ['retry']);
+  Object.assign(p.A, {loadErr:'',pc:{musicId:p.A.songId}});
+  page.render();
+  assert.match(page.el.textContent, /目前的隊伍/);
 });

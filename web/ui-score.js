@@ -1,7 +1,7 @@
 // 分數卡（預估平均、範圍、綜合力、與最佳隊的差距、驗證徽章、警示）＋分數機率分布（120 種發動順序：逐一／分布兩種檢視、可拖曳的目標分數線）。
-import { h, fmt, svg, showTip, hideTip, debounce } from './ui-util.js';
-import { icon, bandArt, rankBadge } from './ui-music.js';
-import * as W from './workbench-model.js';
+import { h, fmt, svg, showTip, hideTip, debounce } from './ui-util.js?v=20261230-7';
+import { icon, bandArt, rankBadge } from './ui-music.js?v=20261230-7';
+import * as W from './workbench-model.js?v=20261230-7';
 
 const POWER_NOTE = '已用你帳號的28 支隊伍（27 支畫面抄錄＋1 支口述）＋10 組帶歌曲的樂團確認畫面（原本 6 組選歌對照＋〈Symbol III〉〈KiLLKiSS〉的母雞卡、〈春日影〉兩個版本的 MyGO 隊）對上遊戲畫面（誤差 0），含樂曲屬性加成與拿手樂曲加成';
 const SCORE_NOTE = '16 筆實打全部落在預測範圍內（validation/）；〈KiLLKiSS〉整場錄影逐顆驗證了單顆分數、技能時間與連擊表（docs/decisions.md D18）。LIFE≥900 型技能有 2 場支持（mvp-assumptions C8）';
@@ -9,7 +9,7 @@ const SCORE_NOTE = '16 筆實打全部落在預測範圍內（validation/）；�
 const VIEW_KEY = 'ournotes-optimizer:histView';
 const JUDGE_NOTE = '斷連擊模型：判定分數%、哪些判定斷 COMBO、LIFE 扣血都來自 master data；BAD／MISS 讓 COMBO 歸零後從頭累計，已由〈KiLLKiSS〉整場錄影直接看到，3 筆有 MISS 的實打都在範圍內（D18）。GREAT／GOOD 的位置未知時用期望值；GOOD 與判定型技能的互動還沒實測';
 
-export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOrder = null, currentOrderTotal = () => null, currentOrderKey = () => null, getSorted = () => null, orderText = () => '' }) {
+export function buildScore({ idx, A, onRetry = null, onJudgements = () => {}, onBin = null, onOrder = null, currentOrderTotal = () => null, currentOrderKey = () => null, getSorted = () => null, orderText = () => '' }) {
   const card = h('section', { class: 'panel summary', 'aria-label': '分數', 'aria-live': 'polite' });
 
   const histWrap = h('div');
@@ -19,7 +19,7 @@ export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOr
   const viewBtns = h('div', { class: 'seg-btns small', role: 'group', 'aria-label': '分數分布的檢視方式' });
   const probEl = h('span', { class: 'prob' });
   const hist = h('section', { class: 'panel', 'aria-label': '分數機率分布' },
-    h('div', { class: 'sec-h' }, viewBtns, h('span', { class: 'note' }, '點選長條，查看對應的技能時間軸。')),
+    h('div', { class: 'sec-h' }, viewBtns, h('span', { class: 'note' }, matchMedia('(pointer: coarse)').matches ? '手指左右滑過長條看分數，放開就顯示那一種的技能時間軸。' : '點選長條，查看對應的技能時間軸。')),
     histWrap,
     h('div', { class: 'hist-ctl' }, h('label', { class: 'note' }, '目標分數 ', target), h('span', { class: 'note' }, '達到目標的機率'), probEl));
 
@@ -65,7 +65,8 @@ export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOr
   function renderCard() {
     const cur = A.cur;
     if (!cur) {
-      card.replaceChildren(h('div', { class: 'sum-item' }, h('div', { class: 'lb' }, '預估分數'), h('div', { class: 'note' }, A.loadErr || '計算中…')));
+      card.replaceChildren(h('div', { class: 'sum-item' }, h('div', { class: 'lb' }, '預估分數'), h('div', { class: 'note' }, A.loadErr || A.teamErr || '計算中…'),
+        A.loadErr && !A.pc && onRetry && h('button', { class: 'primary', onclick: onRetry }, '重試')));
       return;
     }
     const { power, score } = cur;
@@ -134,10 +135,13 @@ export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOr
   function targetHandle({ svgEl, orient, scale, lo, hi, x0, x1, onMove }) {
     const g = svg('g', { class: 'tgt', tabindex: '0', role: 'slider', 'aria-label': '目標分數線（可拖曳，或用方向鍵調整）', 'aria-valuemin': lo, 'aria-valuemax': hi });
     const hit = svg('rect', { class: 'tgt-hit' });
+    const grip = svg('rect', { class: 'tgt-hit' }); // 把手周圍加大，手指才按得到
     const line = svg('line', { class: 'target' });
     const knob = svg('rect', { class: 'tgt-knob', rx: 3 });
     const label = svg('text', { class: 'tgt-label' });
-    g.append(hit, line, knob, label);
+    g.append(hit, grip, line, knob, label);
+    // 觸控時瀏覽器會把拖曳當成捲動頁面並中斷操作；SVG 的 g 不一定吃 touch-action，所以直接擋 touchstart。
+    g.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     const set = (el, o) => { for (const [k, v] of Object.entries(o)) el.setAttribute(k, v); };
     function place(v) {
       const p = scale.toPx(Math.min(hi, Math.max(lo, v)));
@@ -145,12 +149,14 @@ export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOr
         set(hit, { x: p - 7, y: x0, width: 14, height: x1 - x0 });
         set(line, { x1: p, x2: p, y1: x0, y2: x1 });
         set(knob, { x: p - 5, y: x0 - 2, width: 10, height: 12 });
+        set(grip, { x: p - 20, y: x0 - 12, width: 40, height: 40 });
         const right = p < (scale.p0 + scale.p1) / 2;
         set(label, { x: right ? p + 8 : p - 8, y: x0 + 9, 'text-anchor': right ? 'start' : 'end' });
       } else { // 橫線（逐一圖：縱軸是分數）
         set(hit, { x: x0, y: p - 7, width: x1 - x0, height: 14 });
         set(line, { x1: x0, x2: x1, y1: p, y2: p });
         set(knob, { x: x1 - 12, y: p - 5, width: 12, height: 10 });
+        set(grip, { x: x1 - 36, y: p - 20, width: 44, height: 40 });
         const below = p < (scale.p0 + scale.p1) / 2;
         set(label, { x: x1 - 16, y: below ? p + 14 : p - 5, 'text-anchor': 'end' });
       }
@@ -243,7 +249,7 @@ export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOr
     });
     const mx = sx.toPx(cur.score.total);
     const cx = ct == null ? null : sx.toPx(ct);
-    const svgEl = svg('svg', { class: 'hist', width: Wd, height: Ht, viewBox: `0 0 ${Wd} ${Ht}`, role: 'img', 'aria-label': `分數分布：最低 ${fmt(lo)}、平均 ${fmt(cur.score.total)}、最高 ${fmt(hi)}` },
+    const svgEl = svg('svg', { class: 'hist', width: Wd, height: Ht, viewBox: `0 0 ${Wd} ${Ht}`, role: 'group', 'aria-label': `分數分布：最低 ${fmt(lo)}、平均 ${fmt(cur.score.total)}、最高 ${fmt(hi)}` },
       ...bars.map((x) => x.r),
       svg('line', { class: 'axis', x1: padL, x2: Wd - padR, y1: Ht - padB, y2: Ht - padB }),
       svg('line', { class: 'mean', x1: mx, x2: mx, y1: padT, y2: Ht - padB }),
@@ -284,11 +290,35 @@ export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOr
       const g = svg('g', { class: 'col' + (o.order && onOrder ? ' click' : '') }, vis, hitR);
       const content = () => [h('b', {}, fmt(o.total)), h('div', {}, `由低到高第 ${i + 1}／${n} 種（贏過 ${sorted.filter((p) => p.total < o.total).length} 種）`), o.order ? h('div', {}, '順序：' + orderText(o.order)) : null, o.order && onOrder ? h('div', { class: 'note' }, '點一下：在技能時間軸看這一種') : null];
       attachTip(g, content);
-      g.addEventListener('click', () => { if (o.order && onOrder) onOrder(o.order, i, n); });
+      // 觸控已在放開手指時選好，這裡只處理滑鼠
+      g.addEventListener('click', (e) => { if (e.pointerType !== 'touch' && o.order && onOrder) onOrder(o.order, i, n); });
       return { vis, o, g, content, isCur };
     });
-    const colsG = svg('g', { class: 'cols', tabindex: '0', role: 'group', 'aria-label': '120 種順序（←→ 選一條，Enter 在技能時間軸顯示）' }, bars.map((b) => b.g));
+    const colsG = svg('g', { class: 'cols', tabindex: '0', role: 'slider', 'aria-label': '120 種順序，由低到高（←→ 選一條，Enter 在技能時間軸顯示）', 'aria-valuemin': 1, 'aria-valuemax': n }, bars.map((b) => b.g));
+    const describe = () => {
+      colsG.setAttribute('aria-valuenow', focusIdx + 1);
+      colsG.setAttribute('aria-valuetext', `第 ${focusIdx + 1}／${n} 種，${fmt(sorted[focusIdx].total)} 分`);
+    };
+    describe();
+    // 手機上每條只有 2 px 寬：手指左右滑動看數字，放開才選那一條。
+    let scrub = null;
+    const at = (e) => {
+      const box = svgEl.getBoundingClientRect();
+      const x = (e.clientX - box.left) * (Wd / box.width) - padL;
+      return Math.max(0, Math.min(n - 1, Math.floor(x / colW)));
+    };
+    colsG.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { scrub = e.pointerId; colsG.setPointerCapture(e.pointerId); focusIdx = at(e); showFocus(); } });
+    colsG.addEventListener('pointermove', (e) => { if (scrub === e.pointerId) { focusIdx = at(e); showFocus(); } });
+    colsG.addEventListener('pointercancel', () => { scrub = null; hideTip(); });
+    colsG.addEventListener('pointerup', (e) => {
+      if (scrub !== e.pointerId) return;
+      scrub = null;
+      hideTip();
+      const o = sorted[focusIdx];
+      if (o.order && onOrder) onOrder(o.order, focusIdx, n);
+    });
     const showFocus = () => {
+      describe();
       bars.forEach((b, i) => b.vis.classList.toggle('kfocus', i === focusIdx));
       const bb = bars[focusIdx].vis.getBoundingClientRect();
       showTip({ clientX: bb.left, clientY: bb.top - 40 }, bars[focusIdx].content());
@@ -307,7 +337,7 @@ export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOr
     });
     const my = sy.toPx(cur.score.total);
     const curBar = bars.find((b) => b.isCur);
-    const svgEl = svg('svg', { class: 'hist each', width: Wd, height: Ht, viewBox: `0 0 ${Wd} ${Ht}`, role: 'img', 'aria-label': `120 種順序的分數，由低到高：最低 ${fmt(lo)}、平均 ${fmt(cur.score.total)}、最高 ${fmt(hi)}` },
+    const svgEl = svg('svg', { class: 'hist each', width: Wd, height: Ht, viewBox: `0 0 ${Wd} ${Ht}`, role: 'group', 'aria-label': `120 種順序的分數，由低到高：最低 ${fmt(lo)}、平均 ${fmt(cur.score.total)}、最高 ${fmt(hi)}` },
       ...kids,
       svg('line', { class: 'axis', x1: padL, x2: Wd - padR, y1: base, y2: base }),
       colsG,

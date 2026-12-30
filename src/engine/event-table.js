@@ -1,11 +1,11 @@
 // 活動一般演出使用同一份非支配隊伍，讓各目標與全曲門檻共用。
 // 指定有限節點預算的離線呼叫保留原有上界與未完成標記。
-import { searchEventFrontier, eventPolicy, entryAtPoint } from './event-frontier.js?v=20261230-3';
-import { optimizeEventTeam, evaluateEventTeam, autoValue } from './event-optimize.js?v=20261223-2';
-import { stateFingerprint } from './fingerprint.js';
-import { optimizeChallengeTeam } from './challenge-optimize.js';
-import { optimizeTrialTeam } from './trial-optimize.js';
-import { teamStatBonus } from './event.js';
+import { searchEventFrontier, eventPolicy, entryAtPoint } from './event-frontier.js?v=20261230-7';
+import { optimizeEventTeam, evaluateEventTeam, autoValue } from './event-optimize.js?v=20261230-7';
+import { stateFingerprint } from './fingerprint.js?v=20261230-7';
+import { optimizeChallengeTeam } from './challenge-optimize.js?v=20261230-7';
+import { optimizeTrialTeam } from './trial-optimize.js?v=20261230-7';
+import { teamStatBonus } from './event.js?v=20261230-7';
 
 export const CHALLENGE_SEARCH_VERSION = 2; // 收益相同時取最高平均分，獨立更新挑戰曲快取
 export const EVENT_SEARCH_VERSION = 4; // 每組收益保留已驗證的最高平均分

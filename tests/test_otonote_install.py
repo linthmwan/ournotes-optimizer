@@ -76,5 +76,24 @@ class InstallTests(unittest.TestCase):
         self.fetch.assert_not_called()
 
 
+class RefreshTests(unittest.TestCase):
+    def refresh(self, script):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sync, 'ROOT', Path(tmp)):
+            (Path(tmp) / 'tools').mkdir()
+            (Path(tmp) / 'tools/refresh.mjs').write_text(script, encoding='utf-8')
+            with self.assertRaises(sync.SyncError) as caught:
+                sync.refresh(Path(tmp) / 'growth.json', lambda stage: None, True)
+            return str(caught.exception)
+
+    def test_reason_reaches_page(self):
+        script = 'console.log("@error " + JSON.stringify({})); process.exitCode = 1'
+        self.assertEqual(self.refresh(script.format('"這份養成 JSON 比上次匯入的還舊"')), '更新中止：這份養成 JSON 比上次匯入的還舊')
+        self.assertLess(len(self.refresh(script.format('"長".repeat(999)'))), 320)
+        # 其他輸出與壞掉的內容都不能傳到頁面
+        text = self.refresh('console.log("secret"); console.error("secret"); console.log("@error secret"); process.exitCode = 1')
+        self.assertIn('請確認台港澳服', text)
+        self.assertNotIn('secret', text)
+
+
 if __name__ == '__main__':
     unittest.main()

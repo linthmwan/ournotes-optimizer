@@ -26,7 +26,7 @@ ACTIVE = LOGIN | {'checking', 'challenge', 'songs', 'event', 'publishing'}
 
 
 class SyncError(Exception):
-    """只提供可向使用者顯示的訊息，子程序輸出不傳回介面。"""
+    """只提供可向使用者顯示的訊息。外部程式的輸出不傳回介面，refresh.mjs 只取 @error 那一行。"""
 
 
 def ensure_windows_exporter(progress, cancelled):
@@ -113,7 +113,8 @@ def refresh(output, progress, account_only):
     command = ['node', str(ROOT / 'tools/refresh.mjs'), '--skip-data', '--account', str(output), '--sync-status']
     if account_only:
         command.append('--account-only')
-    # 只解析本專案輸出的進度代碼，不回傳卡庫或外部程式的日誌。
+    # 只解析本專案輸出的進度代碼與中止原因，不回傳卡庫或外部程式的日誌。
+    reason = None
     with subprocess.Popen(
         command,
         cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -124,7 +125,14 @@ def refresh(output, progress, account_only):
                 stage = line[6:].strip()
                 if stage in ACTIVE - LOGIN:
                     progress(stage)
+            elif line.startswith('@error '):
+                try:
+                    reason = json.loads(line[7:])
+                except ValueError:
+                    pass
         if child.wait() != 0:
+            if isinstance(reason, str) and reason.strip():
+                raise SyncError('更新中止：' + reason.strip()[:300])
             raise SyncError('更新中止。請確認台港澳服、匯出資料完整且沒有倒退，並確認卡表支援最新卡片。')
 
 

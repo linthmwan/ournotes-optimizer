@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { buildWebImport } from '../web/otonote-link.js';
 import { buildOtoNote } from '../web/ui-otonote.js';
 
@@ -99,4 +100,65 @@ test('相容回傳完整總表的本機服務', async t => {
   button.click();
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(result, { state: account.state, songs, events });
+});
+
+// 網站發布版會把這兩處改成 false／null。合併 gh-pages 回 main 時若沒還原，本機登入會直接消失。
+test('本機網址使用 OtoNote 本機登入，公開網址使用網頁匯入', async t => {
+  t.after(() => { delete globalThis.location; });
+  for (const [hostname, expected] of [['127.0.0.1', true], ['localhost', true], ['example.github.io', false]]) {
+    globalThis.location = { hostname };
+    assert.equal((await import('../web/otonote-link.js?host=' + hostname)).local, expected, hostname);
+  }
+  const app = fs.readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
+  assert.match(app, /local \? import\('\.\/ui-otonote\.js(\?v=[\w-]+)?'\) : null/);
+});
+
+test('更新活動期間按登入，顯示伺服器的原因，不把上次結果當成這次', async t => {
+  dom(t);
+  for (const stage of ['done', 'idle']) {
+    t.mock.method(globalThis, 'fetch', async url => {
+      if (url === '/api/token') return Response.json({ token: 'local-test' });
+      assert.equal(url, '/api/otonote/start?mode=account');
+      return Response.json({ error: '活動資料正在更新，請稍後再試。', job: 'old', stage, accountOnly: true }, { status: 409 });
+    });
+    const { button, banner } = buildOtoNote(() => assert.fail('不能套用上次的帳號'));
+    button.click();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(banner.children[1].textContent, '活動資料正在更新，請稍後再試。', stage);
+    assert.equal(button.disabled, false);
+  }
+});
+
+test('網頁匯入把進度和失敗原因留在橫幅，成功也有結果', async t => {
+  dom(t);
+  let task;
+  const { button, banner } = buildWebImport(() => task.promise);
+  const file = banner.children.find(c => c.type === 'file');
+  const status = banner.children.find(c => c.role === 'status');
+  const select = banner.children.find(c => c.tag === 'button');
+  const pick = () => { task = Promise.withResolvers(); file.files = [{}]; file.change(); };
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  button.click();
+
+  pick();
+  assert.match(status.textContent, /正在核對/);
+  assert.equal(select.disabled, true);
+  button.click(); // 等待時收起橫幅
+  assert.ok(banner.hidden);
+  task.resolve({ ok: false, message: '卡表還沒有團員卡 #9' });
+  await settle();
+  assert.equal(banner.hidden, false);
+  assert.match(status.textContent, /匯入失敗：卡表還沒有團員卡 #9/);
+  assert.equal(select.disabled, false);
+
+  pick();
+  task.reject(new SyntaxError('Unexpected token'));
+  await settle();
+  assert.match(status.textContent, /匯入失敗：請選擇有效的 JSON 檔/);
+
+  pick();
+  task.resolve({ ok: true });
+  await settle();
+  assert.match(status.textContent, /匯入完成/);
+  assert.equal(banner.hidden, false);
 });

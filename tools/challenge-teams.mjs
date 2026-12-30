@@ -34,7 +34,7 @@ const n = (v) => Math.round(v).toLocaleString('en-US');
 const pctOf = (v) => `${(v / 100).toFixed(0)}%`;
 
 console.log(`活動 ${event.id}〈${event.name}〉的挑戰演出（${difficulty.toUpperCase()}、PERFECT 率 ${perfectRate * 100}%、消耗 ${cost} 挑戰 pt）`);
-if (!eventArg && Date.now() > E.gameTimeMs(event.endAt)) console.log(`※ 這個活動已經在 ${event.endAt} 結束，下一期的資料還沒有。先跑 node tools/update-data.mjs。`);
+if (!eventArg && Date.now() > E.gameTimeMs(event.endAt)) console.log(`※ 這個活動已經在 ${event.endAt} 結束，要算下一期，請先在工作台「活動模式」按「更新活動」。`);
 console.log('');
 for (const cm of event.challengeMusics ?? []) {
   const song = idx.songs.get(cm.songId);

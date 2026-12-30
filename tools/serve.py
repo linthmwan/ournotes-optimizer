@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""本機伺服器：提供專案的靜態檔（不快取），以及一個只收圖片／影片的上傳端點。
+"""本機伺服器：提供專案的靜態檔（不快取），以及一個只收圖片／影片的上傳 API（目前沒有頁面使用）。
 
 用法：python tools/serve.py [--port 8000]（start.bat 會幫你執行；Mac／Linux 用 python3）
 安全設計（tests/serve.test.mjs 逐項測試）：
@@ -28,6 +28,7 @@ import sys
 import time
 import unicodedata
 import urllib.parse
+from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from otonote_sync import ACTIVE, AccountSync
 
@@ -98,6 +99,13 @@ def dir_size(p: Path) -> int:
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     server_version = 'OurNotesLocal/1.0'
+    # 標準函式庫會先看這張表，沒有才查 Windows 登錄檔。有些程式把登錄檔的 .js 改成 text/plain，
+    # 加上 nosniff 後瀏覽器會拒絕載入模組，整頁空白，所以工作台用到的類型都寫死。
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
+        '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
+    }
 
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(ROOT), **kw)
@@ -304,6 +312,13 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = False
 
 
+def port_in_use(port):
+    other = 8010 if port != 8010 else 8020
+    command = f'.\\start.bat --port {other}' if sys.platform == 'win32' else f'python3 -B tools/serve.py --open-local --port {other}'
+    return SystemExit(f'連接埠 {port} 已被占用（可能是其他程式或另一份工作台），工作台沒有啟動。\n'
+                      f'請關閉占用的程式再試一次，或在專案資料夾開啟終端機執行 {command}')
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Our Notes 組隊工具的本機伺服器')
     ap.add_argument('--open-local', action='store_true', help='在瀏覽器開啟本機工作台')
@@ -316,7 +331,6 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.open_account or a.open_local:
         import webbrowser
-        from http.client import HTTPConnection
         url = f'http://127.0.0.1:{a.port}/web/'
         if a.open_account:
             url += '?load=my-account'
@@ -325,20 +339,26 @@ def main(argv=None):
         try:
             conn.request('GET', '/web/presets/my-account.json')
             response = conn.getresponse()
-            preset = preset_path('/web/presets/my-account.json').read_bytes()
-            if response.status == 200 and response.read(len(preset) + 1) == preset:
+            local = preset_path('/web/presets/my-account.json')
+            preset = local.read_bytes() if local.is_file() else None
+            if preset is not None and response.status == 200 and response.read(len(preset) + 1) == preset:
                 if a.open_local:
                     conn.request('GET', '/api/otonote')
                     if conn.getresponse().status != 200:
                         raise SystemExit('請先關閉舊版工作台服務，再重新啟動。')
                 webbrowser.open(url)
                 return
-            raise SystemExit('此連接埠正由另一個服務使用，請確認工作台位置。')
+            raise port_in_use(a.port)
         except ConnectionRefusedError:
-            pass
+            pass  # 沒有人在用
+        except (OSError, HTTPException):  # 有回應但不是網頁服務、太慢或直接斷線
+            raise port_in_use(a.port) from None
         finally:
             conn.close()
-    srv = Server(('127.0.0.1', a.port), Handler)
+    try:
+        srv = Server(('127.0.0.1', a.port), Handler)
+    except OSError:  # 已被占用，或屬於 Windows 保留的連接埠（PermissionError）
+        raise port_in_use(a.port) from None
     srv.sync = AccountSync()
     srv.catalog_lock = threading.Lock()
     srv.token = secrets.token_urlsafe(32)

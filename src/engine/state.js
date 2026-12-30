@@ -1,6 +1,6 @@
 // 玩家持有狀態：預設「全卡池、全部滿等滿突破」，可以逐張覆寫。
 
-import { levelLimit, maxAwake, maxRank, maxSnapRank, snapLevelLimit } from './gamedata.js';
+import { levelLimit, maxAwake, maxRank, maxSnapRank, snapLevelLimit } from './gamedata.js?v=20261230-7';
 
 /**
  * 玩家狀態格式（存 localStorage／匯出 JSON 都用這個）：
@@ -66,6 +66,11 @@ export function resolveSnap(idx, state, snapId) {
 export function ownedCardIds(idx, state) {
   return [...idx.cards.keys()].filter((id) => resolveCard(idx, state, id).owned);
 }
+/** 不同角色的人數（同一角色不能重複上場，少於 5 人就無法組隊）。 */
+export const characterCount = (idx, cardIds) => new Set(cardIds.map((id) => idx.cards.get(id).characterId)).size;
+/** 持有的卡涵蓋幾位不同角色。 */
+export const ownedCharacterCount = (idx, state) => characterCount(idx, ownedCardIds(idx, state));
+export const TOO_FEW_CHARACTERS = '持有的角色少於 5 人，無法組隊';
 export function ownedSnapIds(idx, state) {
   return [...idx.snaps.keys()].filter((id) => resolveSnap(idx, state, id).owned);
 }
