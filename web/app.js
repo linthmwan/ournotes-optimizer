@@ -18,9 +18,9 @@ import { buildTimeline } from './ui-timeline.js?v=20261230-1';
 import { buildWhy } from './ui-why.js?v=20261230-1';
 import { buildGrowth } from './ui-growth.js?v=20261230-1';
 import * as X from './analysis-model.js?v=20261230-1';
-import { buildEvent } from './ui-event.js?v=20261230-1';
+import { buildEvent } from './ui-event.js?v=20261230-2';
 import { buildGekisou } from './ui-gekisou.js?v=20261230-1';
-import * as EM from './event-model.js?v=20261230-1';
+import * as EM from './event-model.js?v=20261230-2';
 import { buildCustomEvent, eventPolicy, customEventChoice } from '../src/engine/event-frontier.js?v=20261230-1';
 import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261230-1';
 

@@ -172,7 +172,7 @@ export function topRankMargin(row, entry) {
 }
 
 /**
- * 某個目的的歌單（高到低）。pt 同分時優先獎章，獎章同分時優先 pt，再比較 SS 餘裕。playable(id)＝這首現在能不能在一般演出打（沒開放的不列）。
+ * 某個目的的歌單（高到低）。pt 同分時優先獎章，獎章同分時優先 pt，兩項相同時再比較本曲平均分。playable(id)＝這首現在能不能在一般演出打（沒開放的不列）。
  * @returns [{ id, title, level, point, item（這一隊每場的 pt／獎章，已乘加速倍率）, bonus: { point, item }（%）, ranks, topProb, margin, tight, mean, power, team, proven }]
  */
 export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true, idx) {
@@ -216,12 +216,14 @@ export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true, 
       };
     })
     .sort((a, b) => {
-      // 浮點尾差不影響同分排序。不以介面顯示時四捨五入的數字判斷。
-      const primary = b.score - a.score;
+      // 歌單比較同一隊在所選加速下的實際期望報酬，保留顯示四捨五入前的精度。
+      // 舊版未指定 pt 下限的兼顧表，仍依原有加權值排序。
+      const primary = goal === 'point' ? b.point - a.point
+        : goal === 'item' || limited ? b.item - a.item : b.score - a.score;
       if (Math.abs(primary) > 1e-9) return primary;
       const secondary = goal === 'point' ? b.item - a.item : goal === 'item' || limited ? b.point - a.point : 0;
       if (Math.abs(secondary) > 1e-9) return secondary;
-      return (b.margin ?? -1) - (a.margin ?? -1) || a.id - b.id;
+      return (b.mean ?? -1) - (a.mean ?? -1) || a.id - b.id;
     })
     .slice(0, n);
 }

@@ -2,8 +2,8 @@
 // 下面的「進階」是原本的做法：本期活動、每欄的 pt／獎章加成標籤、評價分布、每場 pt／獎章／挑戰 pt（可選加速數）、活動編隊結果與比較、全曲目排行。
 // 資料邏輯在 event-model.js；計算由 app.js 串接（活動編隊在 Web Worker）。
 import { h, fmt, TYPE_VAR } from './ui-util.js';
-import { eventRecommendations } from './event-recommend.js?v=20261230-1';
-import * as EM from './event-model.js?v=20261230-1';
+import { eventRecommendations } from './event-recommend.js?v=20261230-2';
+import * as EM from './event-model.js?v=20261230-2';
 import { icon, cover, bandArt, rankBadge } from './ui-music.js?v=20261230-1';
 import { memberSlot } from './ui-member.js?v=20261230-1';
 import { slotDetails } from './workbench-model.js?v=20261230-1';
@@ -146,6 +146,7 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
     const requested = A.event.pointLoss === 'auto' ? t?.autoLoss : A.event.pointLoss;
     return requested == null || t?.pointLoss !== requested;
   }
+  const rankHint = goal => goal === 'point' ? '活動 pt → 獎章 → 平均分' : '獎章 → 活動 pt → 平均分';
   function topList() {
     const t = A.event.table;
     if (!t || EM.eventTableStale(t,A.state,A.event.status.event)) return h('div', { class: 'note' }, '請先開啟「推薦歌曲」計算目前卡庫的排行。');
@@ -155,15 +156,16 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
     return h('div', {},
       h('div', { class: 'tbl-wrap' },
         h('table', { class: 'ev-top' },
-          h('thead', {}, h('tr', {}, ['#', '歌（EXPERT）', '最佳隊的評價', '每場 pt', '每場獎章', '使用者活動隊 pt／獎章'].map((x) => h('th', {}, x)))),
+          h('thead', {}, h('tr', {}, ['#', '歌（EXPERT）', '最佳隊的評價', '每場 pt', '每場獎章', '平均分', '使用者活動隊 pt／獎章'].map((x) => h('th', {}, x)))),
           h('tbody', {}, rows.map((r, i) => h('tr', { class: r.id === A.songId ? 'on' : '' },
             h('td', { class: 'num' }, i + 1),
             h('td', {}, h('button', { class: 'linkish', onclick: () => act.selectSong(r.id) }, songTitle(r)), h('small', { class: 'note' }, ` Lv${r.level}${r.proven ? '' : '・未證明'}`)),
             h('td', {}, r.ranks.slice().sort((a, b) => b[0] - a[0]).filter((x) => x[1] > 0).map((x) => `${idx.game.eventCommon.scoreRankNames[x[0]]} ${Math.round(x[1] * 100)}%`).join('・')),
             h('td', { class: 'num' }, one(r.point)),
             h('td', { class: 'num' }, one(r.item)),
+            h('td', { class: 'num' }, fmt(r.mean)),
             h('td', { class: 'num note' }, r.current ? `${one(r.current.point)}／${one(r.current.item)}` : '—')))))),
-      h('div', { class: 'note' }, '每列顯示同一支推薦隊的期望報酬。活動 pt 相同時，獎章較多的排在前面。'));
+      h('div', { class: 'note' }, '每列顯示同一支推薦隊的期望報酬。排序依序比較 ' + rankHint(A.event.objective) + '，由高到低排列。'));
   }
 
   const val = x => Number(x).toLocaleString('en-US',{maximumFractionDigits:1});
@@ -215,14 +217,18 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
     const band = (id,name)=>h('button',{class:'chip'+(filter===id?' on':''),'aria-pressed':String(filter===id),
       onclick(){ filter=id; paintList(); }},name);
     chips.replaceChildren(...(rows.length>5?[band('','全部'),...idx.game.bands.map(b=>band(b.id,b.name))]:[]));
-    caption.textContent = goal==='point'?'EXPERT · 先比活動 pt，同分再比獎章':goal==='item'||goal==='mix'?'EXPERT · 先比獎章，同分再比活動 pt':goal==='skip'?'選歌設定最高評價 · 編隊不變':goal==='challenge'?'EXPERT · 同收益取最高平均分':goal==='trial'?'試煉樂曲':'EXPERT · 依活動收益排序';
+    const regular = EM.GOALS.some(g => g.id === goal);
+    caption.textContent = regular ? 'EXPERT · ' + rankHint(goal)
+      : goal==='skip'?'選歌設定最高評價 · 編隊不變':goal==='challenge'?'EXPERT · 同收益取最高平均分':'試煉樂曲';
     const scroll = list.scrollTop;
     list.replaceChildren(...visible.map(r=>{
       const song=idx.songs.get(r.id), active=r.id===pick.id;
       const amount=goal==='skip'?rankName(r):goal==='trial'||goal==='challenge'?fmt(r.mean):goal==='item'||goal==='mix'?val(r.item)+' 枚':val(r.point)+' pt';
       return h('button',{class:'songrow'+(active?' sel':''),'aria-pressed':String(active),onclick:()=>chooseSong(r.id)},
         cover(song),h('span',{class:'t',title:song.title},song.title),h('span',{class:'m'},amount),
-        h('span',{class:'sub'},h('span',{},goal==='point'?val(r.item)+' 枚':goal==='item'||goal==='mix'?val(r.point)+' pt':song.bandIds.map(id=>idx.bands.get(id)?.name).join(' ')),
+        h('span',{class:'sub',style:regular?'flex-wrap:wrap;gap:2px 5px':null},
+          h('span',{},goal==='point'?val(r.item)+' 枚':goal==='item'||goal==='mix'?val(r.point)+' pt':song.bandIds.map(id=>idx.bands.get(id)?.name).join(' ')),
+          regular && h('span',{title:'本曲平均分'},fmt(r.mean)+' 分'),
           h('span',{class:'song-level'},goal!=='skip' && rankBadge(idx,r.id,r.mean,r.ranks),'Lv '+(song.charts.expert?.displayLevel??'—'))));
     }));
     if (!visible.length) list.append(h('p',{class:'loading'},!rows.length && recommendations.message() ? '等待活動推薦' : '找不到歌曲'));
@@ -317,8 +323,8 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
     const summary=h('section',{class:'panel summary event-result'});
     const metrics=trial?[metric('本曲平均',pick.mean),metric('試煉合計',tv.total)]:
       [metric('每場活動 pt',result.point),metric('每場獎章',result.item)];
-    if(goal==='challenge') metrics.push(metric('本曲平均分',result.mean));
     if(goal==='item'||goal==='mix') metrics.reverse();
+    if(!skip && !trial) metrics.push(metric('本曲平均分',result.mean));
     summary.append(h('div',{class:'score-hero'},bandArt(summary,song),h('div',{class:'ev-nums'},metrics),
       !trial&&h('div',{class:'note'},'活動 pt +'+pct(L.point)+'　獎章 +'+pct(L.item),
         skip && !rank ? '　以 SS 試算，請選擇實際最高評價' : skip ? '　以 '+rankName(pick)+' 試算' : '　SS '+Math.round(pick.topProb*100)+'%')));
