@@ -1,4 +1,4 @@
-import { createIndex, levelLimit, maxAwake, maxRank, maxSnapRank, snapLevelLimit } from '../src/engine/gamedata.js';
+import { createIndex, levelLimit, maxAwake, maxRank, maxSnapRank, snapLevelLimit } from '../src/engine/gamedata.js?v=20261230-7';
 
 function integer(value, min, max, field) {
   if (typeof value === 'string' && /^(0|[1-9]\d*)$/.test(value)) value = Number(value);
@@ -6,10 +6,21 @@ function integer(value, min, max, field) {
   return value;
 }
 
+// 換算等級前先查卡表。新卡查不到等級組，晚查就會變成「累計值無法核對」，看不出是缺哪張卡。
+// unknownCard 讓各入口補上自己的更新方式，這裡只說缺什麼。
+function checkKnown(members, snaps, idx) {
+  const missing = [['團員卡', members, idx.cards], ['快照', snaps, idx.snaps]].flatMap(([label, ids, catalog]) => {
+    const list = [...new Set(ids.map(id => integer(id, 1, Number.MAX_SAFE_INTEGER, label + '編號')))].filter(id => !catalog.has(id));
+    return list.length ? [label + ' ' + list.slice(0, 5).map(id => '#' + id).join('、') + (list.length > 5 ? ' 等 ' + list.length + ' 張' : '')] : [];
+  });
+  if (missing.length) throw Object.assign(new Error('卡表還沒有' + missing.join('和') + '，可能是新卡，主資料尚未更新。'), { unknownCard: true });
+}
+
 // 將存檔中的累計 EXP 和點數按本機對應版本的主資料轉換。
 function fromProgress(p, idx, levels) {
   const { version, tables } = levels;
   if (version !== idx.game.meta.rawVersion) throw new Error('等級表與主資料版本不一致，請執行 node tools/account-progress.mjs');
+  checkKnown((p._memberCards ?? []).map(r => r._masterId), (p._supportCards ?? []).map(r => r._masterId), idx);
   function progress(exp, explicit, table, group) {
     if (exp == null) return explicit;
     const n = integer(exp, 0, Number.MAX_SAFE_INTEGER, table);
@@ -109,21 +120,32 @@ export function previewAccount(data, game, baseline, levels) {
   const idx = createIndex(game);
   const { members, snaps, player } = readInventory(data, idx, levels);
   if (!Array.isArray(members) || !Array.isArray(snaps)) throw new Error('缺少卡庫清單');
+  checkKnown(members.map(r => r.cardId), snaps.map(r => r.cardId), idx);
   const state = { version: 1, cards: {}, snaps: {}, account: {}, defaults: { cardsOwned: false, snapsOwned: false } };
   const problems = [], changes = [], warnings = [];
+  // changes 供開發比對，維持欄位代碼。problems 會直接顯示給使用者，要寫成看得懂的名稱。
+  function label(name) {
+    const [key, id, prop] = name.split('.');
+    if (key === 'characterRanks') return idx.characters.get(Number(id)).name + '的角色等級';
+    if (key === 'bandItemLevels') return '樂團道具' + idx.bandItems.get(Number(id)).name;
+    if (key === 'tgwCardRank') return 'T.G.W Rank';
+    const snap = key === 'snaps';
+    return (snap ? '快照 #' : '團員卡 #') + id + '〈' + (snap ? idx.snaps : idx.cards).get(Number(id)).title + '〉的' +
+      { level: '等級', rank: snap ? '突破' : '覺醒', awake: '特訓', liveSkillLevel: '演出技能等級', gekisouSkillLevel: '激奏技能等級' }[prop];
+  }
   function field(name, value, old, min, max) {
-    if (value == null) { problems.push(name + ' 未記錄'); return; }
-    const v = integer(value, min, max, name);
-    if (old != null && v < old) problems.push(name + ' 低於本機資料');
+    if (value == null) { problems.push(label(name) + '未記錄'); return; }
+    const v = integer(value, min, max, label(name));
+    if (old != null && v < old) problems.push(label(name) + '低於本機資料（' + old + ' → ' + v + '）');
     if (v !== old) changes.push(name + ' ' + (old ?? '無') + ' → ' + v);
     return v;
   }
   function cards(key, rows, catalog, snap) {
-    const dest = state[key];
+    const dest = state[key], kind = snap ? '快照' : '團員卡';
     for (const row of rows) {
-      const id = integer(row.cardId, 1, Number.MAX_SAFE_INTEGER, key + ' ID');
+      const id = Number(row.cardId);
       const card = catalog.get(id);
-      if (!card || dest[id]) throw new Error(key + ' ID 未知或重複 ' + id);
+      if (dest[id]) throw new Error(kind + ' #' + id + ' 重複，請重新匯出養成資料。');
       const get = (k, value, max) => field(key + '.' + id + '.' + k, value, baseline[key][id]?.[k], 1, max);
       const rank = get('rank', row.rank, snap ? maxSnapRank(idx, card) : maxRank(idx, card));
       const item = dest[id] = { owned: true, rank };
@@ -132,15 +154,15 @@ export function previewAccount(data, game, baseline, levels) {
         item.liveSkillLevel = get('liveSkillLevel', row.liveSkillLevel, 5);
         // 一般演出不使用激奏。兩邊都未知時保持未填，不能丟掉已知等級。
         if (row.gekisoSkillLevel == null && baseline.cards[id]?.gekisouSkillLevel == null)
-          warnings.push('卡片 ' + id + ' 的激奏技能未知，輸出不填');
+          warnings.push('團員卡 #' + id + ' 的激奏技能未知，輸出不填');
         else item.gekisouSkillLevel = get('gekisouSkillLevel', row.gekisoSkillLevel, 5);
       }
       const limit = snap ? snapLevelLimit(idx, card, rank ?? maxSnapRank(idx, card)) : levelLimit(idx, card, item.awake ?? maxAwake());
       item.level = get('level', row.level, limit);
     }
-    if (!rows.length) problems.push(key + ' 清單空白');
+    if (!rows.length) problems.push(kind + '清單空白');
     for (const [id, old] of Object.entries(baseline[key])) {
-      if (old.owned && !dest[id]) problems.push(key + '.' + id + ' 未出現在來源中');
+      if (old.owned && !dest[id]) problems.push(kind + ' #' + id + ' 未出現在來源中');
     }
   }
   cards('cards', members, idx.cards, false);

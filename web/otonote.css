@@ -1,5 +1,10 @@
 .sync-status:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 16px; background: var(--s2); border-bottom: 1px solid var(--line2); }
 .sync-status span { flex: 1 1 240px; line-height: 1.65; }
+/* 核對失敗會逐行列出原因 */
+.sync-status [role=status] { white-space: pre-line; }
+.sync-status .oto-result { flex-basis: 100%; }
+.sync-status .oto-result:empty { display: none; }
+.sync-status .oto-result.failed { color: #ffb79c; }
 .sync-status a { color: var(--acc); text-underline-offset: 3px; }
 .sync-steps:not([hidden]) { display: flex; gap: 4px; flex-basis: 100%; }
 .sync-steps i { height: 3px; flex: 1; background: var(--line2); }

@@ -1,8 +1,8 @@
 // 只使用不需登入的台港澳服公開目錄。此模組不讀卡庫，也不直接寫檔。
-import { HANEOKA, fetchHaneoka, toMasterRows, checkKeptTables } from './haneoka.js?v=20261229-1';
-import { convertCatalog, DIFFS } from './convert.js?v=20261229-1';
-import { convertChart } from './chart.js?v=20261229-1';
-import { gameTimeMs } from '../engine/event.js';
+import { HANEOKA, fetchHaneoka, toMasterRows, checkKeptTables } from './haneoka.js?v=20261230-7';
+import { convertCatalog, DIFFS } from './convert.js?v=20261230-7';
+import { convertChart } from './chart.js?v=20261230-7';
+import { gameTimeMs } from '../engine/event.js?v=20261230-7';
 
 const assert = (ok, message) => { if (!ok) throw Error(message); };
 const byId = items => new Map(items.map(x => [x.id, x]));

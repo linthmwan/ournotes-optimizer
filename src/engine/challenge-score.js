@@ -1,8 +1,8 @@
 // 活動 pt 和獎章都取到上限時，最大化 120 種技能順序的平均分。
 // 先按角色分組（每人只能一張），快照則每張單獨一組。第 5 高是分界：
 // 高於分界的組必選，等於分界的任選，組內所有同加成卡都保留。
-import { makePairTable, makePowerModel, LEADER_SLOT } from './optimize.js?v=20261230-1';
-import { challengeSong, teamStatBonus } from './event.js';
+import { makePairTable, makePowerModel, LEADER_SLOT } from './optimize.js?v=20261230-7';
+import { challengeSong, teamStatBonus } from './event.js?v=20261230-7';
 
 function maxPool(items) {
   const groups = new Map();

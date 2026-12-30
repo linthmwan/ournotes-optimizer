@@ -1,6 +1,6 @@
-import { chartData } from './chart-data.js?v=20261229-1';
-import { createIndex, prepareChart, eventById } from '../src/engine/index.js?v=20261230-3';
-import { buildAutoEntry, buildBalancedEntry, buildEventTableRow, buildEventTrial, buildEventChallenge } from '../src/engine/event-table.js?v=20261230-3';
+import { chartData } from './chart-data.js?v=20261230-7';
+import { createIndex, prepareChart, eventById } from '../src/engine/index.js?v=20261230-7';
+import { buildAutoEntry, buildBalancedEntry, buildEventTableRow, buildEventTrial, buildEventChallenge } from '../src/engine/event-table.js?v=20261230-7';
 
 // 一個 worker 只服務同一份卡庫和活動，跨歌曲共用卡片與快照的綜合力。
 let idx, state, event;

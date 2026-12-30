@@ -19,7 +19,7 @@
 // - 每場：floor(基礎值 × 加速倍率 × (10000 + 加成) / 10000)；挑戰 pt＝基礎值 × 加速倍率（不吃加成）。
 //   基礎值只看分數評價（_scoreRank 2～7＝D／C／B／A／S／SS）。
 
-import { resolveCard, resolveSnap } from './state.js';
+import { resolveCard, resolveSnap } from './state.js?v=20261230-7';
 
 const R = 10000;
 

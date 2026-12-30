@@ -13,10 +13,11 @@
 // 規則假設：同一角色不能重複上場；同一張快照只能裝一次；隊長固定在中間（slot 2）。
 // 舊版（第二階段貪婪）留在 optimize-legacy.js 只供測試對照。
 
-import { resolveCard, resolveSnap, ownedCardIds, ownedSnapIds } from './state.js';
-import { computeTeamPower } from './power.js?v=20261229-1';
-import { estimateScore, estimateScoreForOrder, hasBandLive, snapLiveEffects, SKILL_ORDERS } from './score.js?v=20261229-1';
-import { LEADER_STAT_EFFECTS, anyTargetMatches, evalCondition, evalCumulativeCount } from './skills.js?v=20261229-1';
+import { cardLabel } from './gamedata.js?v=20261230-7';
+import { resolveCard, resolveSnap, ownedCardIds, ownedSnapIds, characterCount, TOO_FEW_CHARACTERS } from './state.js?v=20261230-7';
+import { computeTeamPower } from './power.js?v=20261230-7';
+import { estimateScore, estimateScoreForOrder, hasBandLive, snapLiveEffects, SKILL_ORDERS } from './score.js?v=20261230-7';
+import { LEADER_STAT_EFFECTS, anyTargetMatches, evalCondition, evalCumulativeCount } from './skills.js?v=20261230-7';
 
 export const LEADER_SLOT = 2;
 const R = 10000;
@@ -262,11 +263,12 @@ export function assignSnapsExact(rows, P0, Q0, cons = {}) {
  */
 export function optimizeTeam(idx, state, song, pc, opts = {}) {
   const t0 = Date.now();
-  const cardIds = opts.cardIds ?? ownedCardIds(idx, state);
   const locks = (opts.locks ?? []).filter((l) => l && (l.cardId != null || l.snapId != null));
   const lockedSnapIds = locks.filter((l) => l.snapId != null).map((l) => l.snapId);
   const snapIds = opts.useSnaps === false ? [] : [...new Set([...(opts.snapIds ?? ownedSnapIds(idx, state)), ...lockedSnapIds])];
-  const locked = [...new Set([...(opts.lockedCardIds ?? []), ...locks.filter((l) => l.cardId != null).map((l) => l.cardId)])].filter((id) => cardIds.includes(id)).slice(0, 5);
+  // 鎖定的卡和快照一樣，沒有持有也照鎖定編入（使用者想試這張卡），結果附說明
+  const locked = [...new Set([...(opts.lockedCardIds ?? []), ...locks.filter((l) => l.cardId != null).map((l) => l.cardId)])].filter((id) => idx.cards.has(id)).slice(0, 5);
+  const cardIds = [...new Set([...(opts.cardIds ?? ownedCardIds(idx, state)), ...locked])];
   const fixedPair = new Map(locks.filter((l) => l.cardId != null && l.snapId != null && snapIds.includes(l.snapId)).map((l) => [l.cardId, l.snapId]));
   const requiredSnaps = new Set(locks.filter((l) => l.cardId == null && l.snapId != null && snapIds.includes(l.snapId)).map((l) => l.snapId));
   const p = Math.max(0, Math.min(1, opts.perfectRate ?? 1));
@@ -275,7 +277,7 @@ export function optimizeTeam(idx, state, song, pc, opts = {}) {
   const S = pc.prefix[pc.n];
   const c = unitBase(pc, idx);
   const notes = [];
-  if (cardIds.length < 5) return { team: null, notes: ['持有的卡少於 5 張，無法組隊'], stats: { ms: Date.now() - t0 } };
+  if (characterCount(idx, cardIds) < 5) return { team: null, notes: [TOO_FEW_CHARACTERS], stats: { ms: Date.now() - t0 } };
 
   const model = makePowerModel(idx, state, song, cardIds);
   const pairs = makePairTable(idx, state, pc, opts, cardIds, snapIds, opts.pairCache);
@@ -440,6 +442,11 @@ export function optimizeTeam(idx, state, song, pc, opts = {}) {
   const winner = out[0] ?? null;
   if (snapIds.length) notes.push(proven ? '卡與快照都是完整搜尋：在模型內已證明沒有更好的組合。' : `搜尋到上限（前 ${topK} 組卡）仍無法證明最佳，結果可能不是最佳。`);
   notes.push('分數是 120 種技能發動順序的平均（實際每場會隨機浮動）；隊長固定在中間。');
+  for (const id of locked) {
+    if (resolveCard(idx, state, id).owned) continue;
+    const { owned, ...growth } = state?.cards?.[id] ?? {};
+    notes.push(`鎖定的${cardLabel(idx, idx.cards.get(id))}未持有，分數以${Object.keys(growth).length ? '目前填寫的養成' : '滿等、滿突破'}計算。`);
+  }
   if (mismatch) notes.push(`內部檢查：${mismatch} 支隊伍的拆解分數與引擎不一致（程式錯誤），請回報。`);
   return {
     team: winner?.team ?? null,

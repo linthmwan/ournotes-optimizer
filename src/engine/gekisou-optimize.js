@@ -1,10 +1,10 @@
 // 固定名次的預估總分、挑戰成績是兩個不同的搜尋目標。從自由演出隊與
 // 挑戰隊各做局部搜尋，保留搜過的最高分。沒有全域最佳保證。
-import { computeTeamPower } from './power.js?v=20261229-1';
-import { ownedCardIds, ownedSnapIds } from './state.js';
-import { createGekisouEvaluator, missionPattern } from './gekisou.js?v=20261229-1';
-import { optimizeTeam, LEADER_SLOT } from './optimize.js?v=20261230-1';
-import { gameTimeMs } from './event.js';
+import { computeTeamPower } from './power.js?v=20261230-7';
+import { ownedCardIds, ownedSnapIds } from './state.js?v=20261230-7';
+import { createGekisouEvaluator, missionPattern } from './gekisou.js?v=20261230-7';
+import { optimizeTeam, LEADER_SLOT } from './optimize.js?v=20261230-7';
+import { gameTimeMs } from './event.js?v=20261230-7';
 
 // 使用台灣時間的舞台排程，賽季空窗或主資料到期時不猜下一天。
 export function arenaRuleAt(idx, bandId, when = Date.now()) {

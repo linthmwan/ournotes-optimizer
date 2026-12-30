@@ -21,11 +21,11 @@
 //   4. 全部做完＝proven（在模型內沒有更好的隊）。節點數超過預算時停止，回傳目前最佳與「沒搜完的部分的上界」。
 // 規則假設同 optimize.js：同角色不重複、同一張快照只裝一次、隊長在中間（隊長只影響綜合力，技能順序與位置無關）。
 
-import { resolveCard, resolveSnap, ownedCardIds, ownedSnapIds } from './state.js';
-import { computeTeamPower } from './power.js?v=20261229-1';
-import { estimateScore, estimateScoreForOrder, hasBandLive, snapLiveEffects, SKILL_ORDERS } from './score.js?v=20261229-1';
-import { makePowerModel, optimizeTeam, LEADER_SLOT } from './optimize.js?v=20261230-1';
-import { cardEventBonus, snapEventBonus, teamEventBonus, liveEventReward, scoreRankName } from './event.js';
+import { resolveCard, resolveSnap, ownedCardIds, ownedSnapIds } from './state.js?v=20261230-7';
+import { computeTeamPower } from './power.js?v=20261230-7';
+import { estimateScore, estimateScoreForOrder, hasBandLive, snapLiveEffects, SKILL_ORDERS } from './score.js?v=20261230-7';
+import { makePowerModel, optimizeTeam, LEADER_SLOT } from './optimize.js?v=20261230-7';
+import { cardEventBonus, snapEventBonus, teamEventBonus, liveEventReward, scoreRankName } from './event.js?v=20261230-7';
 
 const R = 10000;
 const PERMS = SKILL_ORDERS.all; // 120 種：PERMS[i][k]＝第 k 個時間窗由哪個位置發動

@@ -1,9 +1,10 @@
 // Pages 無寫檔後端。完整版本（含新增譜面）在同一筆 IndexedDB 交易內切換。
-import { local } from './otonote-link.js?v=20261229-1';
-import { h, toast } from './ui-util.js';
-import { icon } from './ui-music.js?v=20261230-3';
-import titles from './data/song-titles.js?v=20261229-1';
-import { eventAt, gameTimeMs } from '../src/engine/event.js';
+import { local } from './otonote-link.js?v=20261230-7';
+import { h, toast } from './ui-util.js?v=20261230-7';
+import { icon } from './ui-music.js?v=20261230-7';
+import titles from './data/song-titles.js';
+import { eventAt, gameTimeMs } from '../src/engine/event.js?v=20261230-7';
+import { nextEvent, shortTime } from './event-model.js?v=20261230-7';
 
 const key = 'ournotes-optimizer:catalog-result';
 function snapshot(value) {
@@ -24,7 +25,7 @@ function snapshot(value) {
 }
 
 export async function loadCatalog() {
-  const shipped = await (await fetch('data/game.json?v=20261229-1', { cache: 'no-store' })).json();
+  const shipped = await (await fetch('data/game.json', { cache: 'no-store' })).json();
   const saved = local ? null : await snapshot().catch(() => null);
   const game = saved?.base === shipped.meta.builtAt ? saved.game : shipped;
   Object.assign(titles, game.catalogTitles);
@@ -43,15 +44,22 @@ async function updateLocal(game) {
 }
 
 async function updateBrowser(game, progress) {
-  const { downloadCatalog } = await import('../src/catalog/update.js?v=20261229-1');
+  const { downloadCatalog } = await import('../src/catalog/update.js?v=20261230-7');
   // 用尚未被介面改過標題的版本。只傳送公開目錄請求，帳號不離開瀏覽器。
-  const shipped = await (await fetch('data/game.json?v=20261229-1', { cache: 'no-store' })).json();
+  const shipped = await (await fetch('data/game.json', { cache: 'no-store' })).json();
   const saved = await snapshot();
   const base = saved?.base === shipped.meta.builtAt ? saved.game : shipped;
   const result = await downloadCatalog(base, progress);
   if (!result) return game.meta.builtAt === base.meta.builtAt ? null : '已載入新版資料。';
   await snapshot({ base: shipped.meta.builtAt, game: result.game });
   return result.message;
+}
+
+// 來源沒有更新時的說明。下一期已在目前資料裡，就不能說尚未公布。
+export function upToDateText(game, now = Date.now()) {
+  const event = eventAt({ game }, now), next = nextEvent({ game }, now);
+  if (event && now <= gameTimeMs(event.endAt)) return '已是最新資料。';
+  return next ? '已是最新資料。下一期〈' + next.name + '〉' + shortTime(next.startAt) + ' 開始。' : '來源尚未公布下一期，請稍後再試。';
 }
 
 export function updateControl(game, beforeReload) {
@@ -68,7 +76,7 @@ export function updateControl(game, beforeReload) {
       const message = local ? await updateLocal(game) : await updateBrowser(game, progress);
       const event = eventAt({ game });
       if (!message && event?.id === openedEvent?.id) {
-        progress(!event || Date.now() > gameTimeMs(event.endAt) ? '來源尚未公布下一期，請稍後再試。' : '已是最新資料。');
+        progress(upToDateText(game));
         return;
       }
       beforeReload?.();

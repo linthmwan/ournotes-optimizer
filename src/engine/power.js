@@ -13,8 +13,8 @@
 //
 // 編組畫面每個位置顯示的面板值 = B + 快照 + 屬性連結 + 樂團道具（不含隊長技能與 T.G.W CARD）。
 
-import { resolveCard, resolveSnap } from './state.js';
-import { LEADER_STAT_EFFECTS, anyTargetMatches, evalCondition, evalCumulativeCount } from './skills.js?v=20261229-1';
+import { resolveCard, resolveSnap } from './state.js?v=20261230-7';
+import { LEADER_STAT_EFFECTS, anyTargetMatches, evalCondition, evalCumulativeCount } from './skills.js?v=20261230-7';
 
 const R = 10000;
 /**

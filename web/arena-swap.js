@@ -1,7 +1,7 @@
-import { arenaSong, computeTeamPower, estimateGekisouScore, optimizeGekisouTeam, resolveCard, resolveSnap, MISSION_NAMES } from '../src/engine/index.js?v=20261230-3';
-import { teamBand } from '../src/engine/score.js?v=20261229-1';
-import { evalCondition } from '../src/engine/skills.js?v=20261229-1';
-import { slotDetails } from './workbench-model.js?v=20261230-3';
+import { arenaSong, computeTeamPower, estimateGekisouScore, optimizeGekisouTeam, resolveCard, resolveSnap, MISSION_NAMES } from '../src/engine/index.js?v=20261230-7';
+import { teamBand } from '../src/engine/score.js?v=20261230-7';
+import { evalCondition } from '../src/engine/skills.js?v=20261230-7';
+import { slotDetails } from './workbench-model.js?v=20261230-7';
 
 // 部分原始技能文字含未替換的參數，依試算使用的效果與觸發條件顯示。
 const duration = e => e.seconds == null || e.seconds >= 9999 ? '整段' : e.seconds + ' 秒';

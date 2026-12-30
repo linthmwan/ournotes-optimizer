@@ -1,6 +1,6 @@
 // Haneoka 公開譜面是 SS JSON。與離線轉檔共用時間軸、長押判定和權重修正。
-import { generateComboTicks } from './combo-ticks.js?v=20261229-1';
-import { applyWeightFixes } from './chart-weights.js?v=20261229-1';
+import { generateComboTicks } from './combo-ticks.js?v=20261230-7';
+import { applyWeightFixes } from './chart-weights.js?v=20261230-7';
 
 export function convertChart({ score }, musicId, difficulty, expected) {
   const { bpm, sig, skill, fever } = score.events;

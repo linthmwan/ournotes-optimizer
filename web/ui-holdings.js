@@ -1,8 +1,8 @@
-import * as E from '../src/engine/index.js?v=20261230-3';
-import { h, debounce, switcher } from './ui-util.js';
+import * as E from '../src/engine/index.js?v=20261230-7';
+import { h, debounce, switcher } from './ui-util.js?v=20261230-7';
 
 // 持有資料編輯（帳號資料抽屜裡）。state 直接改在 A.state 上，改完呼叫 onChange。
-export function buildHoldings({ idx, game, A, onChange, holdWrap }) {
+export function buildHoldings({ idx, game, A, onChange, onBulk, holdWrap }) {
   let built = false;
   let q = '';
   let current = 0;
@@ -13,8 +13,8 @@ export function buildHoldings({ idx, game, A, onChange, holdWrap }) {
   const setCard = (id, k, v) => { (A.state.cards[id] ??= {})[k] = v; };
   const setSnapF = (id, k, v) => { (A.state.snaps[id] ??= {})[k] = v; };
 
-  function num(val, min, max, onSet) {
-    const inp = h('input', { type: 'number', min, max, step: 1, value: val });
+  function num(val, min, max, onSet, label) {
+    const inp = h('input', { type: 'number', inputmode: 'numeric', 'aria-label': label, min, max, step: 1, value: val });
     inp.addEventListener('change', () => {
       let v = Math.round(Number(inp.value));
       if (!Number.isFinite(v)) v = min;
@@ -43,12 +43,13 @@ export function buildHoldings({ idx, game, A, onChange, holdWrap }) {
 
   function cardRow(c) {
     const rc = E.resolveCard(idx, A.state, c.id);
-    const own = h('input', { type: 'checkbox', checked: rc.owned, onchange: (e) => { setCard(c.id, 'owned', e.target.checked); onChange(); } });
-    const lv = num(rc.level, 1, E.levelLimit(idx, c, rc.awake), (v) => { setCard(c.id, 'level', v); onChange(); });
-    const aw = num(rc.awake, 1, E.maxAwake(), (v) => { setCard(c.id, 'awake', v); refreshCardRow(c.id); onChange(); });
-    const rk = num(rc.rank, 1, E.maxRank(idx, c), (v) => { setCard(c.id, 'rank', v); onChange(); });
-    const sk = num(rc.liveSkillLevel, 1, 5, (v) => { setCard(c.id, 'liveSkillLevel', v); onChange(); });
-    const gk = num(rc.gekisouSkillLevel, 1, 5, (v) => { setCard(c.id, 'gekisouSkillLevel', v); onChange(); });
+    const name = E.cardLabel(idx, c);
+    const own = h('input', { type: 'checkbox', 'aria-label': '持有 ' + name, checked: rc.owned, onchange: (e) => { setCard(c.id, 'owned', e.target.checked); onChange(); } });
+    const lv = num(rc.level, 1, E.levelLimit(idx, c, rc.awake), (v) => { setCard(c.id, 'level', v); onChange(); }, name + ' 等級');
+    const aw = num(rc.awake, 1, E.maxAwake(), (v) => { setCard(c.id, 'awake', v); refreshCardRow(c.id); onChange(); }, name + ' 特訓');
+    const rk = num(rc.rank, 1, E.maxRank(idx, c), (v) => { setCard(c.id, 'rank', v); onChange(); }, name + ' 覺醒');
+    const sk = num(rc.liveSkillLevel, 1, 5, (v) => { setCard(c.id, 'liveSkillLevel', v); onChange(); }, name + ' Live 技能等級');
+    const gk = num(rc.gekisouSkillLevel, 1, 5, (v) => { setCard(c.id, 'gekisouSkillLevel', v); onChange(); }, name + ' 激奏技能等級');
     gk.placeholder = '預設 5';
     if (A.state.cards[c.id] && A.state.cards[c.id].gekisouSkillLevel == null) gk.value = '';
     const tr = h('tr', {}, h('td', {}, own), h('td', { class: 'l' }, h('span', { class: 'rar ' + c.rarity }, c.rarity), ' ', E.cardLabel(idx, c)),
@@ -59,32 +60,54 @@ export function buildHoldings({ idx, game, A, onChange, holdWrap }) {
   }
   function snapRow(s) {
     const rs = E.resolveSnap(idx, A.state, s.id);
-    const own = h('input', { type: 'checkbox', checked: rs.owned, onchange: (e) => { setSnapF(s.id, 'owned', e.target.checked); onChange(); } });
-    const lv = num(rs.level, 1, E.snapLevelLimit(idx, s, rs.rank), (v) => { setSnapF(s.id, 'level', v); onChange(); });
-    const rk = num(rs.rank, 1, E.maxSnapRank(idx, s), (v) => { setSnapF(s.id, 'rank', v); refreshSnapRow(s.id); onChange(); });
+    const name = E.snapLabel(idx, s);
+    const own = h('input', { type: 'checkbox', 'aria-label': '持有 ' + name, checked: rs.owned, onchange: (e) => { setSnapF(s.id, 'owned', e.target.checked); onChange(); } });
+    const lv = num(rs.level, 1, E.snapLevelLimit(idx, s, rs.rank), (v) => { setSnapF(s.id, 'level', v); onChange(); }, name + ' 等級');
+    const rk = num(rs.rank, 1, E.maxSnapRank(idx, s), (v) => { setSnapF(s.id, 'rank', v); refreshSnapRow(s.id); onChange(); }, name + ' 突破');
     const tr = h('tr', {}, h('td', {}, own), h('td', { class: 'l' }, h('span', { class: 'rar ' + s.rarity }, s.rarity), ' ', E.snapLabel(idx, s)), h('td', {}, lv), h('td', {}, rk));
     tr.dataset.s = (E.snapLabel(idx, s) + s.rarity).toLowerCase();
     snapRows.set(s.id, { tr, own, lv, rk });
     return tr;
   }
 
+  const BULK = { owned: '持有', none: '未持有', max: '滿等' };
+  const bulkBtns = [];
+  const shown = (rows) => [...rows].filter(([, r]) => r.tr.style.display !== 'none').map(([id]) => id);
+  // 有搜尋字時只改列出來的項目，沒有搜尋才改全部。改之前先留一份可復原的帳號。
   function bulk(kind, mode) {
-    if (kind === 'card') {
-      if (mode === 'owned' || mode === 'none') { A.state.defaults.cardsOwned = mode === 'owned'; for (const k of Object.keys(A.state.cards)) delete A.state.cards[k].owned; }
-      if (mode === 'max') for (const k of Object.keys(A.state.cards)) { const o = A.state.cards[k]; delete o.level; delete o.awake; delete o.rank; }
-      for (const id of cardRows.keys()) refreshCardRow(id);
-    } else {
-      if (mode === 'owned' || mode === 'none') { A.state.defaults.snapsOwned = mode === 'owned'; for (const k of Object.keys(A.state.snaps)) delete A.state.snaps[k].owned; }
-      if (mode === 'max') for (const k of Object.keys(A.state.snaps)) { const o = A.state.snaps[k]; delete o.level; delete o.rank; }
-      for (const id of snapRows.keys()) refreshSnapRow(id);
+    const card = kind === 'card', rows = card ? cardRows : snapRows, items = card ? A.state.cards : A.state.snaps;
+    const ids = q ? shown(rows) : null;
+    if (ids && !ids.length) return;
+    onBulk((card ? '團員卡' : '快照') + (ids ? ' ' + ids.length + ' 張' : '全部') + BULK[mode]);
+    if (mode === 'max') {
+      for (const id of ids ?? Object.keys(items)) {
+        const o = items[id];
+        if (o) { delete o.level; delete o.awake; delete o.rank; }
+      }
+    } else if (ids) for (const id of ids) (card ? setCard : setSnapF)(id, 'owned', mode === 'owned');
+    else {
+      A.state.defaults[card ? 'cardsOwned' : 'snapsOwned'] = mode === 'owned';
+      for (const o of Object.values(items)) delete o.owned;
     }
+    for (const id of rows.keys()) (card ? refreshCardRow : refreshSnapRow)(id);
     onChange();
   }
-  const btns = (kind) => h('div', { class: 'actions', style: 'margin:4px 0' },
-    h('button', { onclick: () => bulk(kind, 'owned') }, '全部持有'), h('button', { onclick: () => bulk(kind, 'none') }, '全部未持有'), h('button', { onclick: () => bulk(kind, 'max') }, '全部滿等'));
+  const btns = (kind) => h('div', { class: 'actions', style: 'margin:4px 0' }, Object.keys(BULK).map((mode) => {
+    const b = h('button', { onclick: () => bulk(kind, mode) });
+    bulkBtns.push({ b, kind, mode });
+    return b;
+  }));
+  function labelBulk() {
+    for (const { b, kind, mode } of bulkBtns) {
+      const n = q ? shown(kind === 'card' ? cardRows : snapRows).length : 0;
+      b.textContent = q ? n + ' 張設為' + BULK[mode] : '全部' + BULK[mode];
+      b.disabled = !!q && !n;
+    }
+  }
 
   function filterRows() {
     for (const m of [cardRows, snapRows]) for (const r of m.values()) r.tr.style.display = !q || r.tr.dataset.s.includes(q) ? '' : 'none';
+    labelBulk();
   }
 
   function accountSection() {
@@ -108,16 +131,16 @@ export function buildHoldings({ idx, game, A, onChange, holdWrap }) {
       g.append(h('label', {}, h('span', {}, ch.name), inp));
     }
     kids.push(g);
-    const tg = num(acc.tgwCardRank ?? 0, 0, game.account.tgwCardRankMax, (v) => { acc.tgwCardRank = v; onChange(); });
+    const tg = num(acc.tgwCardRank ?? 0, 0, game.account.tgwCardRankMax, (v) => { acc.tgwCardRank = v; onChange(); }, 'T.G.W CARD 等級');
     accInputs.push({ inp: tg, get: () => acc.tgwCardRank ?? 0 });
     kids.push(h('h3', {}, `T.G.W CARD 等級（0–${game.account.tgwCardRankMax}）`), tg);
     return h('div', { class: 'panel' }, kids);
   }
 
   function build() {
-    cardRows.clear(); snapRows.clear(); accInputs.length = 0;
+    cardRows.clear(); snapRows.clear(); accInputs.length = bulkBtns.length = 0;
     const th = (...t) => h('thead', {}, h('tr', {}, t.map((x, i) => h('th', { class: i === 1 ? 'l' : '' }, x))));
-    const searchIn = h('input', { type: 'search', placeholder: '搜尋團員卡或快照', value: q, oninput: debounce((e) => {
+    const searchIn = h('input', { type: 'search', placeholder: '搜尋團員卡或快照', 'aria-label': '搜尋團員卡或快照', value: q, oninput: debounce((e) => {
       q = e.target.value.trim().toLowerCase(); filterRows();
     }, 150) });
     const filter = h('div', { class: 'filters', hidden: current === 2 }, searchIn,

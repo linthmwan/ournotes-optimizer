@@ -28,8 +28,16 @@ export function createIndex(game) {
 }
 
 export const maxAwake = () => 5;
-export const maxRank = (idx, card) => Math.max(...Object.keys(idx.curves.cardRank[card.rankGroup]).map(Number));
-export const maxSnapRank = (idx, snap) => Math.max(...Object.keys(idx.curves.snapRank[snap.rankGroup]).map(Number));
+// 突破上限只看資料表，每次補齊養成都要查。以表物件為鍵，換一份新資料時自動重算。
+const topRanks = new WeakMap();
+function topRank(table, group) {
+  let byGroup = topRanks.get(table);
+  if (!byGroup) topRanks.set(table, byGroup = new Map());
+  if (!byGroup.has(group)) byGroup.set(group, Math.max(...Object.keys(table[group]).map(Number)));
+  return byGroup.get(group);
+}
+export const maxRank = (idx, card) => topRank(idx.curves.cardRank, card.rankGroup);
+export const maxSnapRank = (idx, snap) => topRank(idx.curves.snapRank, snap.rankGroup);
 export const levelLimit = (idx, card, awake) => idx.curves.cardLevelLimit[card.rarityCode]?.[awake] ?? idx.curves.cardLevel[card.levelGroup].length;
 export const snapLevelLimit = (idx, snap, rank) => idx.curves.snapRank[snap.rankGroup]?.[rank]?.limitLevel ?? idx.curves.snapLevel[snap.levelGroup].length;
 

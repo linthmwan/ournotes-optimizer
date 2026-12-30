@@ -1,5 +1,5 @@
-import { h, TYPE_VAR } from './ui-util.js';
-import { art, cardArt, icon } from './ui-music.js?v=20261230-3';
+import { h, TYPE_VAR } from './ui-util.js?v=20261230-7';
+import { art, cardArt, icon } from './ui-music.js?v=20261230-7';
 
 // 先配對相同角色，再將新成員放入空位。隊長標示仍依原始位置。
 export function alignLineup(idx, team, base) {
@@ -41,4 +41,16 @@ export function lineup(idx, team, { base, compact = false, onCard, onSnap } = {}
         snap && h('small',{class:'visual-title'},snap.title),
         base && h('small',{class:'changes'},note || '相同'));
     }));
+}
+
+/** 卡名與快照名的文字清單。小圖上放不下名字，在遊戲裡照著編隊時要看得到。給 base 時只列有變動的成員。 */
+export function lineupNames(idx, team, { base, open = false, ontoggle } = {}) {
+  const lines = alignLineup(idx, team, base).filter(s => s.cardId && (!base || s.changes.length)).map(s => {
+    const c = idx.cards.get(s.cardId), snap = idx.snaps.get(s.snapId);
+    const name = (idx.characters.get(c?.characterId)?.name || '').replace(/^.*\/\s*/, '');
+    return h('li', {}, h('b', {}, name + '［' + c?.title + '］'), (s.leader ? '隊長 · ' : '') + (c?.rarity === 'SP' ? 'EX' : c?.rarity),
+      h('span', {}, '快照：' + (snap ? snap.title + '（' + snap.rarity + '）' : '不裝')));
+  });
+  return lines.length > 0 && h('details', { class: 'lineup-names', open, ontoggle },
+    h('summary', {}, base ? '變動的卡片與快照名稱' : '卡片與快照名稱'), h('ul', {}, lines));
 }

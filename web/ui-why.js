@@ -1,10 +1,12 @@
 // 隊伍比較：各成員貢獻（綜合力帶來的分數＋技能加分）、基礎／COMBO／技能佔比、綜合力九項、與其他候選隊的差距。
-import { h, fmt, TYPE_VAR } from './ui-util.js';
+import { h, fmt, TYPE_VAR } from './ui-util.js?v=20261230-7';
 
-import { lineup } from './ui-lineup.js?v=20261230-3';
+import { lineup, lineupNames } from './ui-lineup.js?v=20261230-7';
 
 export function buildWhy({ idx, A, act }) {
   const el = h('section', { class: 'panel', 'aria-label': '隊伍比較' });
+  const opened = new Set(); // 重算時保留展開的名稱清單
+  const names = (key, team, base) => lineupNames(idx, team, { base, open: opened.has(key), ontoggle: e => { e.target.open ? opened.add(key) : opened.delete(key); } });
   function render() {
     const w = A.why;
     if (!w) { el.replaceChildren(h('h2', {}, '隊伍比較'), h('div', { class: 'note' }, '—')); return; }
@@ -23,12 +25,12 @@ export function buildWhy({ idx, A, act }) {
         h('div', {class:'compare-score'}, h('b',{},'第 ' + a.rank + ' 名'),h('strong',{},fmt(a.total)),
           h('span',{class:delta<0?'gap-neg':'gap-zero'}, gap),
           h('button',{onclick:()=>act.applyTeam(a.team,'已套用第 '+a.rank+' 名')},'套用這隊')),
-        lineup(idx,a.team,{base:A.team,compact:true}));
+        h('div',{},lineup(idx,a.team,{base:A.team,compact:true}), names(a.rank,a.team,A.team)));
     });
     el.replaceChildren(
       h('h2',{},'隊伍比較',h('small',{class:'note'},'與目前隊伍相比，亮框標示變動')),
       h('section',{class:'compare-row'},h('div',{class:'compare-score'},h('b',{},'目前隊伍'),h('strong',{},fmt(w.total)),
-        h('small',{class:'note'},'預估平均分數')),lineup(idx,A.team,{compact:true})),
+        h('small',{class:'note'},'預估平均分數')),h('div',{},lineup(idx,A.team,{compact:true}), names(0,A.team))),
       !A.rec ? h('div',{class:'actions'},'條件已改變。',h('button',{class:'primary',onclick:()=>act.reoptimize()},'更新比較'))
         : alts.length ? h('div',{},alts) : h('p',{class:'note'},'目前沒有其他候選隊可比。'),
       h('details',{class:'contribution'},h('summary',{},'目前隊伍的個人貢獻與分數組成'),
