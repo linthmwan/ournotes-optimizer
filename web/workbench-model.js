@@ -4,6 +4,17 @@ import * as E from '../src/engine/index.js';
 
 export const NOISE_PCT = 2; // 技能順序隨機的浮動約 ±2%：差距小於這個＝「差不多」
 
+// 以技能條件判斷，日後使用同一規則的卡片也要提示。
+export function bandSkillTrial(idx, team) {
+  const leader = idx.cards.get(team.slots[team.leaderSlot]?.cardId);
+  const power = !!idx.skills.leader[leader?.leaderSkillId]?.levels[1].effects.some(e => e.cumulative?.type === 3001);
+  const conditional = (skill, type) => skill?.levels[1].effects.some(e => e.condition?.some(c => c.type === type));
+  const score = power || team.slots.some(({ cardId, snapId }) =>
+    conditional(idx.skills.live[idx.cards.get(cardId)?.liveSkillId], 3001) ||
+    idx.snaps.get(snapId)?.skillIds.some(id => conditional(idx.skills.snap[id], 4013)));
+  return { power, score };
+}
+
 // 活動總表有各技能順序的評價分布（挑戰曲沒有平均分），其他情況依顯示的分數查表。
 export function predictedRank(idx, songId, score, ranks) {
   const likely = ranks?.filter(([, p]) => p > 0).sort((a, b) => b[1] - a[1])[0];
@@ -146,7 +157,7 @@ export function snapChoices(idx, state, team, slot, song, pc, opts = {}, filter 
 }
 
 /** 隊伍每格要顯示的資料（文字＋屬性）。 */
-export function slotDetails(idx, state, team) {
+export function slotDetails(idx, state, team, song) {
   return team.slots.map((s, i) => {
     const isLeader = i === team.leaderSlot;
     if (s.cardId == null) return { slot: i, isLeader, empty: true, snapId: s.snapId ?? null };
@@ -184,14 +195,15 @@ export function slotDetails(idx, state, team) {
       const lv = idx.curves.snapRank[sn.rankGroup]?.[rs.rank]?.skillLevels ?? [];
       const pct = E.snapPercents(idx, rs);
       // 精簡標示：延長秒數（同團／條件符合時較長）、累加、GREAT→PERFECT、不影響分數的效果
-      const fx = E.snapLiveEffects(idx, rs, c);
+      const fx = E.snapLiveEffects(idx, rs, c, song);
       const lvEffects = sn.skillIds.flatMap((sid, j) => idx.skills.snap[sid]?.levels?.[lv[j] ?? 1]?.effects ?? []);
       const extVals = lvEffects.filter((e) => e.type === 15000).map((e) => e.value / 1000);
       const maxExt = extVals.length ? Math.max(...extVals) : 0;
       const short = [];
       // 延長秒數的加碼條件若是「某樂團的團員」，就寫樂團名
       const condBand = lvEffects.find((e) => e.type === 15000 && e.condition?.some((cd) => !cd.negate))?.condition?.flatMap((cd) => cd.targets ?? []).find((t) => t.bandId)?.bandId;
-      const who = condBand ? (condBand === c.bandId ? '同團' : `${idx.bands.get(condBand)?.name ?? ''}團員`) : '符合條件';
+      const songCondition = lvEffects.some(e => e.type === 15000 && e.condition?.some(cd => cd.type === 4013));
+      const who = songCondition ? idx.bands.get(condBand)?.name + '樂曲' : condBand ? (condBand === c.bandId ? '同團' : `${idx.bands.get(condBand)?.name ?? ''}團員`) : '符合條件';
       if (fx.extendSec) short.push(`技能延長 +${fx.extendSec} 秒${extVals.length > 1 ? (fx.extendSec >= maxExt ? `（${who}）` : `（${who}可 +${maxExt}）`) : ''}`);
       else if (maxExt) short.push(`技能延長 +0 秒（${who}可 +${maxExt}）`);
       for (const cu of fx.cumulative) short.push(`每 ${cu.every} 次 PERFECT 分數 +${cu.value / 100}%${Number.isFinite(cu.max) ? `（最多 ${cu.max / 100}%）` : ''}`);

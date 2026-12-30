@@ -1,5 +1,7 @@
 # 影響分數的因素：完整清單
 
+> **2026-12-23 註：** 這份是 2026-11-28～30 的早期文件，之後沒有更新。標成「缺」「❌」「待驗證」的項目有不少已經實作或驗證，現況以 [README](../README.md) 與 [mvp-assumptions.md](mvp-assumptions.md) 為準。
+
 建立日期：2026-11-28
 目的：確保最佳化計算**沒有遺漏任何因素**。
 
@@ -63,7 +65,7 @@
 | D2 | 撃奏 Snap 技能 | `MasterGekisouSupportSkillEffect`（1240 筆） | ⏳ |
 | D3 | LUCK 基礎分與抽選 | `MasterLiveGekisouLuckBasePoint`、`MasterLiveGekisouLuckBonusLot` | ❌ 缺，**有隨機性** |
 | D4 | LUCK 量表與 RUSH | `MasterLiveSettings`：量表上限 140、RUSH 70、RUSH 分數 +10% | ✅ 已知數值 |
-| D5 | JUST 判定 | `gekisou_just_timing_skill_base_factor = 8`、`gekisou_judgement_accuracy_one_percent_ms = 3` | ❓ 意義要確認 |
+| D5 | JUST 判定 | `gekisou_just_timing_skill_base_factor = 8`、`gekisou_judgement_accuracy_one_percent_ms = 3` | ✅ 未擴窗 ±2ms，擴窗以此相乘；畫面百分比每 3ms 少 1%，只供顯示（[gekisou.md](gekisou.md)）。`base_factor` 用於另一種效果（13001），目前沒有卡使用 |
 | D6 | 撃奏任務與排名加成 | `MasterLiveMusic._gekisouMission1~3`、`MasterLiveGekisouRankingScoreBonus` | ❌ 缺 |
 
 ## E. 技能系統（共用，最複雜）

@@ -95,8 +95,13 @@ function reportEvents(game, rawVersion) {
   let count = 0;
   for (const e of [...new Set([...targets, ...upcoming])]) {
     const master = path.join(RAW, rawVersion, 'master');
-    const rawEvent = readJson(path.join(master, 'MasterEvent.json'))._allData.find((r) => r._id === e.id);
-    const rawEffects = readJson(path.join(master, 'MasterEventEffect.json'))._allData.filter((r) => r._eventId === e.id);
+    const source = name => {
+      const file = path.join(master, name + '.json');
+      return fs.existsSync(file) ? readJson(file)._allData : [];
+    };
+    const rawEvent = source('MasterEvent').find(r => r._id === e.id);
+    const rawEffects = source('MasterEventEffect').filter(r => r._eventId === e.id);
+    if (!rawEvent) console.log('  未附本期原始主資料，僅核對工作台內的加成、報酬和譜面。');
     const { problems, notes } = checkEvent(game, e, { rawEvent, rawEffects, chartsDir: WEB_DATA });
     const n = (res, type) => e.effects.filter((x) => x.resource === res && x.bonusType === type).length;
     console.log(`  活動 ${e.id} 的加成條件：團員卡 pt ${n(2, 0)} 列、快照道具 ${n(3, 1)} 列、挑戰演出能力值 ${n(2, 2) + n(3, 2)} 列`);

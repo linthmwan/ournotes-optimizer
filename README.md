@@ -11,6 +11,10 @@
 
 在[激奏舞台](docs/gekisou.md)選樂團及歌曲，分別試算總分優先與挑戰優先的隊伍。拖曳角色和快照到中央可更換隊長。滑過卡面能查看技能和目前生效的樂團加成。活動模式也可以手動換卡，比較活動 pt 和獎章變化。
 
+**挑戰演出**先找活動 pt 和獎章都拿滿的隊伍，再比較 120 種技能順序的平均分。選「活動模式 → 推薦歌曲 → 挑戰演出」可看每首的平均分和收益，展開明細可看最低與最高分。只有兩項都達上限且搜尋完成，才會標示「收益與平均分均已證明最佳」。切歌時，同一支推薦隊的站位固定，快照跟著團員移動。
+
+活動換期時，進入「活動模式」按 **更新活動**。工作台會核對公開資料並保留目前卡庫。網頁版只更新目前的瀏覽器，本機版會寫入專案。詳見[更新說明](docs/new-event.md)與[新春活動的技能和試算範圍](docs/event-10.md)。
+
 ## 使用 OtoNote 更新帳號
 
 - **[網頁版](https://linthmwan.github.io/ournotes-optimizer/web/)**　在手機或電腦按「匯入 OtoNote」，前往 OtoNote 登入並匯出養成備份，再回工作台選取 JSON。匯入後會自動配隊。
@@ -21,7 +25,7 @@
 1. 在 Windows 雙擊 **`start.bat`**。在 Mac 於專案根目錄執行 `python3 -B tools/serve.py --open-local`。本機伺服器會啟動並在瀏覽器開啟 `http://127.0.0.1:8000/web/`。Windows x64 首次按「OtoNote 本機登入」會自動下載並驗證匯出工具（約 20 MB），需先安裝 Node.js 20 以上。
 2. 保持伺服器執行，使用完畢可在終端機按 Ctrl+C 或關閉視窗。
 
-- 需要 Python 3（這台電腦已安裝）。直接雙擊 `web/index.html` 打不開（瀏覽器不允許 `file://` 載入模組）。
+- 需要 Python 3。直接雙擊 `web/index.html` 打不開（瀏覽器不允許 `file://` 載入模組）。
 - 伺服器只聽 127.0.0.1：同一個網路的其他裝置（手機、平板）連不到（D14）。
 - 網址加 `?load=my-account` 會直接載入專案裡的帳號資料。
 - 如果改了程式卻看到舊畫面，可重新啟動本機伺服器並重新整理瀏覽器。
@@ -39,7 +43,7 @@
 | 分數機率分布 | 兩種檢視可切換：**逐一**（預設，120 種順序由低到高各一條，高度＝分數，縱軸不從 0 起）與**分布**（24 格直方圖）。點一條（或一格）→ 技能時間軸顯示那一種順序，青色＝時間軸目前的順序。**目標分數線可直接拖曳**（也可方向鍵微調、與輸入框同步），達成機率即時更新 |
 | 隊伍比較 | 各成員貢獻（加總＝預估平均）、基礎／COMBO／技能佔比、綜合力九項明細、與第 2、3 名差在哪幾格（可一鍵套用） |
 | 技能時間軸 | 一次看一種順序的甘特圖（D13）：最高／偏高／中間／偏低／最低、隨機抽一場、直方圖連動、手動對調「技能 1～5」的成員（點兩下、拖曳或鍵盤）。斜線＝被下一個技能截掉的秒數。下方 5×5 矩陣：誰排哪個位置最賺 |
-| 養成建議 | 每個單步升級（演出技能、等級、特訓、覺醒、快照等級／突破、樂團道具、角色等級）後重新編隊的分數增益；這首歌（約 6 秒）或全曲目平均（預設 43 項約 2.5 分鐘，全部 191 項約 10 分鐘）。**試算、未實測、不含素材成本** |
+| 養成建議 | 每個單步升級（演出技能、等級、特訓、覺醒、快照等級／突破、樂團道具、角色等級）後重新編隊的分數增益；這首歌（約 6 秒）或全曲目平均（項數依帳號而定，介面會列出項數與預估時間；前 3 名隊伍相關的項目約數分鐘，全部單步升級約十多分鐘）。**試算、未實測、不含素材成本** |
 | 存隊規劃 | 遊戲只能存幾隊時，存哪 k 隊最划算（每首用其中最好的一隊，相對各自最佳隊損失多少）；「只看這隊的歌」「套用到這首」 |
 | 計算明細 | 技能時段表、每位成員的綜合力計算（可對照遊戲的「綜合力明細」） |
 | 帳號資料（右上） | 載入我的帳號／全卡池滿等、逐張編輯、匯入／匯出 JSON、OtoNote 匯入說明 |
@@ -53,11 +57,11 @@
 
 - **綜合力：誤差 0。** 28 支隊伍（27 支畫面抄錄＋1 支口述）＋10 組帶歌曲的樂團確認畫面（原本 6 組選歌對照＋〈Symbol III〉〈KiLLKiSS〉的母雞卡、〈春日影〉兩個版本的 MyGO 隊）；卡片詳情頁數值 73 張卡 219 個數值全部相等。
 - **分數：16 場實打全部落在預測範圍內（無斷連擊 13 場，與平均差 −1.09～+1.82%；有 MISS 3 場）**（EXPERT Lv21～28；部分為口述）。〈KiLLKiSS〉整場錄影把單顆分數、技能時間、連擊表都逐顆驗證了；長押／guide 的中間點是 10%（D18）。
-- **判定數：400 張譜面全部＝遊戲（master `fullComboCount`）。** 長押中間的 COMBO 判定由轉檔自己產生（D19，docs/combo-ticks.md）。
+- **判定數：428 張譜面（107 首 × 4 難度）全部＝遊戲（master `fullComboCount`）。** 長押中間的 COMBO 判定由轉檔自己產生（D19，docs/combo-ticks.md）。
 - **只有間接支持的：** 「每人各發動一次、順序隨機」與技能時間窗（D 區），沒有在畫面上逐一數過。
 - **斷連擊（BAD／MISS）：** 一般模式**有**連擊加成，MISS 會讓它歸零：〈KiLLKiSS〉同隊三場的相對差只和這個假設相容（相對比較會消掉這首歌的偏差）；「MISS 只少一顆」與「沒有連擊加成」都不相容。判定分數%、斷 COMBO、LIFE 扣血來自 master data；斷了之後連擊重新累計是最自然的讀法。
 - **活動 pt／活動道具：** 一般演出 5 場的每欄加成 %、pt、道具、挑戰 pt 全部＝遊戲（引擎 `src/engine/event.js`；活動編隊 `src/engine/event-optimize.js`；[docs/event.md](docs/event.md)）。活動隊（五首歌）的綜合力與綜合力詳情九項＝遊戲（2026-11-30 起 T.G.W 16；角色等級 25 位與樂團道具 25 個在 2026-12-01／12-02 有畫面抄錄，原本由綜合力詳情反推的 millsage 等級得到證實）。2026-12-01 的推薦隊三支、挑戰演出兩場的 pt／獎章也＝遊戲。
-- **還沒驗證的：** 判定型技能＋非全 PERFECT、HARD 以下、激奏舞台的 JUST 與 LUCK 挑戰、挑戰演出。（演出技能只有 SIMPLE／LIFE／判定三種，沒有 Luck／Combo 型。）
+- **還沒驗證的：** 判定型技能＋非全 PERFECT、HARD 以下、激奏舞台的 LUCK 挑戰（COMBO 五場、JUST 兩場已對過實打，見 [docs/gekisou.md](docs/gekisou.md)）。挑戰演出與試煉樂曲的綜合力、每場計算在 12 月做過實打對照，但紀錄檔不在這份版本庫（見 [docs/decisions.md](docs/decisions.md) 文末），這裡無法重現。（演出技能只有 SIMPLE／LIFE／判定三種，沒有 Luck／Combo 型。）
 
 完整清單見 [docs/mvp-assumptions.md](docs/mvp-assumptions.md)；待辦與優先序見 [docs/next-steps.md](docs/next-steps.md)。計分公式的兩個關鍵（樂曲等級係數、換算音符數）參考 [empty-sekai/ournotes-deck](https://github.com/empty-sekai/ournotes-deck)（MIT OR Apache-2.0，D10）。
 
@@ -78,7 +82,7 @@
 - PERFECT 率 < 100% 用「其餘判定當 GREAT、保持連擊」的期望值近似；填了判定數時 GREAT／GOOD 平均分散、BAD／MISS 依位置算（位置未知 → 範圍）。分數分布、技能時間軸、為什麼是這隊仍不含斷連擊。
 - 養成建議沒有素材成本，也沒實測。
 - 歌名〈Mas?uerade Rhapsody Re?uest〉：資料來源本身就是問號（D12），維持原樣。
-- 窄螢幕：900 px 以下按「選歌」開啟歌單，660 px 以下隊伍改為直列表。選卡／選快照彈窗與帳號資料抽屜有焦點陷阱（Tab 不會跑到背景、Esc 關閉、焦點回到原處）。上傳：500 MB 以下實測（介面 300 MB、伺服器 450 MB），超過上限在送出前擋下，中斷的上傳不留暫存檔。
+- 窄螢幕：900 px 以下按「選歌」開啟歌單，660 px 以下隊伍改為直列表。選卡／選快照彈窗與帳號資料抽屜有焦點陷阱（Tab 不會跑到背景、Esc 關閉；關閉或按 Esc 時焦點回到原處，選定卡片後焦點目前會掉到頁面開頭）。上傳：500 MB 以下實測（介面 300 MB、伺服器 450 MB），超過上限在送出前擋下，中斷的上傳不留暫存檔。
 
 ## 專案結構
 
@@ -87,19 +91,19 @@
 | `start.bat` | 啟動本機伺服器並打開介面 |
 | `import-otonote.bat`、`refresh.bat` | 離線匯入並重新配隊。公開版兩者都使用隨附的主資料，見 [更新說明](docs/new-event.md) |
 | `tools/update-data.mjs` | 抓新的社群主資料與譜面、轉檔，列出新活動／新卡／新快照／新歌，檢查新活動有沒有引擎沒見過的東西（`--check` 只看有沒有新版） |
-| `tools/serve.py` | 本機伺服器：靜態檔（不快取）＋只收圖片／影片的上傳端點，只聽 127.0.0.1 |
+| `tools/serve.py` | 本機伺服器：只提供首頁、`web/`、`src/` 與三個卡庫網址（不快取），其餘路徑一律 404；另有只收圖片／影片的上傳端點，只聽 127.0.0.1 |
 | `import/` | 從介面上傳的截圖／錄影（第一次上傳時自動建立；不進 git） |
 | `web/` | 介面（純 HTML + ES modules，沒有建置步驟）。`*-model.js` 是不碰 DOM、有測試的資料邏輯；`ui-*.js` 只負責畫 |
-| `web/data/` | 由腳本產生的精簡資料（`game.json` + 400 個譜面摘要） |
-| `web/presets/` | 供網頁版及首次啟動使用的範例帳號、歌曲總表與活動總表 |
+| `web/data/` | 由腳本產生的精簡資料（`game.json` + 428 個譜面摘要） |
+| `web/presets/` | 本機工作台首次啟動使用的公開範例帳號、歌曲總表與活動總表（網頁版不含這個資料夾，要自己匯入養成） |
 | `import/local-presets/` | 本機登入與離線匯入產生的個人卡庫和總表。每台電腦各自儲存，Git 不會同步。 |
 | `src/engine/` | 計算引擎（綜合力、分數、最佳化、總表；瀏覽器與 Node 共用） |
 | `tools/build-data.mjs` | 把 `data/raw/<版本>/` 轉成 `web/data/` |
-| `tools/build-preset.mjs` | 由 `validation/` 產生 `web/presets/my-account.json` |
-| `tools/build-song-table.mjs` | 由 `my-account.json` 產生 `song-table.json` |
-| `tools/build-event-table.mjs` | 由 `my-account.json` 產生活動模式的全曲目排行 `event-table.json`（多核心平行，8 核心約 3 分鐘；`--jobs N`、`--out 路徑`） |
+| `tools/build-preset.mjs` | 由 `validation/` 的抄錄重建公開範例 `web/presets/my-account.json`。本機有 OtoNote 快照時要加 `--example` 才會執行；個人卡庫由 `refresh.bat` 產生到 `import/local-presets/` |
+| `tools/build-song-table.mjs` | 由公開範例 `my-account.json` 產生 `song-table.json`。`web/presets/` 裡不是範例時會拒絕執行；個人卡庫的總表由 `refresh.bat` 產生到 `import/local-presets/` |
+| `tools/build-event-table.mjs` | 由公開範例 `my-account.json` 產生活動模式的全曲目排行 `event-table.json`（多核心平行，8 核心約 3 分鐘；`--jobs N`、`--out 路徑`），同樣只接受範例 |
 | `tools/haneoka.mjs` | 主資料來源：把 Haneoka 公開 API 的資料放回 `Master*.json` 的格式（`update-data.mjs` 用） |
-| `tools/challenge-teams.mjs` | 挑戰演出的推薦隊：現在的活動（或 `--event ID`）每首挑戰樂曲 pt 和獎章最高的隊伍（[docs/event.md](docs/event.md)「挑戰演出編隊」） |
+| `tools/challenge-teams.mjs` | 挑戰演出的推薦隊：現在的活動（或 `--event ID`）每首挑戰樂曲優先取滿 pt 和獎章，同收益取最高平均分（預設條件見 [docs/new-event.md](docs/new-event.md)） |
 | `validation/` | 遊戲畫面的實測抄錄與實打分數（不要覆蓋；要改格式另存新檔） |
 | `data/raw/<版本>/` | 公開版僅收錄來源說明 |
 | `docs/` | 文件；`docs/screenshots/` 是驗收截圖 |
@@ -109,8 +113,10 @@
 
 ```powershell
 node --test "tests/*.test.mjs"
-python -B -m unittest discover -s tests -p "test_*.py"
+python -B -m unittest discover -s tests -p "test_*.py"   # Mac 請用 python3
 ```
+
+Mac 與 Linux 請把 `python` 換成 `python3`。
 
 ```powershell
 node tools/build-data.mjs
@@ -129,8 +135,8 @@ node tools/update-data.mjs
 | [docs/next-steps.md](docs/next-steps.md) | **待辦與建議優先序（下次開工先看這份）** |
 | [docs/new-event.md](docs/new-event.md) | **新活動開始時的操作步驟**：從更新資料、更新帳號到拿到一般演出與挑戰演出的編隊 |
 | [docs/mvp-assumptions.md](docs/mvp-assumptions.md) | 所有假設與驗證狀態 |
-| [docs/combo-ticks.md](docs/combo-ticks.md) | 長押中間 COMBO 判定的產生規則（400 張判定數＝遊戲；D19） |
-| [docs/decisions.md](docs/decisions.md) | 已做出的決定與原因（D1～D22） |
+| [docs/combo-ticks.md](docs/combo-ticks.md) | 長押中間 COMBO 判定的產生規則（判定數全部＝遊戲；D19 當時 400 張，現在 428 張） |
+| [docs/decisions.md](docs/decisions.md) | 已做出的決定與原因（D1～D19；D20～D23 的紀錄還沒補進來，見文末） |
 | [docs/milestones.md](docs/milestones.md) | 里程碑與現況 |
 | [docs/factor-checklist.md](docs/factor-checklist.md) | 影響分數的所有因素清單 |
 | [docs/schema-draft.md](docs/schema-draft.md) | 資料格式草案 |

@@ -1,22 +1,27 @@
-// node tools/gekisou-teams.mjs [台灣時間 YYYY/MM/DD] → docs/gekisou-teams.md
+// node tools/gekisou-teams.mjs [台灣時間 YYYY/MM/DD] → docs/gekisou-teams.md（本機報表，Git 忽略）
+// 帳號資料：有本機個人卡庫（import/local-presets/my-account.json）就用它，沒有才用公開範例。
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import * as E from '../src/engine/index.js';
 import { compareArenaTeams } from '../src/engine/gekisou-optimize.js';
+import { accountPresetPath, presetLabel } from './preset-path.mjs';
 
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = file => JSON.parse(fs.readFileSync(new URL('../web/' + file, import.meta.url), 'utf8'));
 const game = read('data/game.json');
 const idx = E.createIndex(game);
-const { state } = read('presets/my-account.json');
+const preset = JSON.parse(fs.readFileSync(accountPresetPath(ROOT), 'utf8'));
+const { state } = preset;
 const when = process.argv[2] ? E.gameTimeMs(process.argv[2] + ' 12:00:00') : Date.now();
 const date = new Date(when + 8 * 3600000).toISOString().slice(0, 10);
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const lines = [
   '# 激奏舞台 ‧ 五團高分隊',
   '',
-  date + ' 台灣時間，專案預設帳號（' + E.ownedCardIds(idx, state).length + ' 張團員、' + E.ownedSnapIds(idx, state).length +
+  date + ' 台灣時間，' + presetLabel(preset) + '（' + E.ownedCardIds(idx, state).length + ' 張團員、' + E.ownedSnapIds(idx, state).length +
     ' 張快照，指紋 `' + E.stateFingerprint(state) + '`），曲庫版本 ' + game.meta.rawVersion + '。只用該團五位角色，快照不限樂團。',
   '',
-  '**試算條件**　同一團全部已推出的 EXPERT 都套用當期舞台屬性，分別試算三種挑戰。全連、PERFECT 以上 100%、LIFE 1000、基礎 JUST 率 30%，假設三區都第 1 名。LUCK 取 256 次抽樣平均。詳見[模型與限制](gekisou.md)。',
+  '**試算條件**　同一團全部已推出的 EXPERT 都套用當期舞台屬性，分別試算三種挑戰。全連、PERFECT 以上 100%、LIFE 1000、未擴窗 JUST 率 ' + Math.round(E.DEFAULT_JUST_RATE * 100) + '%，假設三區都第 1 名。LUCK 取 256 次抽樣平均。詳見[模型與限制](gekisou.md)。',
   '',
   '「選歌」是各組搜尋到的最高分歌曲。配對時會抽歌，若想固定一隊，請看「通用隊」在該團歌曲等權下的平均分。● 表示當日排程。點歌名可看卡片和快照。',
   '',

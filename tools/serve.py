@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """本機伺服器：提供專案的靜態檔（不快取），以及一個只收圖片／影片的上傳端點。
 
-用法：python tools/serve.py [--port 8000]（start.bat 會幫你執行）
+用法：python tools/serve.py [--port 8000]（start.bat 會幫你執行；Mac／Linux 用 python3）
 安全設計（tests/serve.test.mjs 逐項測試）：
   1. 只聽 127.0.0.1：同一個網路的其他裝置連不到。
   2. 只接受 Host 為 127.0.0.1:<port> 或 localhost:<port> 的請求（防 DNS rebinding）。
@@ -10,6 +10,9 @@
   5. 單檔大小上限、import/ 總量上限。
   6. 檔名消毒：只留檔名本身、去掉路徑與控制字元、限制長度、不覆蓋；最後確認寫入位置在 import/ 裡。
   7. 只寫不讀：不提供列出或下載 import/ 的方法；伺服器不執行任何上傳的內容。
+     靜態檔採白名單：只有 /、/index.html、web/、src/ 讀得到，其餘（import/、.git/、tools/、validation/…）一律 404，也不列目錄。
+     判斷的對象是解開 %xx 與 ../ 之後真正要開的檔案，不是網址字串，所以 /./import/、/web/..%2fimport/ 這類繞道寫法無效。
+     唯一例外是 PRESETS 的三個固定網址：import/local-presets/ 有同名檔時改讀那一份（本機卡庫優先）。
 只用 Python 標準函式庫。
 """
 import argparse
@@ -19,12 +22,14 @@ import os
 import re
 import secrets
 import socketserver
+import subprocess
+import threading
 import sys
 import time
 import unicodedata
 import urllib.parse
 from pathlib import Path
-from otonote_sync import AccountSync
+from otonote_sync import ACTIVE, AccountSync
 
 ROOT = Path(__file__).resolve().parent.parent
 PRESETS = {f'/web/presets/{name}.json' for name in ('my-account', 'song-table', 'event-table')}
@@ -32,9 +37,15 @@ PRESETS = {f'/web/presets/{name}.json' for name in ('my-account', 'song-table', 
 
 def preset_path(url):
     # 僅映射這三份工作台資料，其他 import/ 內容仍不可直接讀取。
-    local = ROOT / 'import/local-presets' / Path(url).name
-    if local.is_file() and local.resolve() == local:
-        return local
+    base = ROOT / 'import/local-presets'
+    local = base / Path(url).name
+    try:
+        # 比對解析後的上層資料夾，不比對整條路徑：import/ 是連到別顆磁碟的連結、或路徑中途有連結（macOS 的 /var）時仍讀得到本機卡庫；
+        # 卡庫檔本身是連到別處的連結則不採用，退回範例。
+        if local.is_file() and local.resolve().parent == base.resolve():
+            return local
+    except OSError:
+        pass
     return ROOT / url.lstrip('/')
 
 # 副檔名 → (允許的 Content-Type, 檔頭檢查)
@@ -91,11 +102,41 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(ROOT), **kw)
 
-    def translate_path(self, path):
-        url = urllib.parse.urlparse(path).path
-        if url in PRESETS:
+    # ---- 靜態檔白名單 ----
+    def _served_path(self):
+        """回傳這個請求要開的檔案路徑；不在白名單內回傳 None。"""
+        url = self.path.split('?', 1)[0].split('#', 1)[0]
+        if url in PRESETS:  # 唯一能讀到 import/ 的入口，網址必須一字不差
             return str(preset_path(url))
-        return super().translate_path(path)
+        # 用標準函式庫解開 %xx、./、../ 之後的結果來判斷：守門與開檔看的是同一條路徑，繞道寫法才不會兩邊解讀不同。
+        target = super().translate_path(self.path)
+        try:
+            if b'\0' in os.fsencode(target):  # 空字元或無法編碼的字元會讓 open() 丟出沒人接的例外，連線直接中斷
+                return None
+            parts = Path(target).relative_to(ROOT).parts
+        except ValueError:
+            return None
+        # 與線上版發布的內容相同：根目錄的轉址頁、web/、src/。大小寫必須相符。
+        if parts in ((), ('index.html',)) or parts[:1] in (('web',), ('src',)):
+            return target  # 保留原字串：結尾的 / 要留給標準函式庫判斷（/web/app.js/ 應為 404）
+        return None
+
+    def translate_path(self, path):
+        # send_head 已經決定好要開哪個檔；標準函式庫後續的轉址、找 index.html、開檔都用這個結果，不再各自解讀網址。
+        return self._allowed
+
+    def send_head(self):
+        # GET 與 HEAD 都從這裡取檔，只在這裡判斷一次，兩者不會不一致。
+        self._allowed = self._served_path()
+        if self._allowed is None:
+            self._json(404, {'error': '找不到'})
+            return None
+        return super().send_head()
+
+    def list_directory(self, path):
+        # 不列目錄：資料夾裡沒有 index.html 就當作不存在。
+        self._json(404, {'error': '找不到'})
+        return None
 
     # ---- 共用 ----
     def log_message(self, fmt, *args):
@@ -114,7 +155,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != 'HEAD':  # HEAD 的回應不能帶內容，否則用戶端（例如 Node）會報錯斷線
+            self.wfile.write(body)
 
     def _host_ok(self):
         port = self.server.server_address[1]
@@ -140,17 +182,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if not self._origin_ok(required=False):
                 return self._json(403, {'error': 'Origin 不允許'})
             return self._json(200, {'token': self.server.token, 'maxFileBytes': self.server.max_file, 'maxTotalBytes': self.server.max_total})
-        rel = urllib.parse.unquote(path).lstrip('/').split('/')[0].lower()
-        if rel in ('import', '.git'):  # 只寫不讀：上傳資料夾不提供讀取
-            return self._json(404, {'error': '找不到'})
-        return super().do_GET()
+        return super().do_GET()  # 只寫不讀由 send_head 的白名單負責
 
     def do_HEAD(self):
         if not self._host_ok():
             return self._json(403, {'error': 'Host 不允許'})
-        path = urllib.parse.urlparse(self.path).path
-        if urllib.parse.unquote(path).lstrip('/').split('/')[0].lower() in ('import', '.git'):
-            return self._json(404, {'error': '找不到'})
         return super().do_HEAD()
 
     def do_OPTIONS(self):
@@ -163,13 +199,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     do_DELETE = do_PUT
     do_PATCH = do_PUT
 
+    def _update_catalog(self):
+        try:
+            result = subprocess.run(['node', str(ROOT / 'tools/update-catalog.mjs')], cwd=ROOT,
+                                    capture_output=True, encoding='utf-8', timeout=300,
+                                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            data = json.loads(result.stdout)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return self._json(503, {'error': '更新工具無法執行或逾時，請確認已安裝 Node.js 22 以上並檢查網路。'})
+        return self._json(200 if result.returncode == 0 else 502, data)
+
     # ---- POST /api/upload ----
     def do_POST(self):
         if not self._host_ok():
             return self._json(403, {'error': 'Host 不允許'})
         url = urllib.parse.urlparse(self.path)
         path = url.path
-        if path not in ('/api/upload', '/api/otonote/start', '/api/otonote/cancel'):
+        if path not in ('/api/upload', '/api/otonote/start', '/api/otonote/cancel', '/api/catalog/update'):
             return self._json(404, {'error': '找不到'})
         if not self._origin_ok(required=True):
             return self._json(403, {'error': 'Origin 不允許'})
@@ -179,7 +225,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if self.headers.get('Content-Length', '0') != '0' or self.headers.get('Transfer-Encoding'):
                 return self._json(400, {'error': '同步操作不接受檔案或帳密'})
             sync = self.server.sync
-            ok = sync.start(account_only=url.query == 'mode=account') if path == '/api/otonote/start' else sync.cancel()
+            if path == '/api/otonote/cancel':
+                ok = sync.cancel()
+            else:
+                if not self.server.catalog_lock.acquire(blocking=False):
+                    return self._json(409, {'error': '活動資料正在更新，請稍後再試。', **sync.snapshot()})
+                try:
+                    if path == '/api/catalog/update':
+                        if sync.snapshot()['stage'] in ACTIVE:
+                            return self._json(409, {'error': '請等 OtoNote 同步結束再更新活動。'})
+                        return self._update_catalog()
+                    ok = sync.start(account_only=url.query == 'mode=account')
+                finally:
+                    self.server.catalog_lock.release()
             return self._json(202 if ok else 409, sync.snapshot())
         try:
             length = int(self.headers.get('Content-Length', ''))
@@ -282,6 +340,7 @@ def main(argv=None):
             conn.close()
     srv = Server(('127.0.0.1', a.port), Handler)
     srv.sync = AccountSync()
+    srv.catalog_lock = threading.Lock()
     srv.token = secrets.token_urlsafe(32)
     srv.import_dir = Path(a.import_dir).resolve() if a.import_dir else ROOT / 'import'
     srv.import_dir_is_default = a.import_dir is None

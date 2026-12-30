@@ -1,5 +1,7 @@
 # 資料格式草案：卡片與 Snap
 
+> **2026-12-23 註：** 這份是 2026-11-28～30 的早期文件，之後沒有更新。標成「缺」「❌」「待驗證」的項目有不少已經實作或驗證，現況以 [README](../README.md) 與 [mvp-assumptions.md](mvp-assumptions.md) 為準。
+
 > **2026-11-28 實測修正**（`validation/2026-11-28-mygo-team.json`）：
 > - **快照的數值是百分比**，不是固定值。`SnapDef.statsMax` 的意義是「滿等時的百分比（萬分比）」，例：3100 = 31%。
 > - 遊戲裡的「**特訓**」（1～5）= 本文的 `awakeCount`（`MasterMemberCardAwake`），決定等級上限；遊戲裡的「**覺醒**」（星星）= 本文的 `rank`（`MasterMemberCardRank`），決定隊長技能等級。下文 `OwnedCard.awakeCount` 請讀成「特訓」、`rank` 請讀成「覺醒」。

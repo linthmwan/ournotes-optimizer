@@ -4,7 +4,7 @@
 //   P（綜合力）＝ 5 張卡的綜合力（含隊長技能，只看卡）＋ Σ 每格「卡×快照」的快照加成（快照％＋屬性連結，只看那張卡的基礎值）
 //   Q（技能係數）＝ 判定倍率×連擊權重和 ＋ Σ 每格「卡×快照」的期望技能權重（發動順序隨機 → 每人落在每個時間窗的機率都是 1/5；
 //                   快照的延長秒數、累加、GREAT→PERFECT 都只作用在裝備者自己的時間窗）
-// 所以「卡×快照」的貢獻 (a, q) 與隊伍其他成員無關。
+// 純團強化技能分兩套計算，搜尋上界用純團倍率，五人確定後依組成取值。
 //
 // 第一階段（分枝定界）：每張卡先假設配到「對它最有利的快照」（a、q 各取最大，不管快照能不能重複）→ 每組卡的分數上界；
 //   列舉隊長＋4 名隊員，取上界最高的前 K 組。
@@ -15,7 +15,7 @@
 
 import { resolveCard, resolveSnap, ownedCardIds, ownedSnapIds } from './state.js';
 import { computeTeamPower } from './power.js';
-import { estimateScore, estimateScoreForOrder, liveSkillRates, snapLiveEffects, SKILL_ORDERS } from './score.js';
+import { estimateScore, estimateScoreForOrder, hasBandLive, snapLiveEffects, SKILL_ORDERS } from './score.js';
 import { LEADER_STAT_EFFECTS, anyTargetMatches, evalCondition, evalCumulativeCount } from './skills.js';
 
 export const LEADER_SLOT = 2;
@@ -33,9 +33,9 @@ export function evaluateTeam(idx, state, team, song, pc, opts = {}) {
 }
 
 /** 只算綜合力的快速版本（不含 Snap），用來在搜尋中評估大量組合；結果與 computeTeamPower 一致。 */
-export function makePowerModel(idx, state, song, ids) {
+export function makePowerModel(idx, state, song, ids, cardBoost) {
   // 每張卡：基礎值、與隊長無關的固定加成（樂曲、樂團道具、角色等級、總等級、T.G.W）
-  const fake = (cardIds) => ({ slots: cardIds.map((id) => ({ cardId: id, snapId: null })), leaderSlot: 0 });
+  const fake = (cardIds) => ({ slots: cardIds.map((id) => ({ cardId: id, snapId: null, statBonus: cardBoost && { card: cardBoost.get(id) } })), leaderSlot: 0 });
   const info = new Map();
   for (const id of ids) {
     const rc = resolveCard(idx, state, id);
@@ -92,7 +92,7 @@ export function makePowerModel(idx, state, song, ids) {
     for (const e of le.dynamic) {
       const ok = evalCondition(e.condition, { teamCards });
       if (!ok) continue;
-      const count = evalCumulativeCount(e.cumulative, { teamCards });
+      const count = evalCumulativeCount(e.cumulative, { teamCards, leaderId });
       if (!count) continue;
       for (const id of memberIds) {
         if (anyTargetMatches(e.targets, info.get(id).card) !== true) continue;
@@ -122,7 +122,13 @@ export function makePairTable(idx, state, pc, opts, cardIds, snapIds, shared) {
   const qCache = shared?.q ?? new Map(); // q 跟譜面與 PERFECT 率／LIFE 有關：共用時呼叫端要確保是同一首、同條件
   const unit = { total: 1, unsupported: [] };
   const c = unitBase(pc, idx);
-  const one = (cardId, snapId) => ({ slots: [{ cardId, snapId }, ...Array.from({ length: 4 }, () => ({ cardId: null, snapId: null }))], leaderSlot: 0 });
+  // 挑戰演出的能力值加成要在每一項取整前套用。這兩張表與 aCache 都只限同活動、同卡庫。
+  const one = (cardId, snapId) => ({
+    slots: [{ cardId, snapId, statBonus: shared?.cardBoost && {
+      card: shared.cardBoost.get(cardId), snap: shared.snapBoost.get(snapId),
+    } }, ...Array.from({ length: 4 }, () => ({ cardId: null, snapId: null }))],
+    leaderSlot: 0,
+  });
   const basePower = new Map();
   const aOf = (cardId, snapId) => {
     const key = `${cardId}:${snapId}`;
@@ -133,23 +139,24 @@ export function makePairTable(idx, state, pc, opts, cardIds, snapIds, shared) {
     return aCache.get(key);
   };
   const sigCache = shared?.sig ?? new Map(); // 快照技能效果特徵：只跟快照（突破）與卡片的所屬條件有關
-  const qOf = (cardId, snapId) => {
+  const song = idx.songs.get(pc.musicId);
+  const qOf = (cardId, snapId, mixed) => {
     let sig = 'none';
     if (snapId != null) {
-      const sk = `${cardId}:${snapId}`;
+      const sk = `${pc.musicId}:${cardId}:${snapId}`;
       sig = sigCache.get(sk);
       if (sig === undefined) {
         const rc = resolveCard(idx, state, cardId);
-        const fx = snapLiveEffects(idx, resolveSnap(idx, state, snapId), rc.card);
+        const fx = snapLiveEffects(idx, resolveSnap(idx, state, snapId), rc.card, song);
         sig = JSON.stringify([fx.extendSec, fx.cumulative.map((x) => [x.every, x.value, x.max, x.seconds]), fx.convert.map((x) => [x.limit, x.seconds])]);
         sigCache.set(sk, sig);
       }
     }
-    const key = `${cardId}|${sig}`;
+    const key = `${cardId}|${mixed}|${sig}`;
     if (!qCache.has(key)) {
       let sum = 0;
       for (const order of SKILL_ORDERS.cyclic) {
-        const r = estimateScoreForOrder(idx, state, one(cardId, snapId), pc, unit, opts, order);
+        const r = estimateScoreForOrder(idx, state, one(cardId, snapId), pc, unit, mixed ? { ...opts, teamBandId: 0 } : opts, order);
         for (const w of r.windows) sum += w.extra ?? 0;
       }
       qCache.set(key, sum / SKILL_ORDERS.cyclic.length / c);
@@ -157,16 +164,21 @@ export function makePairTable(idx, state, pc, opts, cardIds, snapIds, shared) {
     return qCache.get(key);
   };
   const table = new Map();
-  for (const id of cardIds) {
-    const q0 = qOf(id, null);
-    const list = snapIds.map((sid) => ({ sid, a: aOf(id, sid), q: qOf(id, sid) - q0 }));
+  function pairRow(id, mixed) {
+    const q0 = qOf(id, null, mixed);
+    const list = snapIds.map((sid) => ({ sid, a: aOf(id, sid), q: qOf(id, sid, mixed) - q0 }));
     let amax = 0;
     let qmax = 0;
     for (const x of list) {
       if (x.a > amax) amax = x.a;
       if (x.q > qmax) qmax = x.q;
     }
-    table.set(id, { q0, list, amax, qmax });
+    return { q0, list, amax, qmax };
+  }
+  for (const id of cardIds) {
+    const row = pairRow(id, false);
+    if (hasBandLive(idx, id)) row.mixed = pairRow(id, true);
+    table.set(id, row);
   }
   return table;
 }
@@ -274,8 +286,13 @@ export function optimizeTeam(idx, state, song, pc, opts = {}) {
   const roughP = [...cardIds].map((id) => model.upperMemberPower(id, id) + pairs.get(id).amax).sort((x, y) => y - x).slice(0, 5).reduce((s, x) => s + x, 0);
   const roughQ = jm * S + [...cardIds].map((id) => pairs.get(id).q0 + pairs.get(id).qmax).sort((x, y) => y - x).slice(0, 5).reduce((s, x) => s + x, 0);
   const lam = Math.sqrt(roughQ / roughP);
-  for (const id of cardIds) {
+  const bandSkills = cardIds.some(id => pairs.get(id).mixed);
+  const rowFor = (id, ids) => {
     const t = pairs.get(id);
+    return t.mixed && ids.some(j => idx.cards.get(j).bandId !== idx.cards.get(id).bandId) ? t.mixed : t;
+  };
+  for (const t of pairs.values()) {
+    if (t.mixed) t.mixed.m = t.mixed.list.reduce((m, x) => Math.max(m, lam * x.a + x.q / lam), 0);
     t.m = t.list.reduce((m, x) => Math.max(m, lam * x.a + x.q / lam), 0);
   }
   // 鎖定「卡＋快照」：那張卡只能配那張快照 → 上界也跟著收緊（仍然是上界）
@@ -283,6 +300,7 @@ export function optimizeTeam(idx, state, song, pc, opts = {}) {
     const t = pairs.get(cid);
     const x = t?.list.find((y) => y.sid === sid);
     if (!x) continue;
+    if (t.mixed) t.mixed.forcedSid = sid;
     t.forcedSid = sid;
     t.amax = x.a;
     t.qmax = x.q;
@@ -333,8 +351,10 @@ export function optimizeTeam(idx, state, song, pc, opts = {}) {
           const P0 = model.teamPower(leaderId, members);
           const Pu = P0 + members.reduce((s, id) => s + pairs.get(id).amax, 0);
           const Qu = jm * S + lead.r + chosen.reduce((s, x) => s + x.r, 0);
-          const Q0 = jm * S + members.reduce((s, id) => s + pairs.get(id).q0, 0);
-          const lin = lam * P0 + Q0 / lam + members.reduce((s, id) => s + pairs.get(id).m, 0);
+          const lin = lam * P0 + jm * S / lam + members.reduce((s, id) => {
+            const row = bandSkills ? rowFor(id, members) : pairs.get(id);
+            return s + row.q0 / lam + row.m;
+          }, 0);
           const ub = Math.min(Pu * Qu, (lin * lin) / 4);
           if (ub > kth()) {
             const slots = Array(5);
@@ -387,8 +407,9 @@ export function optimizeTeam(idx, state, song, pc, opts = {}) {
         break;
       }
       examined++;
-      const Q0 = jm * S + cand.slots.reduce((s, id) => s + pairs.get(id).q0, 0);
-      const res = assignSnapsExact(cand.slots.map((id) => pairs.get(id)), cand.P0, Q0, { required: requiredSnaps });
+      const rows = cand.slots.map(id => rowFor(id, cand.slots));
+      const Q0 = jm * S + rows.reduce((s, row) => s + row.q0, 0);
+      const res = assignSnapsExact(rows, cand.P0, Q0, { required: requiredSnaps });
       if (!res) continue; // 這組卡無法滿足快照鎖定
       const entry = { v: res.P * res.Q, slots: cand.slots, sids: res.sids };
       if (entry.v <= floorV) continue;

@@ -222,8 +222,16 @@ for (const [i, play] of scores.plays.entries()) {
   });
 }
 
-// ---------------- 激奏舞台（validation/2026-11-28-gekisou.json）：只驗「區間外」的一般計分，激奏本身是假設 ----------------
-test('激奏舞台〈顏〉母雞卡combo：假設 BONUS＝區間分數×250%（三區都第 1 名）時，區間外分數落在一般演出模型的範圍內', { todo: '判定權重修正（D18）後區間外比上限高 0.05%（激奏暫停，見 mvp-assumptions G3）' }, () => {
+// ---------------- 激奏舞台（validation/2026-11-28-gekisou*.json，四場都是母雞卡combo 打 Ave Mujica 的歌） ----------------
+// 舞台會覆寫樂曲屬性與三區挑戰，驗證檔沒有記這兩項，所以用檔名的日期（台灣時間中午）查當日排程。
+// 2026/11/28 的 Ave Mujica 舞台是琉金屬性，03:00 起三區都是 COMBO；03:00 前是 JUST、屬性相同。畫面抄到的是 COMBO，時段不影響屬性。
+// 2026-12-23 以前的回測誤用樂曲原生屬性（四首依序是翡翠、琉金、紺碧、翡翠），〈Ave Mujica〉場的綜合力因此少 3.9%。
+const gkStage = (file, song) => E.arenaSong(idx, idx.songs.get(song.id), { when: E.gameTimeMs(file.slice(0, 10).replaceAll('-', '/') + ' 12:00:00') });
+
+// 區間外只驗一般計分：把 [開始, 結束)（與引擎的加分窗相同）的判定權重設為 0。
+// 〈顏〉用原生屬性（綜合力 951,924）時區間外 2,706,261 比上限 2,703,012 高 0.12%，曾標 todo；
+// 舞台屬性（953,713）的上限是 2,708,091，落在範圍內，但只低 0.07%。
+test('激奏舞台〈顏〉母雞卡combo：假設 BONUS＝區間分數×250%（三區都第 1 名）時，區間外分數落在一般演出模型的範圍內', (tc) => {
   const gk = JSON.parse(fs.readFileSync(path.join(ROOT, 'validation/2026-11-28-gekisou.json'), 'utf8'));
   const t = allTeams.teams.find((x) => x.teamName === gk.you.teamIdentified.teamName);
   const team = { leaderSlot: t.leaderSlot - 1, slots: t.slots.map((s) => ({ cardId: findCard2(game, s.card.character, s.card.title).id, snapId: findSnap2(game, s.snap.title).id })) };
@@ -236,17 +244,17 @@ test('激奏舞台〈顏〉母雞卡combo：假設 BONUS＝區間分數×250%（
     if (chart.feverMs.some(([a, b]) => pc.t[i] >= a && pc.t[i] < b)) pc.w[i] = pc.wc[i] = 0;
     pc.prefix[i + 1] = pc.prefix[i] + pc.wc[i];
   }
-  const power = E.computeTeamPower(idx, acctState, team, idx.songs.get(song.id));
+  const power = E.computeTeamPower(idx, acctState, team, gkStage('2026-11-28-gekisou.json', song));
   const j = gk.you.judgements;
   const s = E.estimateScore(idx, acctState, team, pc, power, { perfectRate: j.perfect / (j.perfect + j.great), orderRange: true });
   const outside = gk.you.totalScore - gk.you.gekisouBonus - gk.you.gekisouBonus / 2.5;
+  tc.diagnostic(`區間外 ${Math.round(outside)}，模型 ${s.range.min}～${s.range.max}（比上限低 ${((1 - outside / s.range.max) * 100).toFixed(3)}%）`);
   assert.ok(outside >= s.range.min && outside <= s.range.max, `區間外 ${Math.round(outside)}，模型 ${s.range.min}～${s.range.max}`);
 });
 
-// gekisou-3（〈Ave Mujica〉）：三角初華［永無止境的渴望］改成正確的演出技能 Lv3 後，區間外 2,737,738 比模型上限 2,727,785 高 0.36%（Lv5 時在範圍內）。
-// 激奏建模暫停中，不為這個調係數；標 todo 照跑、照記錄（mvp-assumptions G3）。
-const GK_OUTSIDE_TODO = { '2026-11-28-gekisou-3.json': '初華改 Lv3 後區間外高於上限 0.36%（激奏暫停，見 mvp-assumptions G3）' };
-for (const [file, perfectRate] of [['2026-11-28-gekisou-2.json', 625 / 626], ['2026-11-28-gekisou-3.json', 1015 / 1018]]) test(`激奏舞台 ${file} 母雞卡combo：BONUS＝區間分數×250%（三區都第 1 名）時，區間外分數落在一般演出模型的範圍內`, { todo: GK_OUTSIDE_TODO[file] }, () => {
+// gekisou-3（〈Ave Mujica〉）曾因區間外 2,737,738 高於當時的上限 2,727,785 標 todo。這個斷言在改用舞台屬性之前就已通過
+// （原生屬性的範圍 2,453,399～2,880,360），todo 已過期；舞台屬性的範圍是 2,552,076～2,996,211。
+for (const [file, perfectRate] of [['2026-11-28-gekisou-2.json', 625 / 626], ['2026-11-28-gekisou-3.json', 1015 / 1018]]) test(`激奏舞台 ${file} 母雞卡combo：BONUS＝區間分數×250%（三區都第 1 名）時，區間外分數落在一般演出模型的範圍內`, () => {
   const gk = JSON.parse(fs.readFileSync(path.join(ROOT, 'validation', file), 'utf8'));
   const me = gk.players.find((p) => p.name === gk.teamIdentified.player);
   assert.ok(gk.bestPerformer.every((b) => b.player === me.name), '三區都第 1 名才適用 250%');
@@ -260,7 +268,7 @@ for (const [file, perfectRate] of [['2026-11-28-gekisou-2.json', 625 / 626], ['2
     if (chart.feverMs.some(([a, b]) => pc.t[i] >= a && pc.t[i] < b)) pc.w[i] = pc.wc[i] = 0;
     pc.prefix[i + 1] = pc.prefix[i] + pc.wc[i];
   }
-  const power = E.computeTeamPower(idx, acctState, team, idx.songs.get(song.id));
+  const power = E.computeTeamPower(idx, acctState, team, gkStage(file, song));
   const s = E.estimateScore(idx, acctState, team, pc, power, { perfectRate, orderRange: true });
   const outside = me.totalScore - me.gekisouBonus - me.gekisouBonus / 2.5;
   assert.ok(outside >= s.range.min && outside <= s.range.max, `區間外 ${Math.round(outside)}，模型 ${s.range.min}～${s.range.max}`);
@@ -274,41 +282,85 @@ test('激奏演出紀錄：每列個別分數＝卡片那行＋快照那行（�
   }
 });
 
-test('激奏 BEST PERFORMER（COMBO）pt ≈ 區間內判定數 × (1 + 隊伍的激奏COMBO獲得量加總＝1+4+2+4+1)：三場 9 個區間都在 ±4% 內', () => {
-  const sets = [
-    ['2026-11-28-gekisou.json', (g) => g.you.bestPerformer.map((b) => b.pt), '顏'],
-    ['2026-11-28-gekisou-2.json', (g) => g.bestPerformer.map((b) => b.points), 'Crucifix X'],
-    ['2026-11-28-gekisou-3.json', (g) => g.bestPerformer.map((b) => b.points), 'Ave Mujica'],
-  ];
-  for (const [file, getPts, title] of sets) {
-    const g = JSON.parse(fs.readFileSync(path.join(ROOT, 'validation', file), 'utf8'));
-    const song = game.songs.find((s) => s.title === title);
-    const chart = JSON.parse(fs.readFileSync(path.join(ROOT, `web/data/charts/${song.id}/expert.json`), 'utf8'));
-    getPts(g).forEach((pt, i) => {
-      const [a, b] = chart.feverMs[i];
-      const judg = chart.groups.filter(([t]) => t >= a && t < b).reduce((s, x) => s + x[1], 0);
-      assert.ok(Math.abs(pt / (12 * judg) - 1) < 0.04, `${title} 區間 ${i + 1}：pt ${pt}，判定 ${judg}`);
+// ---------------- 激奏區間內：三場第 1 名（BONUS＝區間得分×250%），引擎以舞台屬性與當場隊伍計算 ----------------
+// 每列：檔名、曲名、BONUS、PERFECT 率、三區 BEST PERFORMER pt 的讀法
+const GK_WINS = [
+  ['2026-11-28-gekisou.json', '顏', 12924142, 765 / 767, (g) => g.you.bestPerformer.map((b) => b.pt)],
+  ['2026-11-28-gekisou-2.json', 'Crucifix X', 9870124, 625 / 626, (g) => g.bestPerformer.map((b) => b.points)],
+  ['2026-11-28-gekisou-3.json', 'Ave Mujica', 11849884, 1015 / 1018, (g) => g.bestPerformer.map((b) => b.points)],
+];
+const gkTeam = (() => {
+  const t = allTeams.teams.find((x) => x.teamName === '母雞卡combo');
+  return { leaderSlot: t.leaderSlot - 1, slots: t.slots.map((s) => ({ cardId: findCard2(game, s.card.character, s.card.title).id, snapId: findSnap2(game, s.snap.title).id })) };
+})();
+function gkSetup(file, title, st = acctState) {
+  const song = game.songs.find((s) => s.title === title);
+  const stage = gkStage(file, song);
+  const pc = E.prepareChart(idx, JSON.parse(fs.readFileSync(path.join(ROOT, `web/data/charts/${song.id}/expert.json`), 'utf8')));
+  return { song, stage, pc, power: E.computeTeamPower(idx, st, gkTeam, stage) };
+}
+
+test('激奏回測的舞台條件：2026/11/28 Ave Mujica 是琉金屬性、三區 COMBO，四場的綜合力都是 953,713（〈Ave Mujica〉用原生屬性只有 916,837）', () => {
+  for (const [file, title] of [...GK_WINS, ['2026-11-28-gekisou-4.json', 'KiLLKiSS']]) {
+    const { song, stage, power } = gkSetup(file, title);
+    assert.equal(stage.musicType, 4);
+    assert.deepEqual(stage.gekisouMissions, [1, 1, 1]);
+    // 953,713 是引擎輸出的回歸釘值，不是畫面抄到的數字；驗證檔沒有記這幾場的綜合力。
+    assert.equal(power.total, 953713, title);
+    if (title === 'Ave Mujica') assert.equal(E.computeTeamPower(idx, acctState, gkTeam, idx.songs.get(song.id)).total, 916837);
+  }
+});
+
+// 驗證狀態把祐天寺若麥［以玩心串聯節拍］的激奏技能記成 Lv4（+1 只在每區開頭 5 秒）。兩段影片的近似讀值約 Lv5（skillLvApprox）；
+// 現在的帳號匯出也是 Lv5（另行查證，本測試不讀匯出），但匯出晚於 11/28。當時的等級待擁有者確認，驗證檔不動，
+// 這裡只在測試內的副本把這一張改成 Lv5，把假設寫明。
+// 若葉睦［指尖回應的旋律］、三角初華［永無止境的渴望］沒抄到激奏 Lv。這兩張 Lv1～5 的增益相同（滿 LIFE 時 +4），
+// 等級只改變 LIFE 門檻，所以不影響這裡的計數，也不必斷言它們的缺值警示。
+// 引擎假設全連。〈Ave Mujica〉場有 1 個被保護的 MISS（曲終 COMBO 66 → 第 952 個判定，在第 3 區），該區引擎多 28。
+// 推測是 MISS 那顆不加（12）、下一組雙押重新達門檻前各少 8；只有這一個事件，失誤尚未建模。
+test('激奏 BEST PERFORMER（COMBO）pt：若麥激奏 Lv5 的假設下，引擎的挑戰計數與 8 個全連區間的實測整數相等，有 MISS 的一區多 28', (tc) => {
+  const NYAMU = findCard2(game, '祐天寺若麥', '以玩心串聯節拍').id;
+  assert.equal(acctState.cards[NYAMU].gekisouSkillLevel, 4);
+  const lv5 = structuredClone(acctState);
+  lv5.cards[NYAMU].gekisouSkillLevel = 5;
+  const MISS_INDEX = { 'Ave Mujica': 951 };
+  for (const [file, title, , , getPts] of GK_WINS) {
+    const observed = getPts(JSON.parse(fs.readFileSync(path.join(ROOT, 'validation', file), 'utf8')));
+    const run = (st) => {
+      const { stage, pc, power } = gkSetup(file, title, st);
+      return { pc, ...E.estimateGekisouScore(idx, st, gkTeam, pc, power, { missions: stage.gekisouMissions }) };
+    };
+    const recorded = run(acctState), assumed = run(lv5);
+    const missAt = recorded.pc.t[MISS_INDEX[title]]; // 全連的場次沒有索引，找不到區間（-1）
+    const missSection = recorded.pc.feverMs.findIndex(([a, b]) => missAt >= a && missAt <= b);
+    assert.equal(missSection, title === 'Ave Mujica' ? 2 : -1);
+    tc.diagnostic(`${title}：實測 ${observed.join('／')}；抄錄狀態（Lv4）${recorded.points.join('／')}，引擎／實測 ${recorded.points.map((p, i) => (p / observed[i]).toFixed(3)).join('／')}；Lv5 假設 ${assumed.points.join('／')}`);
+    observed.forEach((pt, i) => {
+      const where = `${title} 區間 ${i + 1}：實測 ${pt}`;
+      // 抄錄狀態只會少算（Lv4 的 5 秒時限），不設更緊的門檻。
+      assert.ok(recorded.points[i] > pt * 0.9 && recorded.points[i] <= pt, `${where}，抄錄狀態 ${recorded.points[i]}`);
+      // 有 MISS 的一區引擎是確定值（2744 對 2716），釘住 28；失誤建模後這個差才該變。
+      assert.equal(assumed.points[i] - pt, i === missSection ? 28 : 0, `${where}，Lv5 假設 ${assumed.points[i]}`);
     });
   }
 });
 
-// ---------------- 激奏區間內模型（實驗性，未通過驗收）：記錄目前的偏差，防止無意間改變 ----------------
-test('激奏模型（實驗性）：三場的區間得分，實際／模型在 0.9～1.1（判定權重修正 D18 之後；激奏暫停中、未達驗收）', (tc) => {
-  const t = allTeams.teams.find((x) => x.teamName === '母雞卡combo');
-  const team = { leaderSlot: t.leaderSlot - 1, slots: t.slots.map((s) => ({ cardId: findCard2(game, s.card.character, s.card.title).id, snapId: findSnap2(game, s.snap.title).id })) };
-  for (const [title, bonus, p] of [['顏', 12924142, 765 / 767], ['Crucifix X', 9870124, 625 / 626], ['Ave Mujica', 11849884, 1015 / 1018]]) {
-    const song = game.songs.find((s) => s.title === title);
-    const pc = E.prepareChart(idx, JSON.parse(fs.readFileSync(path.join(ROOT, `web/data/charts/${song.id}/expert.json`), 'utf8')));
-    const power = E.computeTeamPower(idx, acctState, team, idx.songs.get(song.id));
-    const g = E.estimateGekisouScore(idx, acctState, team, pc, power, { perfectRate: p, missions: [1, 1, 1] });
-    const ratio = bonus / 2.5 / g.sectionScores.reduce((a, b) => a + b, 0);
-    tc.diagnostic(`${title}：實際／模型 ${ratio.toFixed(3)}`);
-    assert.ok(ratio > 0.9 && ratio < 1.1, `${title}：實際／模型 ${ratio.toFixed(3)}`);
+// 區間得分的實際值只能由 BONUS÷2.5 反推三區合計。技能順序未知，120 種順序的區間得分散布約 ±8～11%，
+// 所以「實際／順序平均」只當診斷印出，斷言用順序範圍：250% 反推的值要在範圍內，改用 190% 反推則高於上限。
+// 區間得分不含開始時間上的那組、含結束時間上的那組，由 2026-12-23 三場實打確認（見 docs/gekisou.md）。
+test('激奏區間得分：三場第 1 名的實際值（BONUS÷2.5）落在 120 種技能順序的模型範圍內（舞台屬性；順序平均只列診斷）', (tc) => {
+  for (const [file, title, bonus, p] of GK_WINS) {
+    const { stage, pc, power } = gkSetup(file, title);
+    const g = E.estimateGekisouScore(idx, acctState, gkTeam, pc, power, { perfectRate: p, missions: stage.gekisouMissions, orderRange: true });
+    const actual = bonus / 2.5, { min, max } = g.range.section;
+    tc.diagnostic(`${title}：實際 ${Math.round(actual)}，模型 ${min}～${max}（比下限高 ${((actual / min - 1) * 100).toFixed(2)}%），實際／順序平均 ${(actual / g.sectionScores.reduce((a, b) => a + b, 0)).toFixed(4)}`);
+    assert.ok(actual >= min && actual <= max, `${title}：實際 ${Math.round(actual)}，模型 ${min}～${max}`);
+    assert.ok(bonus / 1.9 > max, `${title}：若是第 2 名（190%）區間得分 ${Math.round(bonus / 1.9)} 應高於上限 ${max}`);
     assert.deepEqual(g.unsupported, []);
   }
 });
 
-test('激奏第 4 場〈KiLLKiSS〉（使用者三區都不是第 1 名）：只有「三區都第 2 名＝190%」讓區間外分數落在模型附近；160%、250% 都不合', () => {
+test('激奏第 4 場〈KiLLKiSS〉（使用者三區都不是第 1 名）：只有「三區都第 2 名＝190%」讓區間外分數落在模型附近；160%、250% 都不合', (tc) => {
   const gk = JSON.parse(fs.readFileSync(path.join(ROOT, 'validation/2026-11-28-gekisou-4.json'), 'utf8'));
   const me = gk.players.find((p) => p.name === gk.teamIdentified.player);
   assert.ok(gk.bestPerformer.every((b) => b.player !== me.name), '三區都不是使用者');
@@ -322,11 +374,13 @@ test('激奏第 4 場〈KiLLKiSS〉（使用者三區都不是第 1 名）：只
     if (chart.feverMs.some(([a, b]) => pc.t[i] >= a && pc.t[i] < b)) pc.w[i] = pc.wc[i] = 0;
     pc.prefix[i + 1] = pc.prefix[i] + pc.wc[i];
   }
-  const power = E.computeTeamPower(idx, acctState, team, idx.songs.get(song.id));
+  const power = E.computeTeamPower(idx, acctState, team, gkStage('2026-11-28-gekisou-4.json', song));
   const s = E.estimateScore(idx, acctState, team, pc, power, { perfectRate: 742 / 747, orderRange: true });
   const play = me.totalScore - me.gekisouBonus;
   const outside = (pct) => play - (me.gekisouBonus * 100) / pct;
   // 模型假設全連；這場有 BAD 2（斷 2 次連擊），實際會比模型低一些 → 下限放寬 5%
+  // 舞台屬性下 190% 的區間外比下限低 4.81%，離 5% 的放寬只剩 0.2%，印出來留意。
+  tc.diagnostic(`190%：區間外 ${Math.round(outside(190))}，模型 ${s.range.min}～${s.range.max}（比下限低 ${((1 - outside(190) / s.range.min) * 100).toFixed(2)}%）`);
   const ok = (pct) => outside(pct) >= s.range.min * 0.95 && outside(pct) <= s.range.max;
   assert.ok(ok(190), `190%：區間外 ${Math.round(outside(190))}，模型 ${s.range.min}～${s.range.max}`);
   assert.ok(!ok(160) && !ok(250));

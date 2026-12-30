@@ -119,7 +119,7 @@ export function windowRange(pc, k, durationSec) {
 }
 
 /** 一位成員的 Live 技能在目前假設下的加成（萬分比）。 */
-export function liveSkillRates(idx, rc, opts = {}) {
+export function liveSkillRates(idx, rc, opts = {}, teamBandId = opts.teamBandId) {
   const skill = idx.skills.live[rc.card.liveSkillId];
   const effects = skill?.levels[rc.liveSkillLevel]?.effects ?? [];
   let all = 0;
@@ -132,7 +132,7 @@ export function liveSkillRates(idx, rc, opts = {}) {
       unsupported.push(`Live 技能效果類型 ${e.type}`);
       continue;
     }
-    const ok = evalCondition(e.condition, { lifeAtActivation: opts.lifeAtActivation ?? 1000 });
+    const ok = evalCondition(e.condition, { teamBandId, lifeAtActivation: opts.lifeAtActivation ?? 1000 });
     if (ok === null) {
       unsupported.push(`Live 技能條件（技能 ${rc.card.liveSkillId}）`);
       continue;
@@ -163,7 +163,7 @@ export function liveSkillRates(idx, rc, opts = {}) {
 }
 
 /** 一位成員裝備的 Snap 在 Live 中的效果（只處理演出技能發動時觸發的類型）。 */
-export function snapLiveEffects(idx, rs, memberCard) {
+export function snapLiveEffects(idx, rs, memberCard, song) {
   const out = { extendSec: 0, cumulative: [], convert: [], noScore: [], unsupported: [] };
   if (!rs) return out;
   const snapRankRow = idx.curves.snapRank[rs.snap.rankGroup]?.[rs.rank];
@@ -172,7 +172,7 @@ export function snapLiveEffects(idx, rs, memberCard) {
     const lv = snapRankRow?.skillLevels?.[si] ?? 1;
     const effects = skill?.levels[lv]?.effects ?? [];
     // 同一個技能常有兩列：一般值、以及「裝備成員符合條件」的強化值 → 取符合條件的那一列
-    const applicable = effects.filter((e) => evalCondition(e.condition, { member: memberCard }) === true);
+    const applicable = effects.filter((e) => evalCondition(e.condition, { member: memberCard, song }) === true);
     for (const e of applicable) {
       // 不影響分數的效果（LIFE 相關）：什麼時候觸發都無所謂。
       // 例：技能 77「LIFE減少無效」是「出現 BAD 以下判定時發動」（觸發條件 1020，活動 8 的［熙來攘往］）
@@ -257,6 +257,23 @@ export function estimateScore(idx, state, team, pc, power, opts = {}) {
   return out;
 }
 
+// 混團用 0。單格預算時由搜尋器分別計算純團和混團兩種技能倍率。
+export function teamBand(idx, slots) {
+  let band = 0;
+  for (const s of slots) {
+    if (!s.cardId) continue;
+    const id = idx.cards.get(s.cardId).bandId;
+    if (band && id !== band) return 0;
+    band = id;
+  }
+  return band;
+}
+
+export function hasBandLive(idx, id) {
+  const skill = idx.skills.live[idx.cards.get(id).liveSkillId];
+  return !!skill?.levels[1]?.effects.some(e => e.condition?.some(c => c.type === 3001));
+}
+
 export function estimateScoreForOrder(idx, state, team, pc, power, opts, order, skillTrace = null) {
   const p = Math.max(0, Math.min(1, opts.perfectRate ?? 1));
   const greatPct = (idx.scoring.judgementPercent['4'] ?? 80) / 100;
@@ -270,6 +287,8 @@ export function estimateScoreForOrder(idx, state, team, pc, power, opts, order, 
   const unsupported = [...(power.unsupported || [])];
   const warnings = [];
   const windows = [];
+  const teamBandId = opts.teamBandId ?? teamBand(idx, team.slots);
+  const song = idx.songs.get(pc.musicId);
   let skillExtra = 0;
 
   for (let k = 0; k < pc.skillTimesMs.length; k++) {
@@ -283,8 +302,8 @@ export function estimateScoreForOrder(idx, state, team, pc, power, opts, order, 
     const rs = s.snapId ? resolveSnap(idx, state, s.snapId) : null;
     // opts.lifeAtSkill[k]：第 k 個技能發動時的 LIFE（breaks.js 依 BAD／MISS 扣血算）；沒給時用 lifeAtActivation
     const lifeK = opts.lifeAtSkill?.[k];
-    const live = liveSkillRates(idx, rc, lifeK == null ? opts : { ...opts, lifeAtActivation: lifeK });
-    const snap = snapLiveEffects(idx, rs, rc.card);
+    const live = liveSkillRates(idx, rc, lifeK == null ? opts : { ...opts, lifeAtActivation: lifeK }, teamBandId);
+    const snap = snapLiveEffects(idx, rs, rc.card, song);
     unsupported.push(...live.unsupported, ...snap.unsupported);
     if (rc.liveSkillLevelAssumed) {
       const who = `${idx.characters?.get(rc.card.characterId)?.name ?? ''}［${rc.card.title ?? rc.card.name ?? rc.card.id}］`;
@@ -316,7 +335,7 @@ export function estimateScoreForOrder(idx, state, team, pc, power, opts, order, 
       // opts.releaseAt：GOOD 以下判定的位置（BAD／MISS）。窗內出現時，「出現 GOOD 以下前」的那部分加成從那裡起失效
       const b = opts.releaseAt?.find((i) => i >= win.i0 && i < win.i1);
       if (b != null && live.hasRelease) {
-        const rel = liveSkillRates(idx, rc, { ...opts, lifeAtActivation: lifeK ?? opts.lifeAtActivation, goodOrWorseOccurs: true });
+        const rel = liveSkillRates(idx, rc, { ...opts, lifeAtActivation: lifeK ?? opts.lifeAtActivation, goodOrWorseOccurs: true }, teamBandId);
         liveGain = (base * ((pc.prefix[b] - pc.prefix[win.i0]) * rate(live) + (pc.prefix[win.i1] - pc.prefix[b]) * rate(rel))) / R;
       } else {
         liveGain = (base * sumWc * rate(live)) / R;

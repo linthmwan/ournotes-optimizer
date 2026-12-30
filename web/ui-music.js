@@ -65,11 +65,12 @@ export function typeIcon(idx, type) {
 }
 
 // 遊戲縮圖按資料編號快取。圖片失效時只替換該張，保留卡名和選擇操作。
+export const catalogArt = {};
 export function art(kind, id, title = '', fallback) {
   if (id == null) return null;
   return h('img', { class: 'art ' + kind + '-art', alt: '', title, decoding: 'async', loading: 'lazy',
     onerror(e) { if (fallback) e.target.replaceWith(fallback()); else e.target.remove(); },
-    src: './art/' + kind + '-' + id + '.png' });
+    src: catalogArt[kind + '-' + id] || './art/' + kind + '-' + id + '.png' });
 }
 export function cover(song) {
   return h('span', { class:'cover', 'aria-hidden':'true', style:'--hue:' + song.id*137%360 + ';--angle:40deg' },

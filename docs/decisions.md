@@ -77,7 +77,7 @@
 ### D12：組隊工作台改版、本機伺服器與上傳（✅ 2026-11-28，使用者確認方向，經 Fable 轉達）
 - **介面：** 一頁式工作台（左欄選歌 → 主區推薦隊伍＋分數摘要列 → 分數分布、為什麼是這隊、技能時間軸、養成建議、存隊建議）。深色、顏色全是 CSS 變數，卡片依「屬性」上色。資料邏輯放在不碰 DOM 的 model 模組（`web/*-model.js`），都有測試；畫面模組只負責畫。沒有打包工具、不從 CDN 載入，可離線使用。
 - **引擎新增：** 鎖快照（`opts.locks`，鎖定下仍是模型內最佳）、120 種順序的全部分數、`scoreFloor`（只找高於門檻的隊伍，養成試算用，結果仍精確）、總表計算移到 `src/engine/songtable.js`（瀏覽器可重算）。分數／綜合力係數沒動。
-- **本機伺服器（`tools/serve.py`）：** 只聽 127.0.0.1；靜態檔加 `Cache-Control: no-cache`（避免改版後瀏覽器用舊的 .js）；`POST /api/upload` 只寫進 `import/`。防護：Host 檢查（防 DNS rebinding）、Origin＝本站＋啟動時產生的隨機 token、副檔名／Content-Type／檔頭三重檢查、單檔 500 MB 與總量 5 GB 上限、檔名消毒、不提供讀取或列出 `import/`。測試：`tests/serve.test.mjs`。**不做區網／PIN 版本。**
+- **本機伺服器（`tools/serve.py`）：** 只聽 127.0.0.1；靜態檔加 `Cache-Control: no-cache`（避免改版後瀏覽器用舊的 .js）；`POST /api/upload` 只寫進 `import/`。防護：Host 檢查（防 DNS rebinding）、Origin＝本站＋啟動時產生的隨機 token、副檔名／Content-Type／檔頭三重檢查、單檔 500 MB 與總量 5 GB 上限、檔名消毒。讀取採白名單：只有首頁、`web/`、`src/` 讀得到，`import/`、`tools/`、`validation/`、`docs/` 等一律 404，也不列目錄；唯一例外是三個卡庫網址，會優先讀 `import/local-presets/`。測試：`tests/serve.test.mjs`。**不做區網／PIN 版本。**
 - **歌名「Mas?uerade Rhapsody Re?uest」：** 社群主資料（MasterText）本身就存成 ASCII「?」（0x3F；同一首的作曲者欄位也有 U+FFFD），原字在資料來源就遺失了，依 D8 無法從資料還原，維持原樣。**使用者確認維持原樣、不加手動顯示名**（2026-11-28，經 Fable 轉達）。
 
 ### D13：技能時間軸改成「一次看一種順序」的甘特圖（✅ 2026-11-28，使用者回饋，經 Fable 轉達）
@@ -150,3 +150,11 @@
 - **測試：** `tests/combo-ticks.test.mjs`（從原始譜面重算 400 張）、`tests/workbench-model.test.mjs`（轉檔後每個檔的總數＝master）。
 - **影響：** 實打 16 場仍全部在範圍內；只有判定數有變的第 3、14、16 筆移動 ≤0.13 個百分點。總表 72 首平均分有變，平均 0.056%、最大〈Tuning〉−0.30%；最佳隊伍都沒變。
 - **沒改的：** 係數全部沒動；D18 的權重規則照舊（8984 個）。原本要請使用者錄的〈Pretender〉〈世點彩〉EASY 已不需要。
+
+### D20～D23：決策紀錄與證據檔不在這份版本庫（2026-12-23 清點）
+- **現況：** 程式註解引用了 D21（判定權重，`tools/chart-weights.mjs`）、D22（技能開始那一刻的音符吃不吃加成，`src/engine/score.js`、`src/engine/challenge-optimize.js`、`tools/build-data.mjs`）、D23（主資料來源改用 Haneoka，`tools/haneoka.mjs`、`tools/update-data.mjs`），這份文件卻只寫到 D19；D20 連引用都沒有。
+- **一起缺的檔案**（程式或文件指到、工作目錄與 Git 歷史都沒有）：
+  - `validation/`：`2026-12-01-event-verify.json`、`2026-12-06-challenge-power.json`、`2026-12-06-skill-start-notes.json`、`2026-12-09-event8-team-power.json`、`2026-12-09-event8-trial-power.json`、`2026-12-10-event8-trial-team.json`
+  - `tests/`：`challenge-power.test.mjs`、`event-model.test.mjs`、`growth-model.test.mjs`、`haneoka.test.mjs`、`update-data.test.mjs`
+- **判讀：** 推測留在原本開發的那台電腦，不代表沒驗證過。補回之前，挑戰演出綜合力、試煉樂曲與起點表的結論只能當成「做過，但這裡無法重現」。
+- **補回時：** 含其他玩家名稱的檔案先去掉名稱；找不回來的，把關鍵數字整理成小的測試資料並註明原始畫面已不在。

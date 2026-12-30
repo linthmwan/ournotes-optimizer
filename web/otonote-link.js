@@ -49,7 +49,7 @@ export function hasAccount(bundle, game) {
     (bundle.accountReady === true && !Object.keys(s.cards).length && !Object.keys(s.snaps).length);
 }
 
-export function buildWelcome(onImport, logo) {
+export function buildWelcome(onImport, logo, update) {
   const status = h('p', { role: 'status' });
   const select = h('button', { class: 'primary', onclick: () => file.click() }, '匯入 JSON 開始組隊');
   const file = h('input', { type: 'file', hidden: true, accept: '.json,application/json',
@@ -76,6 +76,6 @@ export function buildWelcome(onImport, logo) {
     h('section', {},
       h('h2', {}, '2　選擇備份檔'),
       h('p', {}, '可使用 OtoNote 養成 JSON 或工作台匯出的帳號 JSON。'),
-      file, select, status),
+      file, select, status, update),
     h('small', {}, '卡庫只儲存在這個瀏覽器。關閉所有無痕視窗後，下次需要重新匯入。'));
 }

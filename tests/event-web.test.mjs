@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as E from '../src/engine/index.js';
-import { buildEventTableRow, EVENT_SEARCH_VERSION } from '../src/engine/event-table.js';
+import { buildEventTableRow, EVENT_SEARCH_VERSION, CHALLENGE_SEARCH_VERSION } from '../src/engine/event-table.js';
 import { goalSongs, topSongs, GOALS, cacheKey, matchingFrontier } from '../web/event-model.js';
 import { hasAccount } from '../web/otonote-link.js';
 import { autoPlan, balanceQueue, eventRecommendations } from '../web/event-recommend.js';
@@ -67,7 +67,7 @@ test('背景搜尋逐首更新，隔離舊帳號、略過快速推薦快取，�
     terminate(){this.stopped=true}
     finish(){
       const team=E.emptyTeam();
-      this.onmessage({data:this.task.special?{special:true,challenge:{songs:[]},trial:{songs:[]}}:
+      this.onmessage({data:this.task.special?{special:true,challenge:{searchVersion:CHALLENGE_SEARCH_VERSION,songs:[]},trial:{songs:[]}}:
         {row:{id:this.task.id,point:{team,proven:true,valuePoint:100,valueItem:50},item:{team,proven:true,valuePoint:70,valueItem:100}}}});
     }
   };
@@ -98,6 +98,20 @@ test('背景搜尋逐首更新，隔離舊帳號、略過快速推薦快取，�
   assert.equal(ui.progress(),null);
   assert.equal(A.event.table.songs.length,3);
   assert.ok(jobs.every(w=>w.stopped));
+  if (event.challengeMusics?.length) {
+    // 升級挑戰演出時只補挑戰曲。尚未回傳前不能顯示舊版的推薦。
+    const firstSong=A.event.table.songs[0];
+    A.event.table.challenge={songs:[{id:123}]};
+    ui.ensure(event);
+    assert.equal(A.event.table.challenge,null);
+    const queued=jobs.filter(w=>!w.stopped);
+    assert.equal(queued.length,1);
+    assert.ok(queued[0].task.special);
+    queued[0].finish();
+    assert.equal(A.event.table.challenge.searchVersion,CHALLENGE_SEARCH_VERSION);
+    assert.equal(A.event.table.songs[0],firstSong);
+    assert.equal(ui.progress(),null);
+  }
   const n=jobs.length;
   A.event.table=null;
   ui.ensure(event);

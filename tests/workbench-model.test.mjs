@@ -218,10 +218,10 @@ test('判定數：轉檔後每一張譜面＝master fullComboCount（D19，自�
   let n = 0, old = 0;
   for (const s of idx.songs.values()) for (const c of Object.values(s.charts)) if (c.available) {
     if (W.chartMismatch(c)) n++;
-    if (c.chartdbJudgements !== c.notes) old++;
+    if (c.chartdbJudgements != null && c.chartdbJudgements !== c.notes) old++;
   }
   assert.equal(n, 0, '全部相符');
-  assert.equal(old, 147, 'chartdb 原本 147 張不符（對照用；2026-12-10 加〈葉有燈〉145→146，2026-12-19 加兩首新歌→147）');
+  assert.equal(old, 153, '截至活動 10，舊版 chartdb 有 153 張須重算，轉檔後逐張核對');
 });
 
 test('每張譜面檔的判定總數＝master fullComboCount（D19；鎖住轉檔規則）', () => {

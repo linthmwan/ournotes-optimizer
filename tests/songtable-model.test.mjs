@@ -35,7 +35,7 @@ test('總表查詢：搜尋、樂團篩選、排序、存隊欄位', async () =>
   const kk = M.querySongs(t, { q: 'KILL' });
   assert.ok(kk.some(r => r.title === 'KiLLKiSS'));
   for (const term of ['黑色生日','黒のバースデイ','Black Birthday']) {
-    assert.deepEqual(M.querySongs(t,{q:term}).map(r=>r.title),['黒のバースデイ']);
+    assert.deepEqual(M.querySongs(t,{q:term}).map(r=>r.title).sort(),['黒のバースデイ','黒のバースデイ(MyGO!!!!! ver.)']);
   }
   assert.equal(M.querySongs(t,{q:'新人類會夢見'})[0].title,'新人類は仮想世界の夢を見るか？');
   const ave = M.querySongs(t, { band: '2' });

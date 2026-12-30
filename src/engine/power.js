@@ -110,7 +110,7 @@ export function computeTeamPower(idx, state, team, song) {
         continue;
       }
       if (!condOk) continue;
-      const count = evalCumulativeCount(e.cumulative, { teamCards });
+      const count = evalCumulativeCount(e.cumulative, { teamCards, leaderId: leaderRc.card.id });
       if (count === null) {
         unsupported.push(`隊長技能累加條件類型 ${e.cumulative?.type}`);
         continue;

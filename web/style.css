@@ -894,3 +894,32 @@ body:has(.modal-bg, .drawer) { overflow: hidden; }
   .topbar { flex-wrap:wrap; height:auto; }
   .modes { order:3; width:100%; justify-content:space-around; height:40px; }
 }
+
+/* ---- 激奏舞台：記錄這場 ---- */
+.record-open { margin-left: auto; }
+.record-body { overflow: auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-right: 2px; }
+.record-facts p, .record-compare p, .record-problems p { margin: 2px 0; overflow-wrap: anywhere; }
+.record fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); align-items: end; gap: 8px; min-width: 0; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.record legend, .record-field label { color: var(--mute); font-size: 12px; }
+.record legend { padding: 0 4px; }
+.record details > fieldset { margin-top: 8px; }
+.record-field { display: grid; gap: 2px; min-width: 0; }
+.record-field.wide { grid-column: 1 / -1; }
+/* 日期欄沒有全站的輸入框樣式，這裡補齊。寬度由格線決定，不沿用數字欄的 80px。 */
+.record-field input { width: 100%; min-width: 0; background: var(--s2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; color-scheme: dark; }
+.record h3 { margin: 0; font-size: 13px; color: var(--mute); }
+.record-compare { font-variant-numeric: tabular-nums; }
+.record-compare .ok { color: var(--ok); }
+.record-compare .near { color: var(--warn-ink); }
+.record-compare .off { color: var(--bad); }
+.record-compare .none { color: var(--mute); }
+.record-compare b { color: var(--ink); }
+.record .actions { justify-content: flex-end; margin-top: 0; }
+.record-list p { margin: 6px 0; }
+.record-list .arena-row { margin: 4px 0; }
+@media (pointer: coarse) {
+  /* 手指操作至少 44px。輸入框 16px 以上，iOS 才不會在聚焦時放大頁面。 */
+  .record-open, .record .actions button, .record-list button, .record-field input { min-height: 44px; }
+  .record-field input { font-size: 16px; }
+  .record summary, .record-list summary { padding-block: 13px; }
+}

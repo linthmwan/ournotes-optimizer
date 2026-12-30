@@ -1,8 +1,18 @@
 // 活動模式的資料邏輯（不碰 DOM，有測試：tests/event-model.test.mjs）。畫面在 ui-event.js。
 import * as E from '../src/engine/index.js';
+import { orderEventTeam } from '../src/engine/challenge-score.js';
+
+// 推薦隊切歌時固定非隊長的位置。試煉能力值也跟著同一格移動，不更改原始總表或手動隊。
+export function orderRecommendation(idx, row) {
+  if (!row?.team) return row;
+  const team = orderEventTeam(idx, row.team);
+  const ordered = { ...row, team };
+  if (row.stat) ordered.stat = team.slots.map(slot => row.stat[row.team.slots.indexOf(slot)]);
+  return ordered;
+}
 
 export const EVENT_TABLE_URL = 'presets/event-table.json';
-export const EVENT_TABLE_COMMAND = 'node tools/build-preset.mjs && node tools/build-event-table.mjs';
+export const EVENT_TABLE_COMMAND = 'node tools/refresh.mjs --skip-account --skip-data'; // 個人卡庫的總表由 refresh 重算（見 docs/new-event.md）
 export const OBJECTIVES = [
   { id: 'mix', label: '兩者兼顧', hint: '以自選歌曲的最高 pt 為基準，在容許範圍內找最多獎章' },
   { id: 'point', label: '活動 pt', hint: '只看團員卡的 pt 加成' },
@@ -131,8 +141,8 @@ export function eventTableStale(table, state, event) {
 }
 
 // 進階排行與推薦歌曲共用同一隊的兩種收益，避免把兩隊的最高值合併顯示。
-export function topSongs(table, objective, boost = 0, n = 10, playable = () => true) {
-  return goalSongs(table, objective, boost, n, playable);
+export function topSongs(table, objective, boost = 0, n = 10, playable = () => true, idx) {
+  return goalSongs(table, objective, boost, n, playable, idx);
 }
 
 // ---------------- 依目的顯示（活動頁最上面的幾塊） ----------------
@@ -165,9 +175,14 @@ export function topRankMargin(row, entry) {
  * 某個目的的歌單（高到低）。pt 同分時優先獎章，獎章同分時優先 pt，再比較 SS 餘裕。playable(id)＝這首現在能不能在一般演出打（沒開放的不列）。
  * @returns [{ id, title, level, point, item（這一隊每場的 pt／獎章，已乘加速倍率）, bonus: { point, item }（%）, ranks, topProb, margin, tight, mean, power, team, proven }]
  */
-export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true) {
+export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true, idx) {
   if (!table) return [];
+  const event = idx && E.eventById(idx, table.event?.id);
   const rate = boost ? 5 * boost : 1;
+  // 搜尋仍以未捨去的期望值比較。顯示報酬則在每一種評價先乘加速、捨去小數，再取平均。
+  const payout = e => event && e.bonus && e.ranks
+    ? rewardAtBoost(idx, event, e.ranks.map(([rank,p]) => ({rank,p})), e.bonus, boost)
+    : { point: e.valuePoint == null ? null : e.valuePoint * rate, item: e.valueItem == null ? null : e.valueItem * rate };
   const all = table.songs.filter((r) => r.point && r.item && playable(r.id));
   const maxP = Math.max(...all.map((r) => r.point.valuePoint ?? r.point.value));
   const maxI = Math.max(...all.map((r) => r.item.valueItem ?? r.item.value));
@@ -187,9 +202,8 @@ export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true) 
         title: r.title,
         level: r.level,
         score: key(e),
-        point: e.valuePoint == null ? null : e.valuePoint * rate,
-        item: e.valueItem == null ? null : e.valueItem * rate,
-        current: r.current ? { point: r.current.valuePoint * rate, item: r.current.valueItem * rate } : null,
+        ...payout(e),
+        current: r.current ? payout(r.current) : null,
         bonus: e.bonus && { point: e.bonus.point / 100, item: e.bonus.item / 100 },
         ranks: e.ranks,
         topProb: e.ranks?.find((x) => x[0] === topRank(r))?.[1] ?? 0,
@@ -328,9 +342,9 @@ export function skipReward(idx, state, event, {rank, boost=0, cost, challenge=fa
   return {team, bonus, ...reward(idx,event,{rank,boost,cost,bonus})};
 }
 
-// 活動推薦頁只重算這支隊伍。一般演出沿用總表未捨去的期望值，挑戰演出先乘消耗倍率再捨去。
+// 活動推薦頁只重算這支隊伍。一般與挑戰演出均先乘消耗倍率再捨去。
 export function evaluateEventPick(idx, state, event, team, song, pc, opts) {
-  const { goal, boost = 0 } = opts;
+  const { goal } = opts;
   if (goal === 'skip') return skipReward(idx, state, event, { ...opts, team });
   if (!pc || pc.musicId !== song.id) throw new Error('樂曲與譜面不符');
   if (goal === 'trial') {
@@ -341,12 +355,9 @@ export function evaluateEventPick(idx, state, event, team, song, pc, opts) {
   const challenge = goal === 'challenge';
   const ev = challenge ? E.evaluateChallengeTeam(idx, state, team, event, song.id, pc, opts)
     : E.evaluateEventTeam(idx, state, team, song, pc, event, opts);
-  const rate = E.liveBoostRate(idx, boost);
-  const rewards = challenge || goal === 'custom' ? ev.expected
-    : { point: ev.value.point * rate.eventPointRate, item: ev.value.item * rate.rewardRate };
   const top = Math.max(...song.scoreRanks.map(([rank]) => rank));
   return {
-    ...rewards, team, power: ev.power.total, mean: challenge ? ev.average : ev.score.total,
+    ...ev.expected, team, power: ev.power.total, mean: challenge ? ev.average : ev.score.total,
     ranks: ev.rankProbs.map(({rank, p}) => [rank, p]), topProb: ev.rankProbs.find(r => r.rank === top)?.p ?? 0,
     evaluation: ev,
   };

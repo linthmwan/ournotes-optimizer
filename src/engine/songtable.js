@@ -157,6 +157,7 @@ export async function buildSongTableData(idx, state, songs, opts = {}) {
     _about:
       '全曲目最佳隊伍總表（一般演出、EXPERT、ALL PERFECT、LIFE ≥ 900）。' + (opts.source ?? '') +
       '帳號資料有變（升級、新卡）就要重算。分數是 120 種技能順序的平均，min／max 是 120 種的範圍。',
+    version: idx.game.meta?.builtAt,
     generatedAt: new Date().toISOString(),
     accountFingerprint: stateFingerprint(state),
     noisePct: NOISE * 100,

@@ -1,6 +1,6 @@
 // 試煉樂曲的高分隊：對目前活動的每一首試煉樂曲，找「分數」最高的隊伍（試煉樂曲的報酬看三首最高分的總和）。
 // 用法：node tools/trial-teams.mjs [--perfect 1] [--difficulty expert] [--event 活動ID] [--pool 28] [--current "卡:快照,卡:快照,…|隊長第幾格"]
-// 帳號資料讀 web/presets/my-account.json（先跑 tools/build-preset.mjs）。
+// 帳號資料：有本機個人卡庫（import/local-presets/my-account.json）就用它，沒有才用公開範例（web/presets/my-account.json）。
 //
 // 算法：
 //   - 綜合力：和挑戰演出同一套（一般算法＋每一格的活動能力值加成；歌曲屬性用試煉樂曲自己的設定）。
@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as E from '../src/engine/index.js';
 import { optimizeTrialTeam } from '../src/engine/trial-optimize.js';
+import { accountPresetPath, presetLabel } from './preset-path.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, def) => {
@@ -25,7 +26,10 @@ const difficulty = arg('difficulty', 'expert');
 const POOL = Number(arg('pool', 28));
 const game = JSON.parse(fs.readFileSync(path.join(ROOT, 'web/data/game.json'), 'utf8'));
 const idx = E.createIndex(game);
-const state = JSON.parse(fs.readFileSync(path.join(ROOT, 'web/presets/my-account.json'), 'utf8')).state;
+const presetFile = accountPresetPath(ROOT);
+const preset = JSON.parse(fs.readFileSync(presetFile, 'utf8'));
+const state = preset.state;
+console.log(`帳號：${presetLabel(preset)}（${path.relative(ROOT, presetFile)}）`);
 const eventArg = arg('event', null);
 const event = eventArg ? E.eventById(idx, Number(eventArg)) : E.eventAt(idx);
 if (!event) {

@@ -18,7 +18,7 @@ const example = idx.songs.get(event.challengeMusics[0].songId);
 const table = await E.buildEventTableData(idx, state, [{ song:example, pc:chart(example) }], event);
 
 test('活動推薦的試算與同一首總表一致，換快照後自選歌曲依實際設定重算，不改動推薦', () => {
-  const row = goalSongs(table, 'point', 5, 1)[0];
+  const row = goalSongs(table, 'point', 5, 1, undefined, idx)[0];
   const song = idx.songs.get(row.id), pc = chart(song);
   const original = structuredClone(row.team);
   const same = evaluateEventPick(idx, state, event, row.team, song, pc, {goal:'point',boost:5});
@@ -35,7 +35,7 @@ test('活動推薦的試算與同一首總表一致，換快照後自選歌曲�
 });
 
 test('換團員卡後重新計算綜合力、評價和活動加成，調整加速後保留相同手動隊', () => {
-  const row = goalSongs(table, 'item', 0, 1)[0];
+  const row = goalSongs(table, 'item', 0, 1, undefined, idx)[0];
   const song = idx.songs.get(row.id), pc = chart(song);
   const team = E.ownedCardIds(idx, state).filter(id => !row.team.slots.some(s => s.cardId === id))
     .map(id => applyCard(idx, row.team, 0, id)).find(Boolean);
@@ -44,8 +44,14 @@ test('換團員卡後重新計算綜合力、評價和活動加成，調整加�
   assert.equal(result.power, E.computeTeamPower(idx, state, team, song).total);
   assert.deepEqual(result.evaluation.bonus, E.teamEventBonus(idx, state, team, event));
   assert.deepEqual(boosted.ranks, result.ranks);
-  assert.equal(boosted.point, 20 * result.point);
-  assert.equal(boosted.item, 20 * result.item);
+  // 先乘加速再捨去小數。58.8 × 20 得 1176，不能先捨成 58 再乘。
+  for (const [key, base] of [['point',event.livePoint],['item',event.liveItem]]) {
+    const bonus = result.evaluation.bonus[key];
+    const expected = rate => result.ranks.reduce((sum,[rank,p]) =>
+      sum + p * Math.floor(base[rank] * rate * (10000 + bonus) / 10000), 0);
+    assert.equal(result[key], expected(1));
+    assert.equal(boosted[key], expected(20));
+  }
 });
 
 test('挑戰演出手動隊用挑戰曲屬性和指定消耗，SKIP 不需要譜面', () => {

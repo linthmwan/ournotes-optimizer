@@ -30,7 +30,7 @@ export function buildTeam({ idx, A, act }) {
   }
 
   function render() {
-    const details = W.slotDetails(idx, A.state, A.team);
+    const details = W.slotDetails(idx, A.state, A.team, A.song());
     slotsEl.replaceChildren(...details.map(slotEl));
     const nLock = A.lockCards.size + A.lockSnaps.size;
     const recommended = A.rec?.team && W.stabilizeOrder(A.rec.team, A.team);

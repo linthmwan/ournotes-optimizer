@@ -41,10 +41,11 @@ export function accountDeltaFiles(root, asOf) {
 const cardEntry = (r) => ({ owned: true, level: r.level, awake: r.awake, rank: r.rank, ...(r.liveSkillLevel ? { liveSkillLevel: r.liveSkillLevel } : {}), ...(r.gekisouLevel ? { gekisouSkillLevel: r.gekisouLevel } : {}) });
 const snapEntry = (r) => ({ owned: true, level: r.level, rank: r.rank });
 
-export function buildAccountState(game, root, { tgwCardRank, asOf } = {}) {
+export function buildAccountState(game, root, { tgwCardRank, asOf, otonote = true } = {}) {
   // 指定歷史日期時仍依當日抄錄重播，現況優先使用通過比對的本機快照。
+  // otonote: false＝不看本機 OtoNote 快照，只用 validation 抄錄（tools/build-preset.mjs 重建公開範例時用）。
   const latest = path.join(root, 'validation', 'otonote-account.json');
-  if (!asOf && fs.existsSync(latest)) {
+  if (otonote && !asOf && fs.existsSync(latest)) {
     const { state, exportedAt } = JSON.parse(fs.readFileSync(latest, 'utf8'));
     if (!state?.cards || !state.snaps || !state.account || !exportedAt) throw new Error('OtoNote 本機快照格式錯誤');
     return { state, exportedAt, asOf: exportedAt.slice(0, 10), cards: [], snaps: [], deltaCards: [], deltaSnaps: [], levelChanges: [] };

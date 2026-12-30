@@ -1,3 +1,4 @@
+import { chartData } from './chart-data.js';
 import { createIndex, prepareChart, eventById } from '../src/engine/index.js';
 import { buildAutoEntry, buildBalancedEntry, buildEventTableRow, buildEventTrial, buildEventChallenge } from '../src/engine/event-table.js?v=20261223-2';
 
@@ -6,9 +7,7 @@ let idx, state, event;
 const pairCache = { a: new Map() };
 
 async function load(song) {
-  const res = await fetch('data/' + song.charts.expert.file);
-  if (!res.ok) throw Error('無法讀取〈' + song.title + '〉譜面，請檢查連線。');
-  return prepareChart(idx, await res.json());
+  return prepareChart(idx, await chartData(song.charts.expert));
 }
 
 self.onmessage = async ({ data }) => {

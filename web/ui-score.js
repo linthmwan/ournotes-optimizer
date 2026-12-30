@@ -69,6 +69,8 @@ export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOr
       return;
     }
     const { power, score } = cur;
+    const trial = W.bandSkillTrial(idx, A.team);
+    const trialNote = '純團編組、同團人數或歌曲樂團加成依技能說明試算，尚未用遊戲實測。';
     const js = cur.jscore; // 依判定數（含 BAD／MISS 斷連擊）的預估；沒填判定數時是 null
     const gap = A.freeBest != null ? W.gapPct(score.total, A.freeBest) : null;
     const item = (label, value, cls = '', extra = null) => h('div', { class: 'sum-item' }, h('div', { class: 'lb' }, label, extra), h('div', { class: 'v ' + cls }, value));
@@ -91,10 +93,13 @@ export function buildScore({ idx, A, onJudgements = () => {}, onBin = null, onOr
       !js && h('div', { class: 'note' }, `基礎 ${fmt(score.parts.base)} · COMBO ${fmt(score.parts.combo)} · 技能 ${fmt(score.parts.skills)}`),
       h('div', { class: 'note' }, A.headExtra));
     const row = h('div', { class: 'sum-row' },
-      item('綜合力', fmt(power.total), '', h('span', { class: 'badge ok', title: POWER_NOTE, tabindex: '0' }, '已驗證')),
+      item('綜合力', fmt(power.total), '', trial.power
+        ? h('span', { class: 'badge trial', title: trialNote, tabindex: '0' }, '試算')
+        : h('span', { class: 'badge ok', title: POWER_NOTE, tabindex: '0' }, '已驗證')),
       item('與最佳隊伍相比', gap == null ? '—' : Math.abs(gap) < 0.005 ? '最佳隊伍' : `${gap.toFixed(2)}%${Math.abs(gap) < W.NOISE_PCT ? '（差不多）' : ''}`, gap == null ? '' : gap < -0.005 ? 'gap-neg' : 'gap-zero'));
     const kids = [h('div', { class: 'score-hero' }, bandArt(card, A.song()), main, row),
       h('div', { class: 'score-options' }, breakdown, judgePanel())];
+    if (trial.score) kids.push(h('div', { class: 'note' }, trialNote));
     if (js?.notes?.length && hasBreak) kids.push(h('div', { class: 'note' }, js.notes.join('；') + '。分數分布、技能時間軸、隊伍比較仍以「不含斷連擊」計算。'));
     if (A.judgeErr) kids.push(h('div', { class: 'warn' }, A.judgeErr));
     const mm = W.chartMismatch(A.song?.()?.charts?.[A.diff]);

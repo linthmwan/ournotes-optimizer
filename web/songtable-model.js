@@ -6,7 +6,8 @@ import { stateFingerprint } from '../src/engine/fingerprint.js';
 import { buildSongTableData } from '../src/engine/songtable.js';
 
 export const SONG_TABLE_URL = 'presets/song-table.json';
-export const REBUILD_COMMAND = 'node tools/build-preset.mjs && node tools/build-song-table.mjs';
+// 個人卡庫的總表在 import/local-presets/，由 refresh 重算；build-song-table 只重建 web/presets/ 的公開範例。
+export const REBUILD_COMMAND = 'node tools/refresh.mjs --skip-account --skip-data';
 
 export const SORTS = [
   { id: 'mean-desc', label: '預估分數 高 → 低', cmp: (a, b) => b.mean - a.mean },

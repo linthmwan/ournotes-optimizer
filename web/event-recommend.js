@@ -1,5 +1,5 @@
 import { stateFingerprint, ownedCardIds } from '../src/engine/index.js';
-import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261223-2';
+import { EVENT_SEARCH_VERSION, CHALLENGE_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261223-2';
 import { autoValue, lossForPoint, pointFloor } from '../src/engine/event-optimize.js?v=20261223-2';
 import { eventTableStale, songPlayable } from './event-model.js?v=20261223-2';
 import { entryAtPoint } from '../src/engine/event-frontier.js?v=20261223-2';
@@ -85,7 +85,7 @@ export function eventRecommendations(idx, A, redraw) {
   const matches = (t, ev) => !eventTableStale(t, A.state, ev) && !t.quick &&
     t.searchVersion === EVENT_SEARCH_VERSION && t.perfectRate === 1 &&
     t.version === version && Array.isArray(t.songs);
-  const needsSpecial = (t, ev) => (ev.challengeMusics?.length && !t.challenge) || (ev.trialMusics?.length && !t.trial);
+  const needsSpecial = (t, ev) => (ev.challengeMusics?.length && t.challenge?.searchVersion !== CHALLENGE_SEARCH_VERSION) || (ev.trialMusics?.length && !t.trial);
 
   function stop() {
     for (const w of active?.workers ?? []) w.terminate();
@@ -103,6 +103,8 @@ export function eventRecommendations(idx, A, redraw) {
       A.event.table = table;
       A.event.pick = {};
     }
+    // 只更新挑戰曲，保留已算好的整份一般演出排行。重算期間也不展示舊隊。
+    if (ev.challengeMusics?.length && table.challenge?.searchVersion !== CHALLENGE_SEARCH_VERSION) table.challenge = null;
     const done = new Map(table.songs.filter(r => ready(r) && ids.has(r.id)).map(r => [r.id, r]));
     if (done.size !== table.songs.length) table.songs = [...done.values()];
     let queue = songs.filter(s => !done.has(s.id)).map(s => ({ id: s.id }));

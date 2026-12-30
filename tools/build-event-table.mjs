@@ -1,6 +1,7 @@
 // 活動模式的全曲目總表：用 web/presets/my-account.json 產生 web/presets/event-table.json。
-// 計算本體在 src/engine/event-table.js。帳號資料或活動一變就重跑：
-//   node tools/build-preset.mjs && node tools/build-event-table.mjs [活動ID] [--jobs N] [--out 路徑]
+// 計算本體在 src/engine/event-table.js。公開範例或活動一變就重跑：
+//   node tools/build-preset.mjs --example && node tools/build-event-table.mjs [活動ID] [--jobs N] [--out 路徑]
+// 個人卡庫的總表由 tools/refresh.mjs（設 OURNOTES_PRESET_DIR）產生到 import/local-presets/，不走這裡的預設路徑。
 // 活動 ID 省略時用「現在」的活動（eventAt）。也一起評估使用者 11-30 的活動隊（validation/2026-11-30-event.json），
 // 方便看「目前的隊 vs 推薦隊」。
 // --jobs N：用 N 個 worker_threads 同時算不同的歌（預設「核心數−1」；--jobs 1＝單執行緒，約 16 分鐘）。
@@ -15,6 +16,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import * as E from '../src/engine/index.js';
 import { buildEventTableData, buildEventTableRow, assembleEventTable, buildEventChallenge, buildEventTrial } from '../src/engine/event-table.js';
 import { findCard, findSnap } from './validation-lib.mjs';
+import { assertExamplePreset, inExampleDir } from './preset-path.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -103,6 +105,10 @@ async function main() {
   const ids = game.songs.filter((s) => s.charts?.expert && fs.existsSync(chartPath(s.id))).map((s) => s.id);
   const outPath = process.env.OURNOTES_PRESET_DIR && !process.argv.includes('--out')
     ? path.join(dir, 'event-table.json') : path.resolve(ROOT, args.out);
+  // 讀取的資料夾或輸出檔在 web/presets/（公開倉庫）裡時，只接受公開範例（--out 指回 web/presets 也算）
+  if (inExampleDir(ROOT, dir) || inExampleDir(ROOT, outPath)) {
+    try { assertExamplePreset(preset, 'build-event-table'); } catch (e) { console.error(e.message); process.exit(1); }
+  }
   let out;
   if (args.jobs === 1) {
     const songs = ids.map((id) => ({ song: idx.songs.get(id), pc: E.prepareChart(idx, JSON.parse(fs.readFileSync(chartPath(id), 'utf8'))) }));
