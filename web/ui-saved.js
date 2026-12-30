@@ -1,6 +1,6 @@
 import { h } from './ui-util.js';
-import { cover } from './ui-music.js?v=20261230-1';
-import { lineup } from './ui-lineup.js?v=20261230-1';
+import { cover } from './ui-music.js?v=20261230-3';
+import { lineup } from './ui-lineup.js?v=20261230-3';
 import * as M from './songtable-model.js?v=20261230-1';
 
 export function buildSaved({ idx, A, act }) {

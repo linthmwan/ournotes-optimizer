@@ -1,28 +1,28 @@
 // 組隊工作台：左欄選歌 → 主區直接給推薦隊伍＋分數；可鎖卡／鎖快照、手動換、看分數分布、存隊建議；帳號資料在抽屜裡。
 // 資料邏輯在 workbench-model.js／songtable-model.js（不碰 DOM、有測試），這裡只負責狀態與串接畫面模組。
 import { buildWebImport, buildWelcome, hasAccount, local, convertGrowth } from './otonote-link.js?v=20261229-1';
-import * as E from '../src/engine/index.js?v=20261230-1';
+import * as E from '../src/engine/index.js?v=20261230-3';
 import { h, fmt, store, debounce, toast, nextFrame, switcher } from './ui-util.js';
 import { chartData } from './chart-data.js?v=20261229-1';
-import { loadCatalog, updateControl, showUpdateResult } from './catalog.js?v=20261230-1';
-import { icon, cover, catalogArt } from './ui-music.js?v=20261230-1';
-import * as W from './workbench-model.js?v=20261230-1';
+import { loadCatalog, updateControl, showUpdateResult } from './catalog.js?v=20261230-3';
+import { icon, cover, catalogArt } from './ui-music.js?v=20261230-3';
+import * as W from './workbench-model.js?v=20261230-3';
 import * as M from './songtable-model.js?v=20261230-1';
-import { buildSongList } from './ui-songlist.js?v=20261230-1';
-import { buildTeam } from './ui-team.js?v=20261230-1';
-import { buildScore } from './ui-score.js?v=20261230-1';
-import { buildSaved } from './ui-saved.js?v=20261230-1';
-import { buildDrawer } from './ui-drawer.js?v=20261230-1';
-import { buildAnalysis } from './ui-analysis.js?v=20261230-1';
-import { buildTimeline } from './ui-timeline.js?v=20261230-1';
-import { buildWhy } from './ui-why.js?v=20261230-1';
-import { buildGrowth } from './ui-growth.js?v=20261230-1';
-import * as X from './analysis-model.js?v=20261230-1';
-import { buildEvent } from './ui-event.js?v=20261230-2';
-import { buildGekisou } from './ui-gekisou.js?v=20261230-1';
-import * as EM from './event-model.js?v=20261230-2';
-import { buildCustomEvent, eventPolicy, customEventChoice } from '../src/engine/event-frontier.js?v=20261230-1';
-import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261230-1';
+import { buildSongList } from './ui-songlist.js?v=20261230-3';
+import { buildTeam } from './ui-team.js?v=20261230-3';
+import { buildScore } from './ui-score.js?v=20261230-3';
+import { buildSaved } from './ui-saved.js?v=20261230-3';
+import { buildDrawer } from './ui-drawer.js?v=20261230-3';
+import { buildAnalysis } from './ui-analysis.js?v=20261230-3';
+import { buildTimeline } from './ui-timeline.js?v=20261230-3';
+import { buildWhy } from './ui-why.js?v=20261230-3';
+import { buildGrowth } from './ui-growth.js?v=20261230-3';
+import * as X from './analysis-model.js?v=20261230-3';
+import { buildEvent } from './ui-event.js?v=20261230-3';
+import { buildGekisou } from './ui-gekisou.js?v=20261230-3';
+import * as EM from './event-model.js?v=20261230-3';
+import { buildCustomEvent, eventPolicy, customEventChoice } from '../src/engine/event-frontier.js?v=20261230-3';
+import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261230-3';
 
 const PREFIX = 'ournotes-optimizer:';
 const DIFF_LABEL = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', expert: 'EXPERT' };
@@ -537,7 +537,7 @@ function start(game, localLogin, initial, imported = false) {
       ...choice, objective, stats: hit.stats, cached: !fresh,
       compare: { scoreBest: { team: scoreBest }, bonusBest: { team: bonusBest } },
       evals: { best: evaluation(choice.team), scoreBest: evaluation(scoreBest), bonusBest: evaluation(bonusBest) },
-      notes: ['依 120 種技能發動順序計算每場期望報酬。切換目標與百分比會沿用本曲的計算結果。'],
+      notes: ['依 120 種技能發動順序計算每場期望報酬。本曲兩項收益相同時，選平均分最高的隊伍。切換目標與百分比會沿用本曲的計算結果。'],
     };
     return true;
   }
@@ -581,7 +581,7 @@ function start(game, localLogin, initial, imported = false) {
     };
     try {
       const first = !eventWorker;
-      eventWorker ??= new Worker(new URL('./event-worker.js?v=20261230-1', import.meta.url), { type: 'module' });
+      eventWorker ??= new Worker(new URL('./event-worker.js?v=20261230-3', import.meta.url), { type: 'module' });
       eventWorker.onmessage = ({ data }) => {
         if (data.id !== job) return;
         if (data.error) fail(data.error);
@@ -614,7 +614,7 @@ function start(game, localLogin, initial, imported = false) {
   }
   function browserSongTable(state, options) {
     if (local || !globalThis.Worker) return M.rebuildSongTable(idx,state,s => loadChart(s,'expert'),options);
-    const worker = new Worker(new URL('./songtable-worker.js?v=20261230-1',import.meta.url),{type:'module'});
+    const worker = new Worker(new URL('./songtable-worker.js?v=20261230-3',import.meta.url),{type:'module'});
     return new Promise((resolve,reject) => {
       options.signal.addEventListener('abort', () => reject(options.signal.reason), {once:true});
       worker.onerror = () => reject(Error('無法啟動歌曲總表計算，請重新載入。'));

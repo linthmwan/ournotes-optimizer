@@ -1,8 +1,8 @@
 import { h, fmt, debounce, trapFocus } from './ui-util.js';
-import { cardArt, art, typeIcon } from './ui-music.js?v=20261230-1';
-import * as E from '../src/engine/index.js?v=20261230-1';
-import { applyCard, applySnap } from './workbench-model.js?v=20261230-1';
-import { arenaSnapInfo } from './arena-swap.js?v=20261230-1';
+import { cardArt, art, typeIcon } from './ui-music.js?v=20261230-3';
+import * as E from '../src/engine/index.js?v=20261230-3';
+import { applyCard, applySnap } from './workbench-model.js?v=20261230-3';
+import { arenaSnapInfo } from './arena-swap.js?v=20261230-3';
 
 export function openPicker({ idx, title, kinds, compute, label, onPick, ownedOnly = false, showBand = true, hint, extra, guardFilter = false }) {
   const game = idx.game;

@@ -1,9 +1,9 @@
 // 隊伍區：五格（隊長在中間），每格可鎖卡、鎖快照；點卡或快照開選擇器手動換（列出換上後的分數差）。
 import { h } from './ui-util.js';
-import { memberSlot } from './ui-member.js?v=20261230-1';
-import { openPicker } from './ui-picker.js?v=20261230-1';
-import { icon, typeIcon } from './ui-music.js?v=20261230-1';
-import * as W from './workbench-model.js?v=20261230-1';
+import { memberSlot } from './ui-member.js?v=20261230-3';
+import { openPicker } from './ui-picker.js?v=20261230-3';
+import { icon, typeIcon } from './ui-music.js?v=20261230-3';
+import * as W from './workbench-model.js?v=20261230-3';
 
 export function buildTeam({ idx, A, act }) {
   const slotsEl = h('div', { class: 'slots', id: 'team-slots' });

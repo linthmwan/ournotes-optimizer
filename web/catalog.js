@@ -1,7 +1,7 @@
 // Pages 無寫檔後端。完整版本（含新增譜面）在同一筆 IndexedDB 交易內切換。
 import { local } from './otonote-link.js?v=20261229-1';
 import { h, toast } from './ui-util.js';
-import { icon } from './ui-music.js?v=20261230-1';
+import { icon } from './ui-music.js?v=20261230-3';
 import titles from './data/song-titles.js?v=20261229-1';
 import { eventAt, gameTimeMs } from '../src/engine/event.js';
 

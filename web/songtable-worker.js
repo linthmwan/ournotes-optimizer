@@ -1,5 +1,5 @@
 import { chartData } from './chart-data.js?v=20261229-1';
-import { createIndex, prepareChart } from '../src/engine/index.js?v=20261230-1';
+import { createIndex, prepareChart } from '../src/engine/index.js?v=20261230-3';
 import { rebuildSongTable } from './songtable-model.js?v=20261230-1';
 
 self.onmessage = async ({data:{game,state}}) => {

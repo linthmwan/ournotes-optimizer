@@ -18,7 +18,7 @@ const positions = Array.from({ length: 5 }, (_, m) => Int8Array.from(SKILL_ORDER
 const sum = (a) => a.reduce((t, x) => t + x, 0);
 
 // 按 pt 遞減、獎章嚴格遞增。證明見 docs/event-frontier.md。
-// 固定輸入只搜尋一次，留下每組不可支配報酬的一支合法代表隊。
+// 固定輸入只搜尋一次，留下每組不可支配報酬中平均分最高的合法隊。
 export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
   const startTime = performance.now();
   const char = (id) => idx.cards.get(id).characterId;
@@ -73,7 +73,7 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
     [slots[0], slots[2]] = [slots[2], slots[0]];
     return { leaderSlot: 2, slots };
   }
-  function dominated(p, i) {
+  function dominated(p, i, mean = Infinity) {
     // front 依 pt 由高到低，獎章嚴格遞增。
     let a = 0,
       b = front.length;
@@ -82,14 +82,18 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
       if (front[mid].p >= p) a = mid + 1;
       else b = mid;
     }
-    return a > 0 && front[a - 1].i >= i;
+    if (!a) return false;
+    const peer = front[a - 1];
+    return peer.i > i || (peer.i === i && (peer.p > p || peer.mean >= mean));
   }
-  function add(p, i, team) {
-    if (dominated(p, i)) return;
+  function add(p, i, team, mean) {
+    if (dominated(p, i, mean)) return;
     check(Number.isSafeInteger(p) && Number.isSafeInteger(i));
 
     front = front.filter((x) => x.p > p || x.i > i);
-    front.push({ p, i, team });
+    // 平均分用原始期望四捨五入。要提高一分，原始平均至少要到 mean + 0.5。
+    const scoreNeed = 2 * Math.sqrt(alpha * (mean + 0.5 - 0.001) / c) - base - sum(h) - 1e-7;
+    front.push({ p, i, team, mean, scoreNeed });
     front.sort((a, b) => b.p - a.p);
     stats.updates++;
   }
@@ -131,9 +135,12 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
     (x) => (x * base) / 665,
   );
   const W = nu.length;
-  const limits = [1, 61, 97, 115, 121];
+  const limits = [1, 61, 97, 115, 120, 121];
   const B = limits.length - 1;
   const width = W * B;
+  // 最後一組剛好包含所有順序，故每格的時窗權重就是它的平均分貢獻。
+  const meanBin = B - 1;
+  const meanOff = meanBin * W;
   // 最高評價 r 出現 [lo,hi] 次時，基礎報酬以 hi 次 r、其餘 r-1 高估。
   // 至少 lo 次必須達標。用 2√(alpha*T) <= alpha*P + Q 夾住分數，
   // 再加 nu*必要獎章加成，逐一排除不可能同時滿足的區間。
@@ -161,7 +168,7 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
   function getNeeds(bp) {
     let obj = needs.get(bp);
     if (!obj) {
-      obj = { rev: -1, a: new Float64Array(bounds.length) };
+      obj = { rev: -1, a: new Float64Array(bounds.length), tie: new Array(bounds.length) };
       needs.set(bp, obj);
     }
     if (obj.rev !== stats.updates) {
@@ -175,11 +182,16 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
           if (front[j].p >= p) a = j + 1;
           else b = j;
         }
-        obj.a[q] = a ? Math.max(0, Math.floor(front[a - 1].i / x.it) - R + 1) : 0;
+        // 一般須嚴格超過同 pt 或更高 pt 的最佳獎章。只有兩項上界都能精確
+        // 追平同一點時才額外保留等號，此時仍須有機會提高該點的平均分。
+        const peer = front[a - 1];
+        const equal = peer?.p === p && peer.i % x.it === 0 && peer.i >= R * x.it;
+        obj.tie[q] = equal ? peer : null;
+        obj.a[q] = peer ? Math.max(0, Math.floor(peer.i / x.it) - R + (equal ? 0 : 1)) : 0;
       }
       obj.rev = stats.updates;
     }
-    return obj.a;
+    return obj;
   }
   // 可達的快照加成總和。忽略重複僅放鬆條件。
   const bonusValues = [...new Set([0, ...snapBonus.values()])];
@@ -227,6 +239,7 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
     t.winners = new Array(width);
     for (const x of t.options) {
       const delta = x.u.map((v, k) => v - h[k]).sort((a, b) => b - a);
+      x.q = sum(x.u) / 5;
       x.w = new Float64Array(B);
       x.req = requiredSnaps.has(x.sid) ? 1 : 0;
       for (let b = 0; b < B; b++) {
@@ -278,7 +291,7 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
       if (Math.abs(value - ranks[r].need + 0.5) < 0.001 || (r < top && Math.abs(value - ranks[r + 1].need + 0.5) < 0.001)) {
         const team = material(ids, picks),
           real = evalReal(team);
-        add(real.p, real.i, team);
+        add(real.p, real.i, team, real.ev.score.total);
         return;
       }
       pt += ranks[r].pt;
@@ -286,7 +299,14 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
     }
     const p = pt * (R + bp),
       i = it * (R + bi);
-    if (!dominated(p, i)) add(p, i, material(ids, picks));
+    if (dominated(p, i)) return;
+    // 每位團員在每一窗各出現 24 次。與一般 LIVE 相同，先算原始平均再取整。
+    const raw = d * (base + picks[0].q + picks[1].q + picks[2].q + picks[3].q + picks[4].q);
+    const mean = Math.round(raw);
+    if (Math.abs(raw - mean) >= 0.499) {
+      const team = material(ids, picks), real = evalReal(team);
+      add(real.p, real.i, team, real.ev.score.total);
+    } else if (!dominated(p, i, mean)) add(p, i, material(ids, picks), mean);
   }
   function setPower(l, team) {
     if (l.dyn)
@@ -379,8 +399,19 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
         to = nextSum[left];
       let pass = false;
       outer: for (let q = 0; q < bounds.length; q++) {
-        const want = needsForTeam[q];
+        let want = needsForTeam.a[q];
         if (want > maxBi) continue;
+        const peer = needsForTeam.tie[q];
+        if (peer && bi <= want) {
+          const floor = peer.scoreNeed - own - w[meanBin];
+          for (let v = 0; v < W; v++) {
+            if (tail[meanOff + v] < floor + nu[v] * (want - bi)) {
+              want++; // 追平報酬但無法提高平均，仍可用更高獎章勝出
+              break;
+            }
+          }
+          if (want > maxBi) continue;
+        }
         const target = want <= bi ? 0 : to[want - bi];
         if (target + bi > maxBi) continue;
         const x = bounds[q],
@@ -452,8 +483,18 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
       const target = getNeeds(bp);
       const off = (from * 5 + left) * width;
       outer: for (let q = 0; q < bounds.length; q++) {
-        const need = target[q];
+        let need = target.a[q];
         if (need > biCap) continue;
+        const peer = target.tie[q];
+        if (peer) {
+          for (let v = 0; v < W; v++) {
+            if (w[meanOff + v] + suf[off + meanOff + v] < peer.scoreNeed + nu[v] * need) {
+              need++;
+              break;
+            }
+          }
+          if (need > biCap) continue;
+        }
         const x = bounds[q],
           a = x.off;
         for (let v = 0; v < W; v++) if (w[a + v] + suf[off + a + v] < x.rhs + nu[v] * need) continue outer;
@@ -495,13 +536,14 @@ export function searchEventFrontier(idx, state, song, pc, event, opts = {}) {
     visit(start, 0, sum(forcedRows.map((x) => x.bp)));
   }
   if (!front.length) throw Error(lockError);
-  const entries = front.map(({ p, i, team }) => {
+  const entries = front.map(({ p, i, team, mean }) => {
     const real = evalReal(team);
-    check(p === real.p && i === real.i && Number.isSafeInteger(p * 100) && Number.isSafeInteger(i * 200));
+    check(p === real.p && i === real.i && mean === real.ev.score.total && Number.isSafeInteger(p * 100) && Number.isSafeInteger(i * 200));
     const ev = real.ev;
     return {
       team,
       proven: true,
+      scoreProven: true,
       valuePoint: p / D,
       valueItem: i / D,
       power: ev.power.total,

@@ -2,13 +2,13 @@
 // 下面的「進階」是原本的做法：本期活動、每欄的 pt／獎章加成標籤、評價分布、每場 pt／獎章／挑戰 pt（可選加速數）、活動編隊結果與比較、全曲目排行。
 // 資料邏輯在 event-model.js；計算由 app.js 串接（活動編隊在 Web Worker）。
 import { h, fmt, TYPE_VAR } from './ui-util.js';
-import { eventRecommendations } from './event-recommend.js?v=20261230-2';
-import * as EM from './event-model.js?v=20261230-2';
-import { icon, cover, bandArt, rankBadge } from './ui-music.js?v=20261230-1';
-import { memberSlot } from './ui-member.js?v=20261230-1';
-import { slotDetails } from './workbench-model.js?v=20261230-1';
-import { openTeamPicker } from './ui-picker.js?v=20261230-1';
-import { stateFingerprint } from '../src/engine/index.js?v=20261230-1';
+import { eventRecommendations } from './event-recommend.js?v=20261230-3';
+import * as EM from './event-model.js?v=20261230-3';
+import { icon, cover, bandArt, rankBadge } from './ui-music.js?v=20261230-3';
+import { memberSlot } from './ui-member.js?v=20261230-3';
+import { slotDetails } from './workbench-model.js?v=20261230-3';
+import { openTeamPicker } from './ui-picker.js?v=20261230-3';
+import { stateFingerprint } from '../src/engine/index.js?v=20261230-3';
 import { matchesTitle, songTitle } from './songtable-model.js?v=20261230-1';
 
 export function buildEvent({ idx, A, act, loadChart, update }) {
@@ -68,7 +68,7 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
     const diff = n => n.toLocaleString('en-US', { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
     const delta = changed && (opts.goal === 'trial' ? '本曲平均 ' + diff(result.mean - original.mean)
       : '活動 pt ' + diff(result.point - original.point) + '　獎章 ' + diff(result.item - original.item) +
-        (opts.goal === 'challenge' ? '　平均分 ' + diff(result.mean - original.mean) : ''));
+        (opts.goal !== 'skip' && Number.isFinite(original.mean) ? '　平均分 ' + diff(result.mean - original.mean) : ''));
     const { lockCards, lockSnaps } = current;
     const toggle = (set, id) => {
       if (!custom && opts.goal !== 'skip') A.event.pick[opts.goal] = song.id;
@@ -146,7 +146,7 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
     const requested = A.event.pointLoss === 'auto' ? t?.autoLoss : A.event.pointLoss;
     return requested == null || t?.pointLoss !== requested;
   }
-  const rankHint = goal => goal === 'point' ? '活動 pt → 獎章 → 平均分' : '獎章 → 活動 pt → 平均分';
+  const rankHint = goal => goal === 'point' ? '活動 pt → 獎章' : '獎章 → 活動 pt';
   function topList() {
     const t = A.event.table;
     if (!t || EM.eventTableStale(t,A.state,A.event.status.event)) return h('div', { class: 'note' }, '請先開啟「推薦歌曲」計算目前卡庫的排行。');
@@ -165,7 +165,7 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
             h('td', { class: 'num' }, one(r.item)),
             h('td', { class: 'num' }, fmt(r.mean)),
             h('td', { class: 'num note' }, r.current ? `${one(r.current.point)}／${one(r.current.item)}` : '—')))))),
-      h('div', { class: 'note' }, '每列顯示同一支推薦隊的期望報酬。排序依序比較 ' + rankHint(A.event.objective) + '，由高到低排列。'));
+      h('div', { class: 'note' }, '每列顯示同一支推薦隊的期望報酬。排序依序比較 ' + rankHint(A.event.objective) + '。平均分只用於同一首歌內的選隊。'));
   }
 
   const val = x => Number(x).toLocaleString('en-US',{maximumFractionDigits:1});
@@ -311,7 +311,7 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
     const head=h('div',{class:'song-bar'},h('div',{class:'song-h'},cover(song),
       h('div',{},h('h1',{class:'title'},song.title),h('div',{class:'song-info'},skip?(manual?.changed?'SKIP · 手動編隊':'SKIP · 雙加成最高'):challenge?'EXPERT · 收益優先，同收益取最高平均分':'EXPERT · 全 PERFECT',
         !skip && rankBadge(idx,pick.id,pick.mean,pick.ranks,true),
-        !skip && !manual?.changed && h('span',{class:'note'},challenge
+        !skip && !manual?.changed && h('span',{class:'note'},goal !== 'trial'
           ? pick.scoreProven ? '收益與平均分均已證明最佳' : pick.proven ? '收益已達上限，平均分尚未證明最佳' : '收益與平均分尚未證明最佳'
           : pick.proven?'本曲已證明最佳':'本曲尚未證明最佳')))),mobile,controls);
     if(!result?.team) return [header,head,h('p',{class:'warn'},'目前持有的角色不足五人。')];
@@ -394,12 +394,12 @@ export function buildEvent({ idx, A, act, loadChart, update }) {
     if (res?.evals?.best && A.pc?.musicId === A.songId) {
       const base = res.evals.best;
       const boost = A.event.boost;
-      const original = EM.orderRecommendation(idx,{team:res.team,...EM.rewardAtBoost(idx,ev,base.rankProbs,base.bonus,boost)});
+      const original = EM.orderRecommendation(idx,{team:res.team,mean:base.score.total,...EM.rewardAtBoost(idx,ev,base.rankProbs,base.bonus,boost)});
       const manual = editor(A.song(),original,{ goal:'custom', boost, ...A.evalOpts() });
       const team = manual.result.team, evaluation = manual.result.evaluation ?? base;
       parts.push(
         h('div',{class:'team-head'}, h('h3', {}, manual.changed?'手動隊伍':'推薦隊伍',
-          !manual.changed && h('span', { class: 'note' }, ` ${res.proven ? '在模型內已證明最佳' : `未能證明最佳（上界 ${res.upperBound?.toFixed(3)}）`} · ${res.cached ? '已讀取快取' : (res.stats.fromTable ? '沿用全曲結果，計算比較隊 ' : '本曲計算 ') + (res.stats.elapsed / 1000).toFixed(2) + ' 秒'}`)),manual.controls),
+          !manual.changed && h('span', { class: 'note' }, ` ${res.scoreProven ? '收益與平均分均已證明最佳' : res.proven ? '收益已證明最佳' : `未能證明最佳（上界 ${res.upperBound?.toFixed(3)}）`} · ${res.cached ? '已讀取快取' : (res.stats.fromTable ? '沿用全曲結果，計算比較隊 ' : '本曲計算 ') + (res.stats.elapsed / 1000).toFixed(2) + ' 秒'}`)),manual.controls),
         eventLineup(team,manual.handlers),h('details',{},h('summary',{},'活動加成明細'),labelsTable(team,manual.changed?'手動隊伍':'推薦隊伍')),
         h('div', { class: 'ev-row' }, rankBars(evaluation), rewardLine(evaluation)),
         !manual.changed && EM.teamKey(res.team) === EM.teamKey(A.team) && h('span', { class: 'note' }, '目前的隊就是推薦隊'),

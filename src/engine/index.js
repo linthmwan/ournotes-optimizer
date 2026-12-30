@@ -11,5 +11,5 @@ export { LEADER_STAT_EFFECTS, LIVE_EFFECTS, SNAP_EFFECTS } from './skills.js?v=2
 export { estimateWithJudgements, evaluateBreaks, applyBreaks, lifeAtSkills, judgeMixOf, longestRun } from './breaks.js?v=20261229-1';
 export { eventAt, eventById, gameTimeMs, teamEventBonus, cardEventBonus, snapEventBonus, scoreRankOf, scoreRankThreshold, scoreRankName, liveBoostRate, liveEventReward, challengeBoostRate, challengeEventReward, teamStatBonus, challengeSong, challengeTeamPower, EVENT_BONUS } from './event.js';
 export { optimizeEventTeam, evaluateEventTeam, teamOrderScores, objectiveValue, EVENT_OBJECTIVES } from './event-optimize.js?v=20261230-1';
-export { buildEventTableData } from './event-table.js?v=20261230-1';
+export { buildEventTableData } from './event-table.js?v=20261230-3';
 export { optimizeChallengeTeam, evaluateChallengeTeam, describeChallengeTeam } from './challenge-optimize.js?v=20261230-1';
