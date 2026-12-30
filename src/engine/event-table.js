@@ -1,14 +1,14 @@
 // 活動一般演出使用同一份非支配隊伍，讓各目標與全曲門檻共用。
 // 指定有限節點預算的離線呼叫保留原有上界與未完成標記。
-import { searchEventFrontier } from './event-frontier.js?v=20261223-2';
-import { optimizeEventTeam, evaluateEventTeam } from './event-optimize.js?v=20261223-2';
+import { searchEventFrontier, eventPolicy, entryAtPoint } from './event-frontier.js?v=20261230-3';
+import { optimizeEventTeam, evaluateEventTeam, autoValue } from './event-optimize.js?v=20261223-2';
 import { stateFingerprint } from './fingerprint.js';
 import { optimizeChallengeTeam } from './challenge-optimize.js';
 import { optimizeTrialTeam } from './trial-optimize.js';
 import { teamStatBonus } from './event.js';
 
 export const CHALLENGE_SEARCH_VERSION = 2; // 收益相同時取最高平均分，獨立更新挑戰曲快取
-export const EVENT_SEARCH_VERSION = 3; // 每首包含已驗證的完整前緣
+export const EVENT_SEARCH_VERSION = 4; // 每組收益保留已驗證的最高平均分
 
 const strip = (t) => (t ? { leaderSlot: t.leaderSlot, slots: t.slots.map((s) => ({ cardId: s.cardId, snapId: s.snapId ?? null })) } : null);
 const summary = (r) =>
@@ -27,18 +27,18 @@ const summary = (r) =>
       }
     : null;
 
-// 全曲使用同一對最高值，才可以跨歌曲比較 pt 和獎章的保留比例。
-export function buildAutoEntry(idx, state, song, pc, event, { norm, pointTeam, itemTeam }, pairCache) {
-  return summary(optimizeEventTeam(idx, state, song, pc, event, {
-    objective: 'mix', pointLoss: 'auto', norm, pointTeam, itemTeam, pairCache,
-  }));
+// 若快取只有兩個端點，補算兼顧隊時也沿用完整前緣的同收益選隊規則。
+export function buildAutoEntry(idx, state, song, pc, event, { norm }, pairCache) {
+  const { frontier } = searchEventFrontier(idx, state, song, pc, event, { pairCache });
+  const { auto } = eventPolicy(frontier, norm.point, norm.item);
+  const value = autoValue(auto.valuePoint, auto.valueItem, norm);
+  return { ...auto, value, upperBound: value };
 }
 
-// 已知全曲 pt 門檻後，再搜尋達標隊伍。不能只在原有幾支推薦隊中挑選。
-export function buildBalancedEntry(idx, state, song, pc, event, minPoint, pointTeam, pairCache) {
-  return summary(optimizeEventTeam(idx, state, song, pc, event, {
-    objective: 'item', minPoint, pointTeam, pairCache, maxNodes: Infinity,
-  }));
+export function buildBalancedEntry(idx, state, song, pc, event, minPoint, _pointTeam, pairCache) {
+  const { frontier } = searchEventFrontier(idx, state, song, pc, event, { pairCache });
+  const e = entryAtPoint(frontier, minPoint);
+  return e && { ...e, value: e.valueItem, upperBound: e.valueItem };
 }
 
 /**
@@ -96,7 +96,7 @@ export function assembleEventTable(rows, state, event, opts = {}, ms = 0) {
   return {
     _about:
       (opts.source ?? '') +
-      ' 活動模式總表：每首 EXPERT 的「每場期望活動 pt」與「每場期望活動獎章」最佳隊伍（不含加速倍率；120 種技能順序平均；在模型內證明最佳的標 proven）；mix＝兩者各半的兼顧隊；trial＝試煉樂曲的高分隊（不保證最佳）；challenge＝挑戰演出收益優先，同收益取最高平均分（每場的值是消耗最少的挑戰 pt 時的）。' +
+      ' 活動模式總表：每首 EXPERT 的「每場期望活動 pt」與「每場期望活動獎章」最佳隊伍（不含加速倍率；120 種技能順序平均；在模型內證明最佳的標 proven，同收益平均分已驗證標 scoreProven）；mix＝兩者各半的兼顧隊；trial＝試煉樂曲的高分隊（不保證最佳）；challenge＝挑戰演出收益優先，同收益取最高平均分（每場的值是消耗最少的挑戰 pt 時的）。' +
       '帳號資料是 web/presets/my-account.json（由 validation/ 的抄錄檔重建，資料到哪一次截圖見該檔的 _about；docs/event.md）；帳號升級後要重算。',
     generatedAt: new Date().toISOString(),
     searchVersion: EVENT_SEARCH_VERSION,

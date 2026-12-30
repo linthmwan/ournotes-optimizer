@@ -171,8 +171,10 @@ test('pt 損失限制：逐一核對 5 位隊長及 720 種快照配置，含剛
   const values = [];
   for (const snaps of perms(snapIds)) {
     const slots = cardIds.map((cardId,i) => ({cardId,snapId:snaps[i]}));
-    for (let leaderSlot=0;leaderSlot<5;leaderSlot++)
-      values.push(E.evaluateEventTeam(sample,full,{leaderSlot,slots},song,chart,fixture).value);
+    for (let leaderSlot=0;leaderSlot<5;leaderSlot++) {
+      const ev = E.evaluateEventTeam(sample,full,{leaderSlot,slots},song,chart,fixture);
+      values.push({...ev.value,mean:ev.score.total});
+    }
   }
   const maxPoint = Math.max(...values.map(v=>v.point));
   const at = floor => Math.max(...values.filter(v=>v.point+1e-9>=floor).map(v=>v.item));
@@ -181,10 +183,11 @@ test('pt 損失限制：逐一核對 5 位隊長及 720 種快照配置，含剛
   const { frontier } = searchEventFrontier(sample,full,song,chart,fixture,{cardIds,snapIds});
   const units = x => Math.round(x * 1200000);
   const expected = [];
-  for (const [p, i] of values.map(v => [units(v.point),units(v.item)]).sort((a,b) => b[0]-a[0] || b[1]-a[1])) {
-    if (!expected.length || i > expected.at(-1)[1]) expected.push([p,i]);
+  const triples = values.map(v => [units(v.point),units(v.item),v.mean]);
+  for (const t of triples.sort((a,b) => b[0]-a[0] || b[1]-a[1] || b[2]-a[2])) {
+    if (!expected.length || t[1] > expected.at(-1)[1]) expected.push(t);
   }
-  assert.deepEqual(frontier.map(x => [units(x.valuePoint),units(x.valueItem)]),expected);
+  assert.deepEqual(frontier.map(x => [units(x.valuePoint),units(x.valueItem),x.mean]),expected);
   const policy = eventPolicy(frontier);
   assert.equal(customEventChoice(policy,'point'),frontier[0]);
   assert.equal(customEventChoice(policy,'item'),frontier.at(-1));

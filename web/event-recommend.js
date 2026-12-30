@@ -1,12 +1,13 @@
 import { stateFingerprint, ownedCardIds } from '../src/engine/index.js';
-import { EVENT_SEARCH_VERSION, CHALLENGE_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261223-2';
+import { EVENT_SEARCH_VERSION, CHALLENGE_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261230-3';
 import { autoValue, lossForPoint, pointFloor } from '../src/engine/event-optimize.js?v=20261223-2';
-import { eventTableStale, songPlayable } from './event-model.js?v=20261230-2';
-import { entryAtPoint } from '../src/engine/event-frontier.js?v=20261223-2';
+import { eventTableStale, songPlayable } from './event-model.js?v=20261230-3';
+import { entryAtPoint } from '../src/engine/event-frontier.js?v=20261230-3';
 import { store } from './ui-util.js';
 
 const key = 'ournotes-optimizer:event-recommend-v2'; // 舊內容由 searchVersion 作廢，覆寫原位置避免占用兩份空間。
-const ready = row => row?.point?.team && row.point.proven && row.item?.team && row.item.proven;
+const verified = e => e?.team && e.proven && e.scoreProven;
+const ready = row => verified(row?.point) && verified(row?.item) && (!row.frontier || row.frontier.every(verified));
 
 // 每首最多做一次自動搜尋。任一已知隊可當下界，兩種單項最高值合起來則是上界。
 export function autoPlan(table, playable) {
@@ -154,13 +155,13 @@ export function eventRecommendations(idx, A, redraw) {
           if (needsSpecial(table, ev)) return fail('活動限定曲資料不完整。');
         } else if (job.estimating) {
           const e = data.entry;
-          if (data.id !== task.id || !e?.proven || !e.team || !Number.isFinite(e.valuePoint) || !Number.isFinite(e.valueItem))
+          if (data.id !== task.id || !verified(e) || !Number.isFinite(e.valuePoint) || !Number.isFinite(e.valueItem))
             return fail('無法完成自動推薦。');
           done.get(task.id).auto = e;
           auto.consider(e);
           job.done++;
         } else if (balance) {
-          if (data.id !== task.id || !data.entry?.proven || data.entry.valuePoint + 1e-9 < task.minPoint)
+          if (data.id !== task.id || !verified(data.entry) || data.entry.valuePoint + 1e-9 < task.minPoint)
             return fail('兼顧隊未達 pt 門檻。');
           done.get(task.id).balanced = data.entry;
           job.done++;
@@ -190,7 +191,7 @@ export function eventRecommendations(idx, A, redraw) {
       const cores = globalThis.navigator?.hardwareConcurrency || 2;
       const count = Math.min(6, Math.max(1, cores - 1), queue.length);
       for (let i = 0; i < count; i++) {
-        const worker = new Worker(new URL('./event-recommend-worker.js?v=20261223-2', import.meta.url), { type: 'module' });
+        const worker = new Worker(new URL('./event-recommend-worker.js?v=20261230-3', import.meta.url), { type: 'module' });
         job.workers.add(worker);
         worker.onerror = () => fail('無法啟動活動計算，請檢查連線。');
         dispatch(worker, { game: idx.game, state: A.state, eventId: ev.id });

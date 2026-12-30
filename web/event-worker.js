@@ -1,6 +1,6 @@
 import { chartData } from './chart-data.js';
 // 自選歌曲一次取得所有報酬與比較隊伍，切換目標不需要再派工。
-import { buildCustomEvent } from '../src/engine/event-frontier.js?v=20261223-2';
+import { buildCustomEvent } from '../src/engine/event-frontier.js?v=20261230-3';
 import { createIndex, eventById, prepareChart } from '../src/engine/index.js';
 
 let idx, fingerprint, pairCache;

@@ -18,11 +18,11 @@ import { buildTimeline } from './ui-timeline.js';
 import { buildWhy } from './ui-why.js';
 import { buildGrowth } from './ui-growth.js';
 import * as X from './analysis-model.js';
-import { buildEvent } from './ui-event.js?v=20261230-2';
+import { buildEvent } from './ui-event.js?v=20261230-3';
 import { buildGekisou } from './ui-gekisou.js';
-import * as EM from './event-model.js?v=20261230-2';
-import { buildCustomEvent, eventPolicy, customEventChoice } from '../src/engine/event-frontier.js?v=20261223-2';
-import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261223-2';
+import * as EM from './event-model.js?v=20261230-3';
+import { buildCustomEvent, eventPolicy, customEventChoice } from '../src/engine/event-frontier.js?v=20261230-3';
+import { EVENT_SEARCH_VERSION } from '../src/engine/event-table.js?v=20261230-3';
 
 const PREFIX = 'ournotes-optimizer:';
 const DIFF_LABEL = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', expert: 'EXPERT' };
@@ -537,7 +537,7 @@ function start(game, localLogin, initial, imported = false) {
       ...choice, objective, stats: hit.stats, cached: !fresh,
       compare: { scoreBest: { team: scoreBest }, bonusBest: { team: bonusBest } },
       evals: { best: evaluation(choice.team), scoreBest: evaluation(scoreBest), bonusBest: evaluation(bonusBest) },
-      notes: ['依 120 種技能發動順序計算每場期望報酬。切換目標與百分比會沿用本曲的計算結果。'],
+      notes: ['依 120 種技能發動順序計算每場期望報酬。本曲兩項收益相同時，選平均分最高的隊伍。切換目標與百分比會沿用本曲的計算結果。'],
     };
     return true;
   }
@@ -581,7 +581,7 @@ function start(game, localLogin, initial, imported = false) {
     };
     try {
       const first = !eventWorker;
-      eventWorker ??= new Worker(new URL('./event-worker.js?v=20261223-2', import.meta.url), { type: 'module' });
+      eventWorker ??= new Worker(new URL('./event-worker.js?v=20261230-3', import.meta.url), { type: 'module' });
       eventWorker.onmessage = ({ data }) => {
         if (data.id !== job) return;
         if (data.error) fail(data.error);

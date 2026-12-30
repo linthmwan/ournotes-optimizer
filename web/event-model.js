@@ -119,7 +119,7 @@ export function matchingFrontier(table, version, searchVersion, input) {
       table?.accountFingerprint !== input.fingerprint || table?.event?.id !== input.eventId ||
       table?.perfectRate !== 1) return null;
   const row = table.songs?.find(r => r.id === input.songId);
-  return row?.frontier?.length && row.frontier.every(e => e.proven && e.team) ? row.frontier : null;
+  return row?.frontier?.length && row.frontier.every(e => e.proven && e.scoreProven && e.team) ? row.frontier : null;
 }
 
 /** 讀活動總表；失敗時回傳 null（介面顯示提示） */
@@ -172,8 +172,8 @@ export function topRankMargin(row, entry) {
 }
 
 /**
- * 某個目的的歌單（高到低）。pt 同分時優先獎章，獎章同分時優先 pt，兩項相同時再比較本曲平均分。playable(id)＝這首現在能不能在一般演出打（沒開放的不列）。
- * @returns [{ id, title, level, point, item（這一隊每場的 pt／獎章，已乘加速倍率）, bonus: { point, item }（%）, ranks, topProb, margin, tight, mean, power, team, proven }]
+ * 某個目的的歌單（高到低）。pt 同分時優先獎章，獎章同分時優先 pt，兩項相同時依歌曲 ID 固定顯示順序。playable(id)＝這首現在能不能在一般演出打（沒開放的不列）。
+ * @returns [{ id, title, level, point, item（這一隊每場的 pt／獎章，已乘加速倍率）, bonus: { point, item }（%）, ranks, topProb, margin, tight, mean, power, team, proven, scoreProven }]
  */
 export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true, idx) {
   if (!table) return [];
@@ -213,6 +213,7 @@ export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true, 
         power: e.power,
         team: e.team,
         proven: e.proven,
+        scoreProven: e.scoreProven,
       };
     })
     .sort((a, b) => {
@@ -223,7 +224,7 @@ export function goalSongs(table, goal, boost = 0, n = 8, playable = () => true, 
       if (Math.abs(primary) > 1e-9) return primary;
       const secondary = goal === 'point' ? b.item - a.item : goal === 'item' || limited ? b.point - a.point : 0;
       if (Math.abs(secondary) > 1e-9) return secondary;
-      return (b.mean ?? -1) - (a.mean ?? -1) || a.id - b.id;
+      return a.id - b.id;
     })
     .slice(0, n);
 }
