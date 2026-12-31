@@ -93,14 +93,16 @@ function start(game, localLogin, initial) {
     }
     return nt;
   };
-  function applyBundle(b, strict) {
+  function applyBundle(b, source) {
     if (!b || typeof b !== 'object') throw new Error('不是有效的 JSON 物件');
     if (b.state !== undefined && (typeof b.state !== 'object' || b.state === null)) throw new Error('state 欄位格式錯誤');
-    if (strict && !b.state && !b.team) throw new Error('找不到 state 或 team 欄位');
+    if (source !== 'initial' && !b.state && !b.team) throw new Error('找不到 state 或 team 欄位');
     if (b.state) A.state = normState(b.state);
     if (b.team) A.team = validTeam(b.team);
     if (idx.songs.has(b.song)) A.songId = b.song;
     if (E.DIFFICULTIES.includes(b.difficulty)) A.diff = b.difficulty;
+    // 舊版復原紀錄沒有鎖定資料，不沿用後來那份帳號的鎖定。
+    if (source === 'undo') { A.lockCards.clear(); A.lockSnaps.clear(); }
     const o = b.options;
     if (o && typeof o === 'object') {
       const pr = Number(o.perfectRate);
@@ -116,6 +118,21 @@ function start(game, localLogin, initial) {
         A.event.pointLoss = o.eventPointLoss;
       if (EM.BOOSTS.includes(o.eventBoost)) A.event.boost = o.eventBoost;
     }
+    // 載入另一份卡庫時，啟動參數和抽屜都要在儲存、編隊前排除未持有的鎖定。
+    // 重新整理與復原則保留玩家自己鎖定試算的卡片。
+    if (b.state && source === 'replace') {
+      const ownsCard = id => E.resolveCard(idx, A.state, id).owned;
+      const ownsSnap = id => E.resolveSnap(idx, A.state, id).owned;
+      for (const id of A.lockCards) if (!ownsCard(id)) A.lockCards.delete(id);
+      for (const id of A.lockSnaps) if (!ownsSnap(id)) A.lockSnaps.delete(id);
+      if (!b.team) {
+        // 啟動時會先存一次，譜面尚未載入也不能存回舊帳號的隊員。
+        for (const slot of A.team.slots) {
+          if (slot.cardId != null && !ownsCard(slot.cardId)) slot.cardId = null;
+          if (slot.snapId != null && !ownsSnap(slot.snapId)) slot.snapId = null;
+        }
+      }
+    }
   }
   const bundle = () => ({ accountReady: true, state: A.state, team: A.team, song: A.songId, difficulty: A.diff, options: { perfectRate: A.opts.perfectRate, life: A.opts.life, lockCards: [...A.lockCards], lockSnaps: [...A.lockSnaps], k: A.k, eventMode: A.event.on, eventObjective: A.event.objective, eventPointLoss: A.event.pointLoss, eventBoost: A.event.boost } });
   // 同時開兩個分頁時，舊分頁不能把另一個分頁剛匯入的帳號蓋回去。
@@ -125,17 +142,26 @@ function start(game, localLogin, initial) {
   const conflict = h('div', { class: 'sync-status', role: 'alert', hidden: true },
     h('span', {}, '帳號已在另一個分頁更新。這個分頁已停止儲存，避免蓋掉新資料。要保留這裡的修改，請先到「帳號資料」匯出 JSON。'),
     h('button', { class: 'primary', onclick: () => location.reload() }, '重新載入'));
-  function foreignAccount(text) {
-    const stored = accountIn(text);
-    if (!stored || stored === ownAccount || stored === E.stateFingerprint(A.state)) return false;
+  let ownHistory = store.get(HISTORY);
+  function blockSaving() {
     saveBlocked = true;
     conflict.hidden = false;
-    return true;
+  }
+  function foreignAccount(text) {
+    const stored = accountIn(text);
+    if (stored && stored !== ownAccount && stored !== E.stateFingerprint(A.state)) blockSaving();
+  }
+  function canSave() {
+    if (saveBlocked) return false;
+    // storage 事件可能還在排隊，別的分頁也可能先寫了復原紀錄、還沒寫入帳號。
+    foreignAccount(store.get(BUNDLE));
+    if (store.get(HISTORY) !== ownHistory) blockSaving();
+    return !saveBlocked;
   }
   let saveT = 0;
   function saveNow() {
     clearTimeout(saveT);
-    if (saveBlocked || foreignAccount(store.get(BUNDLE))) return false;
+    if (!canSave()) return false;
     const ok = store.set(BUNDLE, JSON.stringify(bundle()));
     if (ok) ownAccount = E.stateFingerprint(A.state);
     else if (!saveFailed) toast('瀏覽器儲存空間無法寫入，關閉分頁後修改會消失。請到「帳號資料」匯出 JSON。');
@@ -148,12 +174,18 @@ function start(game, localLogin, initial) {
 
   // ---- 復原帳號：大量改動或匯入前留一份，存在這個瀏覽器，重新整理後仍可復原 ----
   let backups = [];
-  try { const list = JSON.parse(store.get(HISTORY)); if (Array.isArray(list)) backups = list.filter((x) => x?.state && x.label); } catch {}
-  const accountCopy = () => JSON.parse(JSON.stringify({ state: A.state, team: A.team, song: A.songId, difficulty: A.diff }));
+  try { const list = JSON.parse(ownHistory); if (Array.isArray(list)) backups = list.filter((x) => x?.state && x.label); } catch {}
+  const accountCopy = () => JSON.parse(JSON.stringify({
+    state: A.state, team: A.team, song: A.songId, difficulty: A.diff,
+    options: { lockCards: [...A.lockCards], lockSnaps: [...A.lockSnaps] },
+  }));
   // 空間不夠時只少存較舊的幾份。這個分頁裡仍可復原全部。
   function saveBackups() {
-    let kept = backups;
-    while (!store.set(HISTORY, JSON.stringify(kept)) && kept.length) kept = kept.slice(1);
+    if (!canSave()) return;
+    for (let start = 0; start <= backups.length; start++) {
+      const text = JSON.stringify(backups.slice(start));
+      if (store.set(HISTORY, text)) { ownHistory = text; return; }
+    }
   }
   let undoing = false;
   function remember(label, copy = accountCopy()) {
@@ -163,7 +195,7 @@ function start(game, localLogin, initial) {
   }
   let hadTeam = false;
   try {
-    if (initial) { applyBundle(initial, false); hadTeam = A.team.slots.every((s) => s.cardId); }
+    if (initial) { applyBundle(initial, 'initial'); hadTeam = A.team.slots.every((s) => s.cardId); }
   } catch (e) { /* 壞掉的存檔就忽略 */ }
   if (new URLSearchParams(location.search).get('mode') === 'event') A.event.on = true;
   if (!idx.songs.get(A.songId)?.charts?.[A.diff]) A.diff = 'expert';
@@ -194,7 +226,7 @@ function start(game, localLogin, initial) {
       if (!prev || undoing) return;
       undoing = true;
       try {
-        await replaceState({ ...prev, accountReady: true }, '已復原「' + prev.label + '」之前的帳號');
+        await replaceState({ ...prev, accountReady: true }, '已復原「' + prev.label + '」之前的帳號', { restore: true });
         backups = backups.filter((x) => x !== prev);
         saveBackups();
       } catch (e) { toast('復原失敗：' + e.message); } finally { undoing = false; }
@@ -251,7 +283,9 @@ function start(game, localLogin, initial) {
   const why = buildWhy({ idx, A, act });
   const growth = buildGrowth({ idx, A, loadChart: (song, diff) => loadChart(song, diff) });
   const update = updateControl(game, () => {
-    if (!saveNow() && !saveBlocked) throw Error('目前卡庫無法存進瀏覽器，請先匯出 JSON 再更新。');
+    if (!saveNow()) throw Error(saveBlocked
+      ? '另一個分頁已更新帳號，已停止重新載入。請先匯出這個分頁的 JSON。'
+      : '目前卡庫無法存進瀏覽器，請先匯出 JSON 再更新。');
   });
   const eventPanel = buildEvent({ idx, A, act, loadChart, update });
   const stage = buildGekisou({ idx, A, renderTopbar, loadChart });
@@ -709,8 +743,11 @@ function start(game, localLogin, initial) {
     if (A.table) A.k = M.validK(A.table, A.k);
   }
   function browserSongTable(state, options) {
-    if (!globalThis.Worker) return M.rebuildSongTable(idx,state,s => loadChart(s,'expert'),options);
-    const worker = new Worker(new URL('./songtable-worker.js?v=20261230-7',import.meta.url),{type:'module'});
+    const serial = () => M.rebuildSongTable(idx, state, s => loadChart(s, 'expert'), options);
+    if (!globalThis.Worker) return serial();
+    let worker;
+    try { worker = new Worker(new URL('./songtable-worker.js?v=20261230-7', import.meta.url), { type: 'module' }); }
+    catch { return serial(); }
     return new Promise((resolve,reject) => {
       options.signal.addEventListener('abort', () => reject(options.signal.reason), {once:true});
       worker.onerror = () => reject(Error('無法啟動歌曲總表計算，請重新載入。'));
@@ -765,18 +802,13 @@ function start(game, localLogin, initial) {
   }
 
   // ---- 帳號資料 ----
-  // undo＝{ label, copy? }：替換成功後把原本的帳號留下來，抽屜裡可以復原。
-  async function replaceState(newBundle, msg, undo) {
+  async function replaceState(newBundle, msg, { label, copy, restore = false } = {}) {
     if (!local && newBundle?.state && !hasAccount(newBundle,game)) throw Error('找不到可用的卡庫，請確認備份檔與遊戲版本。');
-    const copy = undo?.copy ?? accountCopy(), song = A.songId, diff = A.diff;
-    applyBundle(newBundle, true);
-    if (undo && newBundle.state && ready) remember(undo.label, copy);
-    if (newBundle.state) {
-      stopRebuild();
-      // 換成別份卡庫時，不沿用新卡庫沒有的鎖定，否則會推薦手上沒有的卡
-      for (const id of A.lockCards) if (!E.resolveCard(idx, A.state, id).owned) A.lockCards.delete(id);
-      for (const id of A.lockSnaps) if (!E.resolveSnap(idx, A.state, id).owned) A.lockSnaps.delete(id);
-    }
+    const before = label && newBundle?.state && ready ? copy ?? accountCopy() : null;
+    const song = A.songId, diff = A.diff;
+    applyBundle(newBundle, restore ? 'undo' : 'replace');
+    if (before) remember(label, before);
+    if (newBundle.state) stopRebuild();
     drawer.invalidate();
     chooseTable();
     renderTopbar();
@@ -839,7 +871,7 @@ function start(game, localLogin, initial) {
     drawer.close();
     await replaceState({ state }, '已更新 ' + Object.keys(state.cards).length + ' 張團員卡、' +
       Object.keys(state.snaps).length + ' 張快照，T.G.W Rank ' + state.account.tgwCardRank,
-      unchanged ? null : { label: '匯入 OtoNote', copy });
+      unchanged ? undefined : { label: '匯入 OtoNote', copy });
     ensureTable();
     return { unchanged };
   }
@@ -871,7 +903,7 @@ function start(game, localLogin, initial) {
         if (!res.ok) throw Error('找不到 presets/my-account.json');
         const b = await res.json();
         const before = initial && accountCopy();
-        applyBundle({ state: b.state }, true);
+        applyBundle({ state: b.state }, 'replace');
         hadTeam = false;
         ready = true;
         if (before && E.stateFingerprint(before.state) !== E.stateFingerprint(A.state)) remember('載入我的帳號', before);

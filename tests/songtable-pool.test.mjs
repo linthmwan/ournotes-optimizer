@@ -97,3 +97,29 @@ test('歌曲比執行緒少時不多開；完成順序不影響結果，任何�
   pool.stop();
   assert.ok(fakes.every(w => w.ended));
 });
+
+test('第二個 Worker 建構時被擋，先關閉已開的 Worker 再逐首算完', async t => {
+  const small = { ...game, songs: songs.slice(0, 2).map(s => s.song) };
+  const messages = [];
+  let opened = 0, stopped = 0;
+  for (const [key, value] of Object.entries({
+    self: { postMessage: m => messages.push(m) },
+    navigator: { hardwareConcurrency: 8 },
+    Worker: class {
+      constructor() { if (++opened === 2) throw new DOMException('blocked', 'SecurityError'); }
+      postMessage() {}
+      terminate() { stopped++; }
+    },
+  })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    t.after(() => before ? Object.defineProperty(globalThis, key, before) : delete globalThis[key]);
+  }
+  t.mock.method(globalThis, 'fetch', async file => Response.json(read(file)));
+  await import('../web/songtable-worker.js?blocked');
+  await self.onmessage({ data: { game: small, state } });
+  assert.equal(opened, 2);
+  assert.equal(stopped, 1);
+  const serial = await buildSongTableData(E.createIndex(small), state, songs.slice(0, 2));
+  assert.deepEqual(messages.at(-1).table.songs, serial.songs);
+});

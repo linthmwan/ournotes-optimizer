@@ -12,11 +12,19 @@ export class PoolUnavailable extends Error {}
  * @param songs [{ song, pc }]
  */
 export function songPool(count, create, init, songs) {
-  const workers = Array.from({ length: Math.min(count, songs.length) }, () => {
-    const w = create();
-    w.postMessage(init);
-    return w;
-  });
+  const workers = [];
+  function stop() { for (const w of workers.splice(0)) w.terminate(); }
+  try {
+    for (let i = 0; i < Math.min(count, songs.length); i++) {
+      const w = create();
+      workers.push(w);
+      w.postMessage(init);
+    }
+  } catch (cause) {
+    // 建構時就被瀏覽器拒絕的話，不會有 onerror，也還沒有 pool 可以交給呼叫端清理。
+    stop();
+    throw new PoolUnavailable('無法啟動歌曲總表計算', { cause });
+  }
   return {
     /** 每首歌各算一次；先做完的執行緒接著領下一首。任何一首失敗就整批失敗。 */
     run: (kind, sets, onResult) => new Promise((resolve, reject) => {
@@ -39,6 +47,6 @@ export function songPool(count, create, init, songs) {
         give(w);
       }
     }),
-    stop() { for (const w of workers) w.terminate(); },
+    stop,
   };
 }
